@@ -283,3 +283,31 @@ def test_coordinates_of_a_door_are_treated_as_the_door():
     state = {"places": [{"id": "door_0", "role": "door", "position": [10, 2]}]}
     assert harness._target({"position": [10, 2]}, state) == ((10, 2), "door")
     assert harness._target({"position": [3, 3]}, state) == ((3, 3), "")
+
+
+def test_go_to_a_person_stops_next_to_them_and_a_blocked_goal_fails():
+    from environments.protocol import Observation, Press
+    from agents.harness import tools
+
+    env = GridWorld()
+    observation = env.reset()
+    keys = tools.controls(observation.state, {a.key for a in env.legal_actions()})
+    person = next(p for p in observation.state["places"] if p["role"] == "person")
+    steps = tools.tool_steps("go_to", {"position": person["position"]}, observation, keys, {a.key for a in env.legal_actions()})
+    presses, result = 0, None
+    try:
+        action = next(steps)
+        while True:
+            presses += 1
+            action = steps.send(env.step(action).observation)
+    except StopIteration as done:
+        result = done.value
+    assert presses < 15 and "standing next to" in result
+    # a plain tile that turns out to be occupied fails instead of pushing until the budget runs out
+    state = dict(env.reset().state)
+    blocked = tools.go_to(Observation(ObservationMode.STRUCTURED, 0, None, state), tuple(person["position"]), keys)
+    import pytest
+    with pytest.raises(tools.ToolError, match="cannot be entered"):
+        action = next(blocked)
+        for _ in range(40):
+            action = blocked.send(env.step(action).observation)

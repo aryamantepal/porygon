@@ -137,6 +137,9 @@ def go_to(observation: Observation, target: tuple[int, int], keys: dict[str, str
         if state.get("map") == start_map and tuple(state["position"]) == position:
             misses += 1
             if misses >= 2:
+                if nxt in goals and not door:
+                    # the goal itself will not take the player (someone stands there): stop, don't push forever
+                    raise ToolError(f"{list(nxt)} cannot be entered; something is in the way there")
                 blocked.add(nxt)
                 misses = 0
         else:
@@ -232,7 +235,8 @@ def tool_steps(tool: str, args: Mapping[str, Any], observation: Observation, key
     if missing:
         raise ToolError(f"the action space has no {', '.join(missing)} control")
     if tool == "go_to":
-        return go_to(observation, target, keys, door=role == "door")
+        # a person or object stands on its tile, so going to it means standing next to it
+        return go_to(observation, target, keys, adjacent=role in ("person", "object"), door=role == "door")
     return talk_to(observation, target, keys)
 
 
