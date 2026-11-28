@@ -27,6 +27,7 @@ class FireRedConfig:
     mode: ObservationMode
     hold_frames: int = 8  # frames a tap holds the button
     release_frames: int = 16  # frames after release, so the game reads the input
+    door_kinds: bool = False  # add leads_to_kind ("outdoors" | "indoors" | "other") to each door
 
 
 class FireRedEnv:
@@ -141,6 +142,10 @@ class FireRedEnv:
             tile = _edge_tile(grid, side)
             if tile is not None:  # an edge you cannot walk onto (water) is left out
                 places.append({"id": f"exit_{side}", "role": "door", "position": list(tile), "leads_to": f"{group}.{num}"})
+        if self.config.door_kinds:
+            for place in places:
+                group, num = (int(part) for part in place["leads_to"].split("."))
+                place["leads_to_kind"] = self._map_kind(group, num)
         for obj in objects:
             if obj["local_id"] == sym.PLAYER_LOCAL_ID:
                 continue
@@ -269,6 +274,14 @@ class FireRedEnv:
                 row.append("#" if value >> sym.COLLISION_SHIFT & sym.COLLISION_MASK else ".")
             rows.append("".join(row))
         return rows
+
+    def _map_kind(self, group: int, num: int) -> str:
+        """Whether a map is outdoors or indoors, from its header's map type in the ROM."""
+        header = self._read_u32(self._read_u32(self._symbols.map_groups + 4 * group) + 4 * num)
+        kind = self._read_u8(header + sym.MAP_TYPE)
+        if kind in sym.OUTDOOR_MAP_TYPES:
+            return "outdoors"
+        return "indoors" if kind in sym.INDOOR_MAP_TYPES else "other"
 
     def _read_u8(self, address: int) -> int:
         return self._emulator.read(address, 1)[0]

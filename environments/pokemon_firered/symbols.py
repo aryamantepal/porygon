@@ -38,6 +38,8 @@ class Symbols:
     # Found in the rival battle by moving each cursor through every slot:
     action_cursor: int  # gActionSelectionCursor[0]: 0 FIGHT, 1 BAG, 2 POKéMON, 3 RUN (2x2 grid)
     move_cursor: int  # gMoveSelectionCursor[0]: move slots 0-3 (2x2 grid)
+    # Found by matching gMapHeader's bytes on Pallet Town and Route 1 against the ROM:
+    map_groups: int  # gMapGroups, ROM: map group -> array of MapHeader pointers
     controller_func: int  # gBattlerControllerFuncs[0]: which input handler our battler is in
     # Unnamed bytes picked by diffing memory between overworld, dialogue, and
     # Start-menu states, then checked across two dialogues in two maps:
@@ -103,6 +105,10 @@ INPUT_LOCKED = 1
 # then pointers; warps at 0x8. struct WarpEvent (8 bytes): x s16, y s16,
 # elevation u8, warpId u8, mapNum u8, mapGroup u8.
 MAP_EVENTS = 0x4
+MAP_TYPE = 0x17  # u8 in struct MapHeader
+# pret MAP_TYPE_*: checked on the house floors (8), Pallet Town (1) and Route 1 (3)
+OUTDOOR_MAP_TYPES = {1, 2, 3, 6}  # town, city, route, ocean route
+INDOOR_MAP_TYPES = {8, 9}  # indoor, secret base
 MAP_CONNECTIONS = 0xC
 # struct MapConnections: count s32, connections ptr. struct MapConnection (12 bytes):
 # direction u8 (1 south, 2 north, 3 west, 4 east), offset s32 at 0x4, mapGroup u8 at 0x8, mapNum u8 at 0x9.
@@ -131,6 +137,7 @@ TABLES: dict[tuple[str, int], Symbols] = {
         player_party=0x02024284,
         object_events=0x02036E38,
         map_header=0x02036DFC,
+        map_groups=0x083526A8,
         backup_map_layout=0x03005040,
         main_flags=0x03003529,
         battle_mons=0x02023BE4,

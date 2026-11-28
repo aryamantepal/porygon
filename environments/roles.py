@@ -17,7 +17,9 @@ them missing.
                (an adapter may use other characters; `walkable` says which)
     walkable   string of grid characters the player can step on (default ".")
     places     list of {"id", "role", "position", "note"?}, things on the map by role:
-                 role "door"       leads elsewhere; "leads_to" names where
+                 role "door"       leads elsewhere; "leads_to" names where, and
+                                   "leads_to_kind" ("outdoors" | "indoors" | "other"),
+                                   when the adapter reports it, says what kind of place
                  role "person"     someone to talk to (stand next to, face, press the talk key)
                  role "milestone"  something that marks progress
                  role "item"       something to pick up

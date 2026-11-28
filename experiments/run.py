@@ -35,7 +35,7 @@ def make_environment(spec: dict[str, Any]) -> Environment:
     if spec["name"] == "firered":
         from environments.pokemon_firered import FireRedConfig, FireRedEnv
 
-        return FireRedEnv(FireRedConfig(rom_path=Path(spec["rom"]), initial_state=Path(spec["state"]), mode=mode))
+        return FireRedEnv(FireRedConfig(rom_path=Path(spec["rom"]), initial_state=Path(spec["state"]), mode=mode, door_kinds=spec.get("door_kinds", False)))
     raise ValueError(f"unknown environment {spec['name']!r}")
 
 

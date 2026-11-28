@@ -215,7 +215,8 @@ def test_a_generated_backbone_loads_into_the_graph_and_the_harness_reads_it(tmp_
 def test_the_generated_backbone_is_hashed_with_the_run(tmp_path):
     spec, path = generated_config(tmp_path)
     assert file_hashes(spec)[str(path)] == hashlib.sha256(path.read_bytes()).hexdigest()
-    assert file_hashes(json.loads(GENERATED_CONFIG.read_text()))["experiments/knowledge/gridworld_generated.json"] is None
+    missing = {"environment": {}, "agent": {"backbone": str(tmp_path / "not_generated.json")}}
+    assert file_hashes(missing)[str(tmp_path / "not_generated.json")] is None
 
 
 # The config and the missing-file message
@@ -230,12 +231,11 @@ def test_the_generated_config_differs_from_the_hand_written_one_only_in_the_back
 
 
 def test_a_missing_backbone_names_the_command_that_makes_it():
-    agent = json.loads(GENERATED_CONFIG.read_text())["agent"]
-    assert not (ROOT / agent["backbone"]).exists(), "the generated backbone is not committed; no real model was run for it"
+    agent = {**json.loads(GENERATED_CONFIG.read_text())["agent"], "backbone": "experiments/knowledge/not_generated_yet.json"}
     with pytest.raises(FileNotFoundError) as error:
         make_player(agent, ScriptedModel(lambda messages: ""))
     message = str(error.value)
-    assert "python -m evaluation.brief" in message and "--out experiments/knowledge/gridworld_generated.json" in message
+    assert "python -m evaluation.brief" in message and "--out experiments/knowledge/not_generated_yet.json" in message
 
 
 def test_the_gridworld_brief_does_not_say_where_the_milestone_is():

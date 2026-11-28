@@ -144,3 +144,15 @@ def test_harness_fights_the_rival_with_adapter_keys(env, tmp_path):
     contexts = [r["observation"]["state"]["context"] for r in records if "observation" in r]
     assert choices and set(choices) == {"tackle"}
     assert "battle" in contexts and contexts[-1] != "battle"  # the fight ended
+
+
+def test_door_kinds_say_which_doors_lead_outdoors():
+    """Downstairs in the player's house: the front door leads outdoors, the stairs indoors."""
+    from environments.pokemon_firered import FireRedConfig, FireRedEnv
+
+    env = FireRedEnv(FireRedConfig(Path(ROM), Path(STATE), ObservationMode.STRUCTURED, door_kinds=True))
+    assert env._map_kind(4, 0) == "indoors" and env._map_kind(3, 0) == "outdoors" and env._map_kind(3, 19) == "outdoors"
+    state = env.reset().state
+    assert all(place["leads_to_kind"] in ("outdoors", "indoors", "other") for place in state["places"] if place["role"] == "door")
+    off = FireRedEnv(FireRedConfig(Path(ROM), Path(STATE), ObservationMode.STRUCTURED)).reset().state
+    assert all("leads_to_kind" not in place for place in off["places"])
