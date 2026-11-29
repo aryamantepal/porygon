@@ -24,3 +24,7 @@ saves/
 roms/
 *.gba
 *.bin
+
+# Local-only knowledge sources (third-party walkthroughs) and what is generated from them
+experiments/briefs/local/
+experiments/knowledge/local/
