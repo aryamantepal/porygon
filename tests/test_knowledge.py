@@ -401,6 +401,7 @@ def test_every_config_has_a_scaffolding_block_and_ablations_differ_only_where_th
         seen[path.stem] = got
     assert seen["firered_7b_react"]["action_source"] == "model" and seen["firered_7b_react_tools"]["action_source"] == "code"
     assert seen["firered_7b_chain2_crystal_harness_doorkinds_manual"]["knowledge"] == "manual"
+    assert seen["firered_7b_chain2_crystal_harness_doorkinds_mapped"]["knowledge"] == "mapped"
     assert seen["firered_7b_chain2_crystal_harness_doorkinds"]["knowledge"] == "none"
 
 

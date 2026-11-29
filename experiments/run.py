@@ -226,12 +226,12 @@ def file_hashes(spec: dict[str, Any]) -> dict[str, str | None]:
 EMULATOR_ENVIRONMENTS = {"firered"}
 # Agents whose programs are executed by code whatever their switches say: Voyager writes skill programs.
 CODE_SKILL_AGENTS = {"voyager"}
-KNOWLEDGE_LEVELS = ("manual", "walkthrough", "generated")
+KNOWLEDGE_LEVELS = ("manual", "walkthrough", "mapped", "generated")
 
 
 def knowledge_level(agent: dict[str, Any]) -> str:
     """Where the backbone's content came from: "none" (no backbone), "hand-written" (a file with no
-    `source` block), else the file's `source.level` (manual, walkthrough, or generated) when it has one,
+    `source` block), else the file's `source.level` (manual, walkthrough, mapped by a stronger model playing, or generated) when it has one,
     else read from `source.method`: SPRING (what `evaluation/brief.py` writes) is "generated", "manual-level"
     is "manual", a mention of a walkthrough is "walkthrough", anything else "unspecified"."""
     if not agent.get("backbone"):
