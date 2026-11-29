@@ -89,6 +89,7 @@ def make_player(spec: dict[str, Any], model: ChatModel):
             model,
             history_turns=spec.get("history_turns", 10),
             retry_illegal_action=spec.get("retry_illegal_action", False),
+            goal_status=spec.get("goal_status", False),
             examples=examples,
             **interface(spec),
         )
@@ -101,6 +102,7 @@ def make_player(spec: dict[str, Any], model: ChatModel):
             reflections=spec.get("reflections", True),
             memory_size=spec.get("memory_size", 3),
             retry_illegal_action=spec.get("retry_illegal_action", False),
+            goal_status=spec.get("goal_status", False),
             examples=examples,
             insights=spec.get("insights", False),
             max_insights=spec.get("max_insights", 10),

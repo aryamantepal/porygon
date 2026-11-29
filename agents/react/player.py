@@ -91,8 +91,10 @@ class ReAct:
         examples: Examples | None = None,
         action_interface: str = "buttons",
         specialists: bool = False,
+        goal_status: bool = False,
     ) -> None:
         self.model = model
+        self.goal_status = goal_status
         self.history_turns = history_turns
         self.retry_illegal_action = retry_illegal_action
         self.tools = check_interface(action_interface, specialists)
@@ -112,6 +114,7 @@ class ReAct:
             "few_shot": bool(self._examples),
             "tools": self.tools,
             "specialists": self.specialists,
+            "goal_status": self.goal_status,
         }
 
     def start_trial(self, goal: str) -> None:
@@ -141,7 +144,7 @@ class ReAct:
             snapshot,
             images,
             [
-                f"Goal: {self._goal}",
+                *self._goal_lines(),
                 f"Legal actions: {describe_actions(legal_actions)}",
                 f"Reply in exactly this form:\nThought {n}: <your reasoning>\nAction {n}: <one legal action>",
                 "",
@@ -329,10 +332,23 @@ class ReAct:
         self._run_call, self._run_turn = call, turn
         return None
 
+    def _goal_lines(self) -> list[str]:
+        """The goal, plus (with `goal_status`) the fact that it is not met yet.
+
+        While the runner keeps asking for decisions, the environment has not
+        registered the goal, so this is always true and names nothing about the
+        game. It answers the false completions seen on small models ("the goal
+        is achieved; no further action needed") with the environment's verdict.
+        """
+        lines = [f"Goal: {self._goal}"]
+        if self.goal_status:
+            lines.append("Goal status: not met yet. The game decides when the goal is met, and it has not; keep acting toward it.")
+        return lines
+
     def _tool_header(self, offer: Offer) -> list[str]:
         n = len(self._turns)
         example = f"go_to {offer.place_ids[0]}" if offer.place_ids else "press A"
-        lines = [f"Goal: {self._goal}", "Tools:", *[f"- {TOOL_HELP[name]}" for name in offer.names]]
+        lines = [*self._goal_lines(), "Tools:", *[f"- {TOOL_HELP[name]}" for name in offer.names]]
         if offer.reason:
             lines.append("(go_to and talk_to are not offered: this observation has no grid and position.)")
         else:

@@ -99,3 +99,16 @@ def test_illegal_action_gets_one_retry_naming_the_legal_ones():
     retry_prompt = model.calls[1].messages[1]["content"]
     assert "'RUN' is not a legal action" in retry_prompt and retry_prompt.endswith("Action 1:")
     assert player.mechanisms()["retry_illegal_action"] is True
+
+
+def test_goal_status_says_the_goal_is_not_met_only_when_on():
+    from experiments.run import make_player
+
+    for on in (False, True):
+        model = ScriptedModel(lambda messages: "Go.\nAction 1: RIGHT")
+        player = make_player({"name": "reflexion", "goal_status": on}, model)
+        env = LineWorld()
+        player.start_trial(GOAL.text)
+        player.decide(env.reset(), env.legal_actions())
+        assert ("Goal status: not met yet" in model.calls[0].messages[1]["content"]) is on
+        assert player.mechanisms()["goal_status"] is on

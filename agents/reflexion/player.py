@@ -83,8 +83,9 @@ class Reflexion(ReAct):
         retrieve_k: int = 1,
         retrieved_turns: int = 8,
         trajectories_kept: int = 10,
+        goal_status: bool = False,
     ) -> None:
-        super().__init__(model, history_turns, retry_illegal_action, examples, action_interface, specialists)
+        super().__init__(model, history_turns, retry_illegal_action, examples, action_interface, specialists, goal_status)
         self._example_reflections = examples.reflections_text() if examples else ""
         self.reflections = reflections
         self.memory_size = memory_size
