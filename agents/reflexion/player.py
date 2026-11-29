@@ -33,6 +33,10 @@ are exactly what they were), and both use only the run's own earlier trials:
   earlier successful trials go in the system prompt as worked examples, rendered by
   `agents/examples.py` (`agents/reflexion/trajectories.py` says how similarity works).
 
+With `knowledge` (a read-only backbone; see `agents/react/player.py`), each turn's user prompt carries
+a "What you know" section before the history, as in ReAct. Reflections and insights stay the
+agent's own memory; the backbone is never written to.
+
 Both cost context, which a small model has little of: the cap on insights, the turns
 shown per trial (`insight_turns`, `retrieved_turns`), and `retrieve_k` bound it.
 """
@@ -43,6 +47,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from agents.examples import Examples, render_trajectories
+from agents.knowledge import Knowledge
 from agents.models import ChatModel, Message, ModelCall
 from agents.protocol import Decision, Review, TrialOutcome
 from agents.react import ReAct
@@ -84,8 +89,9 @@ class Reflexion(ReAct):
         retrieved_turns: int = 8,
         trajectories_kept: int = 10,
         goal_status: bool = False,
+        knowledge: Knowledge | None = None,
     ) -> None:
-        super().__init__(model, history_turns, retry_illegal_action, examples, action_interface, specialists, goal_status)
+        super().__init__(model, history_turns, retry_illegal_action, examples, action_interface, specialists, goal_status, knowledge)
         self._example_reflections = examples.reflections_text() if examples else ""
         self.reflections = reflections
         self.memory_size = memory_size

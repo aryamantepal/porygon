@@ -33,6 +33,7 @@ from agents.continual.validate import (
     only_fields,
     text_field,
 )
+from agents.knowledge import Knowledge, Shown
 from agents.models import ChatModel, Message, ModelCall
 from agents.voyager import prompts as voyager_prompts
 from agents.voyager.prompts import EXAMPLE_PROGRAMS, SKILL_LANGUAGE
@@ -57,13 +58,16 @@ class PassResult:
 class Refinement:
     calls: list[ModelCall] = field(default_factory=list)
     passes: dict[str, PassResult] = field(default_factory=dict)
+    knowledge: Shown | None = None  # the backbone entries every pass's prompt showed, when there is a backbone
 
 
 class Refiner:
     def __init__(
-        self, model: ChatModel, *, prompt: bool = True, skills: bool = True, memory: bool = True, example_programs: str = "", skill_parameters: bool = False
+        self, model: ChatModel, *, prompt: bool = True, skills: bool = True, memory: bool = True, example_programs: str = "", skill_parameters: bool = False,
+        knowledge: Knowledge | None = None,
     ) -> None:
         self.model = model
+        self.knowledge = knowledge
         self.prompt, self.skills, self.memory = prompt, skills, memory
         self.example_programs = example_programs
         self.skill_parameters = skill_parameters
@@ -77,7 +81,11 @@ class Refiner:
         fixed: str, keys: Sequence[str], step: int,
     ) -> Refinement:
         refinement = Refinement()
-        context = {"goal": goal, "window": window, "count": count}
+        context = {"goal": goal, "window": window, "count": count, "knowledge": ""}
+        if self.knowledge is not None:  # the same section in every pass: the backbone is context for the review, not something to rewrite
+            refinement.knowledge = self.knowledge.show(goal, window)
+            if refinement.knowledge.body:
+                context["knowledge"] = f"\n## What you know (read-only game knowledge)\n{refinement.knowledge.body}\n"
         passes = [
             (self.prompt, "prompt", lambda: self._prompt_pass(harness, refinement, fixed=fixed, **context)),
             (self.skills, "skills", lambda: self._skills_pass(harness, refinement, keys=keys, failures=failures, **context)),
@@ -103,12 +111,12 @@ class Refiner:
 
     # Prompt pass
 
-    def _prompt_pass(self, harness, refinement, *, goal, window, count, fixed) -> PassResult:
+    def _prompt_pass(self, harness, refinement, *, goal, window, count, fixed, knowledge) -> PassResult:
         result = PassResult("prompt")
         text = self._ask(
             refinement,
             prompts.PROMPT_PASS.format(
-                fixed=fixed, goal=goal, guidance=harness.guidance or "(none yet)", count=count, window=window, cap=MAX_GUIDANCE
+                fixed=fixed, goal=goal, knowledge=knowledge, guidance=harness.guidance or "(none yet)", count=count, window=window, cap=MAX_GUIDANCE
             ),
         )
         guidance = _FENCE.sub("", text.strip()).strip()
@@ -130,7 +138,7 @@ class Refiner:
 
     # Skills pass
 
-    def _skills_pass(self, harness, refinement, *, goal, window, count, keys, failures) -> PassResult:
+    def _skills_pass(self, harness, refinement, *, goal, window, count, keys, failures, knowledge) -> PassResult:
         result = PassResult("skills")
         rejected = ""
         if self.last_skill_rejections:
@@ -142,7 +150,7 @@ class Refiner:
         text = self._ask(
             refinement,
             prompts.SKILLS_PASS.format(
-                goal=goal, skills=harness.skill_text(source=True), count=count, window=window, failures=failures,
+                goal=goal, knowledge=knowledge, skills=harness.skill_text(source=True), count=count, window=window, failures=failures,
                 rejected=rejected, language=SKILL_LANGUAGE.replace("<ACTION>", "|".join(keys)), keys=", ".join(keys),
                 examples=examples, parameters=parameters, max_edits=MAX_EDITS,
             ),
@@ -160,12 +168,12 @@ class Refiner:
 
     # Memory pass
 
-    def _memory_pass(self, harness, refinement, *, goal, window, count, step) -> PassResult:
+    def _memory_pass(self, harness, refinement, *, goal, window, count, step, knowledge) -> PassResult:
         result = PassResult("memory")
         text = self._ask(
             refinement,
             prompts.MEMORY_PASS.format(
-                goal=goal, memory=harness.memory_text(len(harness.memory)), count=count, window=window, max_edits=MAX_EDITS
+                goal=goal, knowledge=knowledge, memory=harness.memory_text(len(harness.memory)), count=count, window=window, max_edits=MAX_EDITS
             ),
         )
         adds, updates = _read_edits(text, result)

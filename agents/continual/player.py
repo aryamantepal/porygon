@@ -84,6 +84,13 @@ Differences from the authors' code, because the setting differs:
 - Few-shot: `examples` tool_calls whose tool is one of ours are shown to the
   agent, and `examples` programs are shown to the Refiner's skills pass as
   language examples. They are not stored in the library.
+- knowledge (`agents/knowledge.py`, off by default): a read-only backbone. The agent's prompt gets
+  a "### WHAT YOU KNOW" section chosen for the goal and the current state, right after
+  LONG-TERM MEMORY, and each Refiner pass gets a "What you know" section chosen for the goal and
+  the review window, so it does not write down as new what the backbone already says. The harness
+  (guidance, skills, memory) is still the only thing that is rewritten; the backbone is not part of
+  it and is not saved with it. `knowledge` events in the trace list the entries shown. Off, every
+  prompt is the one above.
 """
 
 from __future__ import annotations
@@ -109,6 +116,7 @@ from agents.continual.validate import (
     text_field,
 )
 from agents.examples import Examples
+from agents.knowledge import Knowledge
 from agents.models import ChatModel, Message, ModelCall
 from agents.protocol import Decision, Review, TrialOutcome
 from agents.retrieval import MemoryParams, Policy, trace_event
@@ -185,8 +193,10 @@ class ContinualHarness:
         skills_shown: int = 6,
         tool_timeout: int = 0,
         tool_bench_calls: int = 20,
+        knowledge: Knowledge | None = None,
     ) -> None:
         self.model = model
+        self.knowledge = knowledge
         # A small model can repeat one rejected call hundreds of times (the paper's 1,003-turn
         # loop; 822 here). With tool_timeout > 0, that many identical rejections of a tool take
         # it out of the offered tools for tool_bench_calls planner calls. press is never benched.
@@ -215,7 +225,7 @@ class ContinualHarness:
         self._example_replies = dataclasses.replace(examples, tool_calls=tuple(ours)).tool_calls_text() if ours else ""
         self.refiner = Refiner(
             refiner_model or model, prompt=refine_prompt, skills=refine_skills, memory=refine_memory,
-            example_programs=self._example_programs, skill_parameters=skill_parameters,
+            example_programs=self._example_programs, skill_parameters=skill_parameters, knowledge=knowledge,
         )
         self._seed = json.loads(harness_path.read_text()) if harness_path is not None and harness_path.exists() else None
         self.harness = self._new_harness()
@@ -236,6 +246,7 @@ class ContinualHarness:
             "utility_retrieval": self.utility_retrieval,
             "memory_decay": self.memory_decay,
             "tool_timeout": self.tool_timeout > 0,
+            "knowledge": self.knowledge is not None,
         }
 
     def _new_harness(self) -> HarnessState:
@@ -471,12 +482,13 @@ class ContinualHarness:
         )
         turn.calls.extend(refinement.calls)
         self._refinements.append({"step": self._steps, "trigger": trigger})
-        turn.events.append(
-            {
-                "type": "refine", "trigger": trigger, "reason": reason, "step": self._steps, "window": count,
-                "passes": {name: result.trace() for name, result in refinement.passes.items()},
-            }
-        )
+        event = {
+            "type": "refine", "trigger": trigger, "reason": reason, "step": self._steps, "window": count,
+            "passes": {name: result.trace() for name, result in refinement.passes.items()},
+        }
+        if refinement.knowledge is not None:
+            event["knowledge"] = refinement.knowledge.event()
+        turn.events.append(event)
         self._results.append(_summary(refinement))
         return True
 
@@ -625,6 +637,11 @@ class ContinualHarness:
         parts.append("### CURRENT STATE\n" + snapshot)
         self.harness.retrieved = {}
         parts.append("### LONG-TERM MEMORY\n" + self.harness.memory_text(self.memory_shown, rank=True))
+        if self.knowledge is not None:
+            shown = self.knowledge.show(self._goal, snapshot)
+            turn.events.append({"type": "knowledge", "prompt": "agent", **shown.event()})
+            if shown.body:
+                parts.append("### WHAT YOU KNOW\n" + shown.body)
         if "run_skill" in self._tool_names():
             parts.append("### SKILL LIBRARY\n" + self.harness.skill_text(rank=self.skills_shown))
         self._shown_memory = tuple(row.key for row in self.harness.retrieved.get("memory", ()) if row.shown)

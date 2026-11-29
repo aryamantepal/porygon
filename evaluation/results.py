@@ -9,6 +9,10 @@ Success counts come from each trial's outcome. Efficiency is reported over
 successful trials only (presses, frames, model calls, and tokens to the goal),
 so a fast failure never looks efficient. Decision latency is the median over
 every decision in the run.
+
+`--scaffolding` adds a column that summarizes the run's `scaffolding` block (state, tools, memory,
+feedback, knowledge, who chooses the presses; see the README), so a table only compares rows that had
+the same support. Runs from before the block existed show `-`.
 """
 
 from __future__ import annotations
@@ -56,6 +60,8 @@ def summarize(run_dir: Path) -> dict[str, Any]:
         "decision_seconds": median(latencies),
         "dirty_code": (config.get("code") or {}).get("dirty"),
     }
+    if config.get("scaffolding"):  # runs from before the block existed keep their old row shape
+        row["scaffolding"] = config["scaffolding"]
     chain = (config.get("goal") or {}).get("chain")
     if chain:
         reached = [o.get("levels_reached", 0) for o in outcomes]
@@ -65,7 +71,20 @@ def summarize(run_dir: Path) -> dict[str, Any]:
     return row
 
 
-def table(rows: list[dict[str, Any]]) -> str:
+def scaffolding_summary(block: dict[str, Any] | None) -> str:
+    """One cell for a `scaffolding` block: `structured+memory; tools navigator,specialists; memory -; feedback goal_status; knowledge manual; presses code`."""
+    if not block:
+        return "-"
+    state = block["state"]
+    feedback = [*(["human"] if block["feedback"]["human"] else []), *block["feedback"]["automated"]]
+    fine_tuning = "" if block["fine_tuning"] == "none" else f"; fine-tuned {block['fine_tuning']}"
+    return (
+        f"{state['mode']}{'+memory' if state['privileged_memory'] else ''}; tools {','.join(block['tools']) or '-'}; "
+        f"memory {','.join(block['memory']) or '-'}; feedback {','.join(feedback) or '-'}; knowledge {block['knowledge']}; presses {block['action_source']}{fine_tuning}"
+    )
+
+
+def table(rows: list[dict[str, Any]], *, scaffolding: bool = False) -> str:
     columns = [
         ("run", "run"), ("success", None), ("presses", "presses_to_goal"), ("frames", "frames_to_goal"),
         ("calls", "calls_to_goal"), ("tokens", "tokens_to_goal"), ("invalid", "invalid_decisions"),
@@ -77,6 +96,8 @@ def table(rows: list[dict[str, Any]]) -> str:
             return f"{row['successes']}/{row['trials']}"
         if key == "levels":
             return f"{row['levels_reached_mean']:.1f}/{row['levels_total']}" if "levels_total" in row and row["levels_reached_mean"] is not None else "-"
+        if key == "scaffolding":
+            return scaffolding_summary(row.get("scaffolding"))
         if key == "per_level":
             return "/".join(map(str, row["level_successes"])) if "levels_total" in row else "-"
         value = row[key]
@@ -88,6 +109,8 @@ def table(rows: list[dict[str, Any]]) -> str:
 
     if any("levels_total" in row for row in rows):
         columns += [("levels", "levels"), ("per level", "per_level")]
+    if scaffolding:
+        columns.append(("scaffolding", "scaffolding"))
     lines = ["| " + " | ".join(name for name, _ in columns) + " |", "|" + "---|" * len(columns)]
     lines += ["| " + " | ".join(cell(row, key) for _, key in columns) + " |" for row in rows]
     return "\n".join(lines)
@@ -97,10 +120,11 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("runs", nargs="+", type=Path)
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--scaffolding", action="store_true", help="add a column summarizing each run's scaffolding block")
     args = parser.parse_args()
     runs = sorted(set(args.runs), key=lambda path: path.name)
     rows = [summarize(path) for path in runs if (path / "summary.json").exists()]
-    print(json.dumps(rows, indent=2) if args.json else table(rows))
+    print(json.dumps(rows, indent=2) if args.json else table(rows, scaffolding=args.scaffolding))
 
 
 if __name__ == "__main__":

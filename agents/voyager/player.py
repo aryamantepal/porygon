@@ -82,6 +82,11 @@ Mechanisms, each switchable for ablations:
   `library_path` the Q, strength, and last access of each skill are saved beside
   it, and only while a switch is on. Deviations from both papers are listed in
   `agents/retrieval.py`.
+- knowledge (`agents/knowledge.py`, off by default): a read-only backbone. A "What you know"
+  section chosen for the goal and the current snapshot goes in the curriculum's user prompt, and
+  one chosen for the task, its context, the goal, and the snapshot goes in the action agent's user
+  prompt, after the snapshot. A `knowledge` event in the trace lists the entries each showed. It is
+  not the skill library: nothing is written to it. Off, both prompts are the ones above.
 """
 
 from __future__ import annotations
@@ -98,6 +103,7 @@ from agents.examples import Examples
 from agents.harness import tools
 from agents.harness.calls import check_interface
 from agents.harness.specialists import Specialists
+from agents.knowledge import Knowledge
 from agents.models import ChatModel, Message, ModelCall
 from agents.protocol import Decision, Review, TrialOutcome
 from agents.retrieval import MemoryParams, Policy, trace_event
@@ -167,8 +173,10 @@ class Voyager:
         utility_retrieval: bool = False,
         memory_decay: bool = False,
         memory_params: MemoryParams | None = None,
+        knowledge: Knowledge | None = None,
     ) -> None:
         self.model = model
+        self.knowledge = knowledge
         self.tools = check_interface(action_interface, specialists)
         self.specialists = specialists
         if test_skills and not (skill_parameters and skill_library):
@@ -212,6 +220,7 @@ class Voyager:
             "test_skills": self.test_skills,
             "utility_retrieval": self.utility_retrieval,
             "memory_decay": self.memory_decay,
+            "knowledge": self.knowledge is not None,
         }
 
     def start_trial(self, goal: str) -> None:
@@ -310,6 +319,7 @@ class Voyager:
         snapshot, images = render_observation(observation)
         user = (
             f"{snapshot}\n"
+            f"{self._knowledge_section(turn, 'curriculum', self._goal, snapshot)}"
             f"Completed tasks so far: {', '.join(self.completed_tasks) or 'None'}\n"
             f"Failed tasks that are too hard: {', '.join(self.failed_tasks) or 'None'}"
         )
@@ -358,6 +368,7 @@ class Voyager:
             f"Execution error: {task.last_error if feedback and task.last_error else 'No error'}\n"
             f"Environment feedback: {task.last_feedback if feedback and task.last_feedback else 'None'}\n"
             f"{snapshot}\n"
+            f"{self._knowledge_section(turn, 'action', task.text, task.context, self._goal, snapshot)}"
             f"Task: {task.text}\n"
             f"Context: {task.context or 'None'}\n"
             f"Critique: {task.last_critique if feedback and task.last_critique else 'None'}"
@@ -383,6 +394,14 @@ class Voyager:
         library = {**self.library.programs(), **{d.name: d for d in definitions}} if self.skill_library else None
         steps = execute(program, library, observation, run, keys if self.tools else None)
         self._execution = Execution(program, steps, run, observation, definitions=tuple(definitions))
+
+    def _knowledge_section(self, turn: _Turn, prompt: str, *query: str) -> str:
+        """The "What you know" lines for a prompt, each ending in a newline, or "" with no backbone or nothing relevant."""
+        if self.knowledge is None:
+            return ""
+        shown = self.knowledge.show(*query)
+        turn.events.append({"type": "knowledge", "prompt": prompt, **shown.event()})
+        return shown.text + "\n" if shown.text else ""
 
     # Self-verification
 

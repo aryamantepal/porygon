@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from agents.examples import Examples
+from agents.knowledge import DEFAULT_CHARS, DEFAULT_NODES, Knowledge
 from agents.models import ChatModel, OllamaChat
 from agents.retrieval import MemoryParams
 from environments.protocol import Environment, ObservationMode
@@ -75,13 +76,23 @@ def read_backbone(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text())
 
 
+def knowledge(spec: dict[str, Any]) -> dict[str, Any]:
+    """The shared read-only knowledge switch for Direct, ReAct, Reflexion, Voyager, and Continual Harness:
+    `"backbone"` (a path; absent means off), `"knowledge_shown"` (most relevant nodes, default 6), and
+    `"knowledge_chars"` (the whole section's cap, default 2000, so a prompt stays inside 16k)."""
+    if not spec.get("backbone"):
+        return {"knowledge": None}
+    backbone = read_backbone(Path(spec["backbone"]))
+    return {"knowledge": Knowledge(backbone, nodes=spec.get("knowledge_shown", DEFAULT_NODES), max_chars=spec.get("knowledge_chars", DEFAULT_CHARS))}
+
+
 def make_player(spec: dict[str, Any], model: ChatModel):
     name = spec["name"]
     examples = make_examples(spec)
     if name == "direct":
         from agents.direct import DirectPolicy
 
-        return DirectPolicy(model, examples=examples)
+        return DirectPolicy(model, examples=examples, **knowledge(spec))
     if name == "react":
         from agents.react import ReAct
 
@@ -91,6 +102,7 @@ def make_player(spec: dict[str, Any], model: ChatModel):
             retry_illegal_action=spec.get("retry_illegal_action", False),
             goal_status=spec.get("goal_status", False),
             examples=examples,
+            **knowledge(spec),
             **interface(spec),
         )
     if name == "reflexion":
@@ -111,6 +123,7 @@ def make_player(spec: dict[str, Any], model: ChatModel):
             retrieve_k=spec.get("retrieve_k", 1),
             retrieved_turns=spec.get("retrieved_turns", 8),
             trajectories_kept=spec.get("trajectories_kept", 10),
+            **knowledge(spec),
             **interface(spec),
         )
     if name == "voyager":
@@ -127,6 +140,7 @@ def make_player(spec: dict[str, Any], model: ChatModel):
             examples=examples,
             skill_parameters=spec.get("skill_parameters", False),
             test_skills=spec.get("test_skills", False),
+            **knowledge(spec),
             **memory(spec),
             **interface(spec),
         )
@@ -173,6 +187,7 @@ def make_player(spec: dict[str, Any], model: ChatModel):
             examples=examples,
             skill_parameters=spec.get("skill_parameters", False),
             skills_shown=spec.get("skills_shown", 6),
+            **knowledge(spec),
             **memory(spec),
         )
     raise ValueError(f"unknown agent {name!r}")
@@ -205,6 +220,86 @@ def file_hashes(spec: dict[str, Any]) -> dict[str, str | None]:
     return hashes
 
 
+# Environments whose structured mode reads emulator memory (PokéAgent's "privileged memory"). A toy world's
+# state is its own simulation, not read from a running game.
+EMULATOR_ENVIRONMENTS = {"firered"}
+# Agents whose programs are executed by code whatever their switches say: Voyager writes skill programs.
+CODE_SKILL_AGENTS = {"voyager"}
+KNOWLEDGE_LEVELS = ("manual", "walkthrough", "generated")
+
+
+def knowledge_level(agent: dict[str, Any]) -> str:
+    """Where the backbone's content came from: "none" (no backbone), "hand-written" (a file with no
+    `source` block), else the file's `source.level` (manual, walkthrough, or generated) when it has one,
+    else read from `source.method`: SPRING (what `evaluation/brief.py` writes) is "generated", "manual-level"
+    is "manual", a mention of a walkthrough is "walkthrough", anything else "unspecified"."""
+    if not agent.get("backbone"):
+        return "none"
+    source = read_backbone(Path(agent["backbone"])).get("source")
+    if not isinstance(source, dict):
+        return "hand-written"
+    if source.get("level") in KNOWLEDGE_LEVELS:
+        return source["level"]
+    method = str(source.get("method", "")).lower()
+    if method.startswith("spring"):
+        return "generated"
+    return next((level for level, words in (("manual", ("manual-level",)), ("walkthrough", ("walkthrough",))) if any(w in method for w in words)), "unspecified")
+
+
+def scaffolding(spec: dict[str, Any], player) -> dict[str, Any]:
+    """The run's scaffolding along the PokéAgent Challenge's five dimensions (https://pokeagent.github.io/track2.html),
+    computed from the environment spec, the agent config's backbone file, and the player's `mechanisms()`.
+    Nothing here is written by hand per config, so a table that compares runs compares what they actually had."""
+    env = spec["environment"]
+    mode = env.get("mode", "both")
+    m = player.mechanisms()
+    tools = []
+    if m.get("navigator") or m.get("tools"):
+        tools.append("navigator")
+    if m.get("specialists") or m.get("battle_specialist"):
+        tools.append("specialists")
+    if player.name in CODE_SKILL_AGENTS or m.get("refine_skills"):
+        tools.append("skills")
+    memory = [
+        name
+        for name, on in (
+            ("reflections", m.get("reflections")),
+            ("insights", m.get("insights")),
+            ("retrieved_trajectories", m.get("retrieve_trajectories")),
+            ("skill_library", m.get("skill_library") or m.get("refine_skills")),
+            ("curriculum_history", m.get("curriculum")),
+            ("journal", m.get("knowledge_graph")),
+            ("knowledge_graph", m.get("knowledge_graph")),  # the notes the Crystal harness writes; a read-only backbone is "knowledge"
+            ("learned_guidance", m.get("refine_prompt")),
+            ("harness_memory", m.get("refine_memory") or m.get("agent_meta_tools")),
+        )
+        if on
+    ]
+    return {
+        "state": {"mode": mode, "privileged_memory": env["name"] in EMULATOR_ENVIRONMENTS and mode in ("structured", "both")},
+        "tools": tools,
+        "memory": memory,
+        # goal_status is the environment's automated verdict ("not met yet"); no agent gets human guidance during a run
+        "feedback": {"human": False, "automated": ["goal_status"] if m.get("goal_status") else []},
+        "fine_tuning": "none",
+        "knowledge": knowledge_level(spec["agent"]),
+        "action_source": "code" if tools else "model",
+    }
+
+
+def run_config(spec: dict[str, Any], config_file: Path, player, hashes: dict[str, str | None]) -> dict[str, Any]:
+    """What `config.json` records beyond what the runner adds itself."""
+    return {
+        "config_file": str(config_file),
+        "code": code_version(),
+        "files": hashes,
+        "environment": spec["environment"],
+        "model": spec["model"],
+        "agent_config": spec["agent"],
+        "scaffolding": scaffolding(spec, player),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("config", type=Path)
@@ -225,7 +320,7 @@ def main() -> None:
         goal=goal,
         budgets=Budgets(**spec["budgets"]),
         trials=spec.get("trials", 1),
-        config={"config_file": str(args.config), "code": code_version(), "files": hashes, "environment": spec["environment"], "model": spec["model"], "agent_config": spec["agent"]},
+        config=run_config(spec, args.config, player, hashes),
     )
     for result in results:
         line = {"trial": result.trial, "success": result.success, "reason": result.reason, "steps": result.steps, "invalid": result.invalid_decisions, "model_calls": result.model_calls}

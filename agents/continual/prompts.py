@@ -169,7 +169,7 @@ The agent receives these every step. You must **not** duplicate them into the gu
 
 ## Goal
 {goal}
-
+{knowledge}
 ## Current Learned Guidance:
 This is the optimizable section. It is combined with runtime context (recent actions, state, memory, skills) and sent to the main agent. You can modify it to improve the agent's decision-making.
 
@@ -208,7 +208,7 @@ Your job: identify reusable behavioral patterns (skills) from successful actions
 
 ## Goal
 {goal}
-
+{knowledge}
 ## Current Skill Library
 {skills}
 
@@ -267,7 +267,7 @@ Your job: review the agent's memory store and recent trajectories, then recommen
 
 ## Goal
 {goal}
-
+{knowledge}
 ## Current Memory Overview
 {memory}
 

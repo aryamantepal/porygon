@@ -36,6 +36,12 @@ the prompts are exactly the buttons-only ones above):
   text and the battle choice are put at the start of the next Observation, so
   the model still reads what the specialists passed through. Off, the model
   handles those contexts itself with `press`.
+
+`knowledge` (`agents/knowledge.py`, off by default): a read-only backbone. Each turn's user prompt
+gets a "What you know" section chosen for the goal and the current Observation, between the turn's
+header (goal, legal actions, reply form) and the history. It is in the user prompt, not the system
+prompt, because what is relevant changes every turn. The trace records the entries shown. Off, the
+prompts are exactly the ones above.
 """
 
 from __future__ import annotations
@@ -50,6 +56,7 @@ from agents.examples import Examples
 from agents.harness import tools
 from agents.harness.calls import TOOL_HELP, ToolCall, ToolCallError, check_interface, parse_tool_call
 from agents.harness.specialists import Handled, Specialists
+from agents.knowledge import Knowledge, Shown
 from agents.models import ChatModel, Message, ModelCall
 from agents.protocol import Decision, Review, TrialOutcome
 from agents.react.prompts import EXAMPLES, EXAMPLES_TOOLS, SYSTEM, SYSTEM_TOOLS
@@ -92,9 +99,12 @@ class ReAct:
         action_interface: str = "buttons",
         specialists: bool = False,
         goal_status: bool = False,
+        knowledge: Knowledge | None = None,
     ) -> None:
         self.model = model
         self.goal_status = goal_status
+        self.knowledge = knowledge
+        self._shown: Shown | None = None  # the knowledge section in the newest prompt
         self.history_turns = history_turns
         self.retry_illegal_action = retry_illegal_action
         self.tools = check_interface(action_interface, specialists)
@@ -115,6 +125,7 @@ class ReAct:
             "tools": self.tools,
             "specialists": self.specialists,
             "goal_status": self.goal_status,
+            "knowledge": self.knowledge is not None,
         }
 
     def start_trial(self, goal: str) -> None:
@@ -157,7 +168,7 @@ class ReAct:
         turn.action = action.key if action else f"(invalid: {action_text})"
         return Decision(
             action=action,
-            trace={"thought": thought, "turn": n, "action_text": action_text, "action_retry": len(calls) > 1},
+            trace={"thought": thought, "turn": n, "action_text": action_text, "action_retry": len(calls) > 1, **self._knowledge_trace()},
             calls=tuple(calls),
         )
 
@@ -209,6 +220,9 @@ class ReAct:
     def _prompt(self, snapshot: str, header: list[str]) -> str:
         n = len(self._turns)
         lines = list(header)
+        self._shown = self.knowledge.show(self._goal, snapshot) if self.knowledge else None
+        if self._shown and self._shown.text:
+            lines += [self._shown.text, ""]
         first = max(0, n - 1 - self.history_turns)
         if first > 0:
             lines.append(f"({first} earlier turns omitted)")
@@ -312,7 +326,7 @@ class ReAct:
         )
         calls.extend(asked)
         turn.thought = thought
-        info.update({"thought": thought, "turn": len(self._turns), "action_text": action_text, "action_retry": len(asked) > 1, "tools": offer.names})
+        info.update({"thought": thought, "turn": len(self._turns), "action_text": action_text, "action_retry": len(asked) > 1, "tools": offer.names, **self._knowledge_trace()})
         if offer.reason:
             events.append({"type": "tools_offered", "tools": offer.names, "reason": offer.reason})
         if call is None:
@@ -344,6 +358,9 @@ class ReAct:
         if self.goal_status:
             lines.append("Goal status: not met yet. The game decides when the goal is met, and it has not; keep acting toward it.")
         return lines
+
+    def _knowledge_trace(self) -> dict[str, Any]:
+        return {"knowledge": self._shown.event()} if self._shown else {}
 
     def _tool_header(self, offer: Offer) -> list[str]:
         n = len(self._turns)
