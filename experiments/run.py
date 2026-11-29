@@ -181,6 +181,7 @@ def make_player(spec: dict[str, Any], model: ChatModel):
             repeat_limit=spec.get("repeat_limit", 3),
             tool_timeout=spec.get("tool_timeout", 0),
             tool_bench_calls=spec.get("tool_bench_calls", 20),
+            skill_as_tool=spec.get("skill_as_tool", False),
             max_memory=spec.get("max_memory", 30),
             max_skills=spec.get("max_skills", 12),
             harness_path=Path(spec["harness_path"]) if spec.get("harness_path") else None,

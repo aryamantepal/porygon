@@ -194,6 +194,7 @@ class ContinualHarness:
         tool_timeout: int = 0,
         tool_bench_calls: int = 20,
         knowledge: Knowledge | None = None,
+        skill_as_tool: bool = False,
     ) -> None:
         self.model = model
         self.knowledge = knowledge
@@ -201,6 +202,9 @@ class ContinualHarness:
         # loop; 822 here). With tool_timeout > 0, that many identical rejections of a tool take
         # it out of the offered tools for tool_bench_calls planner calls. press is never benched.
         self.tool_timeout, self.tool_bench_calls = tool_timeout, tool_bench_calls
+        # A 7B often names a library skill as the tool ({"tool": "explore_around"}); with
+        # skill_as_tool on, that reads as run_skill of that skill (1,097 such rejections in one trial).
+        self.skill_as_tool = skill_as_tool
         self.skill_parameters = skill_parameters
         self.utility_retrieval, self.memory_decay = utility_retrieval, memory_decay
         self.policy = Policy(utility=utility_retrieval, decay=memory_decay, params=memory_params)
@@ -246,6 +250,7 @@ class ContinualHarness:
             "utility_retrieval": self.utility_retrieval,
             "memory_decay": self.memory_decay,
             "tool_timeout": self.tool_timeout > 0,
+            "skill_as_tool": self.skill_as_tool,
             "knowledge": self.knowledge is not None,
         }
 
@@ -372,10 +377,12 @@ class ContinualHarness:
             raise Invalid("the reply has no JSON object")
         names = self._tool_names()
         tool = reply.get("tool")
-        if tool not in names:
-            raise Invalid(f"unknown tool {tool!r}; choose one of {names}")
         args = reply.get("args")
         args = {} if args is None else args
+        if self.skill_as_tool and tool not in names and "run_skill" in names and isinstance(tool, str) and tool in self.harness.library.skills:
+            tool, args = "run_skill", {"name": reply["tool"], **({"args": args["args"]} if isinstance(args, dict) and "args" in args else {})}
+        if tool not in names:
+            raise Invalid(f"unknown tool {tool!r}; choose one of {names}")
         if not isinstance(args, dict):
             raise Invalid('"args" must be an object')
         why = reply.get("why", "")
