@@ -371,6 +371,8 @@ def test_chain_configs_parse_and_budget_every_level():
         "firered_7b_chain_voyager_tools_params_doorkinds.json",
         "firered_7b_chain2_crystal_harness_doorkinds.json",
         "firered_7b_chain2_crystal_harness_doorkinds_manual.json",
+        "firered_7b_chain2_reflexion_insights_tools_doorkinds_goalstatus_manual.json",
+        "firered_7b_chain2_react_tools_doorkinds_goalstatus_manual.json",
         "firered_7b_chain2_reflexion_insights_tools_doorkinds.json",
         "firered_7b_chain_reflexion_insights_tools_doorkinds_goalstatus.json",
         "firered_7b_chain2_reflexion_insights_tools_doorkinds_goalstatus.json",
