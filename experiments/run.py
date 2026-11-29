@@ -165,6 +165,8 @@ def make_player(spec: dict[str, Any], model: ChatModel):
             refine_cooldown=spec.get("refine_cooldown", 10),
             max_agent_refines=spec.get("max_agent_refines", 3),
             repeat_limit=spec.get("repeat_limit", 3),
+            tool_timeout=spec.get("tool_timeout", 0),
+            tool_bench_calls=spec.get("tool_bench_calls", 20),
             max_memory=spec.get("max_memory", 30),
             max_skills=spec.get("max_skills", 12),
             harness_path=Path(spec["harness_path"]) if spec.get("harness_path") else None,

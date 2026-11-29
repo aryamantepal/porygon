@@ -183,8 +183,14 @@ class ContinualHarness:
         memory_decay: bool = False,
         memory_params: MemoryParams | None = None,
         skills_shown: int = 6,
+        tool_timeout: int = 0,
+        tool_bench_calls: int = 20,
     ) -> None:
         self.model = model
+        # A small model can repeat one rejected call hundreds of times (the paper's 1,003-turn
+        # loop; 822 here). With tool_timeout > 0, that many identical rejections of a tool take
+        # it out of the offered tools for tool_bench_calls planner calls. press is never benched.
+        self.tool_timeout, self.tool_bench_calls = tool_timeout, tool_bench_calls
         self.skill_parameters = skill_parameters
         self.utility_retrieval, self.memory_decay = utility_retrieval, memory_decay
         self.policy = Policy(utility=utility_retrieval, decay=memory_decay, params=memory_params)
@@ -229,6 +235,7 @@ class ContinualHarness:
             "skill_parameters": self.skill_parameters,
             "utility_retrieval": self.utility_retrieval,
             "memory_decay": self.memory_decay,
+            "tool_timeout": self.tool_timeout > 0,
         }
 
     def _new_harness(self) -> HarnessState:
@@ -239,6 +246,8 @@ class ContinualHarness:
     def _reset_trial(self, goal: str) -> None:
         self._goal = goal
         self._steps = 0  # presses so far this trial
+        self._rejections: dict[tuple[str, str], int] = {}
+        self._benched: dict[str, int] = {}
         self._trajectory: list[dict[str, Any]] = []
         self._last_press: tuple[dict[str, Any], Observation] | None = None
         self._shown_memory: tuple[str, ...] = ()
@@ -300,11 +309,16 @@ class ContinualHarness:
             names.append("write_memory")
             if self.refine_prompt or self.refine_skills or self.refine_memory:
                 names.append("refine")
-        return names
+        return [name for name in names if name not in self._benched]
 
     # Planning
 
     def _plan(self, observation: Observation, turn: _Turn) -> None:
+        for name in list(self._benched):
+            self._benched[name] -= 1
+            if self._benched[name] <= 0:
+                del self._benched[name]
+                turn.events.append({"type": "tool_unbenched", "tool": name})
         snapshot, images = render_observation(observation)
         call = self.model.chat(
             [Message("system", self._system()), Message("user", self._user(snapshot, observation, turn), images)], think=False
@@ -316,6 +330,7 @@ class ContinualHarness:
             self._bad_reply = (str(problem), call.output.strip()[:300])
             self._note_failure(f"unusable reply: {problem}")
             turn.events.append({"type": "plan", "error": str(problem), "reply": call.output[:300]})
+            self._count_rejection(call.output, str(problem), turn)
             return
         self._bad_reply = None
         turn.events.append({"type": "plan", "tool": tool, "args": args, "why": why})
@@ -325,6 +340,20 @@ class ContinualHarness:
             self._agent_refine(args, turn)
         else:
             self._start(tool, args, why, observation)
+
+    def _count_rejection(self, output: str, problem: str, turn: _Turn) -> None:
+        if not self.tool_timeout:
+            return
+        reply = first_json_object(output)
+        tool = reply.get("tool") if isinstance(reply, dict) else None
+        if not isinstance(tool, str) or tool == "press" or tool not in TOOLS:
+            return
+        key = (tool, problem)
+        self._rejections[key] = self._rejections.get(key, 0) + 1
+        if self._rejections[key] >= self.tool_timeout:
+            self._rejections[key] = 0
+            self._benched[tool] = self.tool_bench_calls
+            turn.events.append({"type": "tool_benched", "tool": tool, "after": self.tool_timeout, "for_calls": self.tool_bench_calls, "problem": problem})
 
     def _parse(self, output: str) -> tuple[str, dict[str, Any], str]:
         reply = first_json_object(output)

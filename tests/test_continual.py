@@ -455,7 +455,7 @@ def test_mechanisms_default_to_the_paper():
     assert mechanisms == {
         "refine_prompt": True, "refine_skills": True, "refine_memory": True, "agent_meta_tools": True,
         "carry_across_trials": False, "separate_refiner_model": False, "few_shot": False, "thinking": False,
-        "skill_parameters": False, "utility_retrieval": False, "memory_decay": False,
+        "skill_parameters": False, "utility_retrieval": False, "memory_decay": False, "tool_timeout": False,
     }
 
 
@@ -700,7 +700,7 @@ def test_make_player_wires_every_switch_from_config():
     assert player.mechanisms() == {
         "refine_prompt": False, "refine_skills": False, "refine_memory": False, "agent_meta_tools": False,
         "carry_across_trials": True, "separate_refiner_model": True, "few_shot": True, "thinking": False,
-        "skill_parameters": False, "utility_retrieval": False, "memory_decay": False,
+        "skill_parameters": False, "utility_retrieval": False, "memory_decay": False, "tool_timeout": False,
     }
     assert player.schedule == {"warmup": 7, "early_every": 3, "early_until": 20, "late_every": 10} and player.refine_window == 12
     assert player.refiner.model.model_id == "other-model"
@@ -709,7 +709,7 @@ def test_make_player_wires_every_switch_from_config():
 
 def test_continual_configs_are_valid():
     paths = sorted(ROOT.glob("experiments/*_continual*.json"))
-    assert {p.name for p in paths} == {"firered_7b_continual.json", "firered_7b_chain_continual.json", "firered_7b_chain_continual_doorkinds.json", "gridworld_7b_continual.json", "gridworld_7b_chain_continual.json", "gridworld_7b_continual_params.json", "gridworld_7b_continual_skills_only.json", "gridworld_7b_continual_utility.json"}
+    assert {p.name for p in paths} == {"firered_7b_continual.json", "firered_7b_chain_continual.json", "firered_7b_chain_continual_doorkinds.json", "gridworld_7b_continual.json", "gridworld_7b_chain_continual.json", "gridworld_7b_continual_params.json", "gridworld_7b_continual_skills_only.json", "gridworld_7b_continual_utility.json", "gridworld_7b_continual_timeout.json", "firered_7b_continual_timeout.json"}
     for path in paths:
         spec = json.loads(path.read_text())
         mechanisms = make_player(spec["agent"], scripted()).mechanisms()
@@ -740,3 +740,19 @@ def test_the_continual_package_imports_no_emulator_or_adapter():
             names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""] if isinstance(node, ast.ImportFrom) else []
             for name in names:
                 assert not name.startswith(("environments.pokemon_firered", "environments.gridworld", "environments.lineworld", "mgba")), f"{path} imports {name}"
+
+
+def test_tool_timeout_benches_a_tool_after_repeated_identical_rejections():
+    from agents.continual import ContinualHarness
+
+    bad = json.dumps({"tool": "run_skill", "args": {"name": "explore_right"}, "why": "go"})
+    good = json.dumps({"tool": "press", "args": {"key": "RIGHT"}, "why": "go"})
+    replies = iter([bad, bad, bad, good])
+    model = ScriptedModel(lambda messages: next(replies))
+    player = ContinualHarness(model, tool_timeout=3, tool_bench_calls=5)
+    env = LineWorld()
+    player.start_trial("Walk to the far right.")
+    decision = player.decide(env.reset(), env.legal_actions())
+    events = [e["type"] for e in decision.trace["events"]]
+    assert "tool_benched" in events and decision.action.key == "RIGHT"
+    assert "run_skill" not in player._tool_names() and player.mechanisms()["tool_timeout"] is True
