@@ -86,6 +86,7 @@ class FireRedEnv:
             "y": location["y"],
             "badges": badges,
             "badge_count": sum(badges),
+            "party_count": min(self._read_u8(self._symbols.player_party_count), sym.PARTY_SIZE),
         }
 
     def legal_actions(self) -> Sequence[Action]:

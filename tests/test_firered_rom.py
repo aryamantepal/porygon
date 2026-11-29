@@ -156,3 +156,7 @@ def test_door_kinds_say_which_doors_lead_outdoors():
     assert all(place["leads_to_kind"] in ("outdoors", "indoors", "other") for place in state["places"] if place["role"] == "door")
     off = FireRedEnv(FireRedConfig(Path(ROM), Path(STATE), ObservationMode.STRUCTURED)).reset().state
     assert all("leads_to_kind" not in place for place in off["places"])
+
+
+def test_progress_counts_the_party(env):
+    assert env.reset() and env.get_progress()["party_count"] == len(env.observe().state["party"])

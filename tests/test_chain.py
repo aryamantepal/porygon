@@ -369,6 +369,8 @@ def test_chain_configs_parse_and_budget_every_level():
         "firered_7b_chain_continual_doorkinds.json",
         "firered_7b_chain_reflexion_insights_tools_doorkinds.json",
         "firered_7b_chain_voyager_tools_params_doorkinds.json",
+        "firered_7b_chain2_crystal_harness_doorkinds.json",
+        "firered_7b_chain2_reflexion_insights_tools_doorkinds.json",
         "gridworld_7b_chain_crystal_harness.json",
         "gridworld_7b_chain_continual.json",
     }
@@ -383,13 +385,13 @@ def test_chain_configs_parse_and_budget_every_level():
 
 
 def test_firered_chain_levels_use_get_progress_fields_in_order():
-    chains = {p.name: goal_from_dict(read_json(p)["goal"]) for p in chain_configs() if p.name.startswith("firered")}
+    chains = {p.name: goal_from_dict(read_json(p)["goal"]) for p in chain_configs() if p.name.startswith("firered_7b_chain_")}
     chain = next(iter(chains.values()))
     assert len(chains) == 8 and all(c == chain for c in chains.values())  # one ladder, four agents, door kinds off and on
     assert [dict(level.goal.success) for level in chain.levels] == [{"map": [4, 0]}, {"map": [3, 0]}, {"map": [3, 19]}]
     # map ids after the first were read from get_progress() on the ROM; each level says where
     assert all("get_progress()" in level.note for level in chain.levels[1:])
-    for name, spec in ((p.name, read_json(p)) for p in chain_configs() if p.name.startswith("firered")):
+    for name, spec in ((p.name, read_json(p)) for p in chain_configs() if p.name.startswith("firered_7b_chain_")):
         single = read_json(ROOT / "experiments" / name.replace("_chain", "").replace("_doorkinds", ""))
         environment = dict(spec["environment"])
         assert environment.pop("door_kinds", False) == name.endswith("_doorkinds.json"), name
@@ -402,3 +404,10 @@ def test_gridworld_chain_configs_are_the_same_ladder_as_the_milestone_config():
         single = read_json(ROOT / f"experiments/gridworld_7b_{name}.json")
         assert {k: chain_spec[k] for k in ("environment", "model", "agent")} == {k: single[k] for k in ("environment", "model", "agent")}
         assert goal_from_dict(chain_spec["goal"]).levels[-1].goal.success == single["goal"]["success"]
+
+
+def test_firered_chain_v2_adds_the_starter_before_route_1():
+    for path in [p for p in chain_configs() if p.name.startswith("firered_7b_chain2_")]:
+        chain = goal_from_dict(read_json(path)["goal"])
+        assert [dict(level.goal.success) for level in chain.levels] == [{"map": [4, 0]}, {"map": [3, 0]}, {"party_count": 1}, {"map": [3, 19]}], path.name
+        assert read_json(path)["environment"]["door_kinds"] is True
