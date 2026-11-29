@@ -149,10 +149,11 @@ class ReAct:
         if self.tools:
             return self._decide_tools(observation, legal_actions)
         snapshot, images = render_observation(observation)
-        self._turns.append(Turn(observation=history_text(observation)))
+        notes, self._notes = self._notes, []
+        self._turns.append(Turn(observation="\n".join([*notes, history_text(observation)])))
         n = len(self._turns)
         thought, action_text, action, calls = self._ask(
-            snapshot,
+            "\n".join([*notes, snapshot]),
             images,
             [
                 *self._goal_lines(),
@@ -165,7 +166,11 @@ class ReAct:
         )
         turn = self._turns[-1]
         turn.thought = thought
-        turn.action = action.key if action else f"(invalid: {action_text})"
+        if action is None:
+            turn.action = _as_written(action_text)
+            self._notes.append(f"Invalid action: {turn.action!r} is not a legal action, so nothing was pressed.")
+        else:
+            turn.action = action.key
         return Decision(
             action=action,
             trace={"thought": thought, "turn": n, "action_text": action_text, "action_retry": len(calls) > 1, **self._knowledge_trace()},
@@ -330,7 +335,8 @@ class ReAct:
         if offer.reason:
             events.append({"type": "tools_offered", "tools": offer.names, "reason": offer.reason})
         if call is None:
-            turn.action = f"(invalid: {action_text})"
+            turn.action = _as_written(action_text)
+            self._notes.append(f"Invalid action: {turn.action!r} is not a valid tool call ({reasons[-1] if reasons else 'no action'}), so nothing was pressed.")
             events.append({"type": "invalid_tool_call", "text": action_text, "reason": reasons[-1] if reasons else "no action"})
             return Decision(None, self._tool_trace(info, events), tuple(calls))
         turn.action = call.text()
@@ -421,3 +427,14 @@ def history_text(observation: Observation) -> str:
     if observation.state is None:
         return "(screen only; not kept in history)"
     return snapshot.replace("Screen: see the attached image.\n", "")
+
+
+def _as_written(action_text: str | None) -> str:
+    """The model's action as it wrote it, one line, as the reference loop keeps it.
+
+    Wrapping it in a marker such as "(invalid: ...)" taught small models to
+    copy the marker into their next action, nesting deeper each turn; the
+    reference loop keeps the action and answers with an observation instead.
+    """
+    text = (action_text or "").strip().splitlines()[0] if (action_text or "").strip() else "(nothing)"
+    return text[:80]

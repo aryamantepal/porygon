@@ -68,7 +68,7 @@ def test_invalid_action_is_recorded_in_history():
     observation = env.reset()
     assert player.decide(observation, env.legal_actions()).action is None
     player.decide(observation, env.legal_actions())
-    assert "Action 1: (invalid: JUMP)" in model.calls[-1].messages[1]["content"]
+    assert "Action 1: JUMP" in model.calls[-1].messages[1]["content"] and "Invalid action: 'JUMP' is not a legal action" in model.calls[-1].messages[1]["content"]
 
 
 def test_action_label_must_start_a_line():

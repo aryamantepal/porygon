@@ -34,8 +34,8 @@ GOAL = "Reach the milestone in town."
 # Taken by running tests/knowledge_off.py on the commit before the knowledge switch existed (see that file).
 OFF_DIGESTS = {
     "direct": "752163968d9bc6b5",
-    "react": "58f6ee7847d84998",
-    "reflexion": "16a98d694a0730c4",
+    "react": "d22e6d4cc48125af",
+    "reflexion": "b374ea437f1f28e1",
     "voyager": "d246d2a875bd8265",
     "continual": "38dd276de7705550",
 }

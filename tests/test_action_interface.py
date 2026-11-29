@@ -104,9 +104,9 @@ def _drive(player, env, steps, model):
 # Digests taken from the commit before the switches existed (every request and every decision).
 # If one of these changes, buttons-mode prompts changed: that is a regression, not a refresh.
 BUTTONS_DIGESTS = {
-    "react_line": "777bdcd32dc0955c",
-    "react_retry_grid": "a6ba9f30805917e2",
-    "reflexion_grid": "98bc23f0fb6d1a4d",
+    "react_line": "2d548b2a4dfa4969",
+    "react_retry_grid": "f7c03a95bcce913f",
+    "reflexion_grid": "013b67afc0b3c57f",
     "voyager_line": "9a4062b22c26535c",
 }
 
@@ -282,7 +282,7 @@ def test_unknown_tools_and_places_are_invalid_and_recorded(tmp_path):
     reasons = [e["reason"] for d in decisions[:3] for e in d.trace["events"] if e["type"] == "invalid_tool_call"]
     assert "not a tool" in reasons[0] and "no place 'nowhere'" in reasons[1] and "not a legal button" in reasons[2]
     last = model.calls[3].messages[1]["content"]
-    assert "Action 1: (invalid: fly_to door_to_town)" in last and "Action 2: (invalid: go_to nowhere)" in last
+    assert "Action 1: fly_to door_to_town" in last and "Action 2: go_to nowhere" in last and "Invalid action:" in last
 
 
 def test_retry_illegal_action_applies_to_tool_calls():
