@@ -18,6 +18,8 @@ The game is data here: nothing in this file knows which game the backbone descri
 
 from __future__ import annotations
 
+import re
+
 from dataclasses import dataclass
 from typing import Any
 
@@ -54,7 +56,7 @@ class Knowledge:
         self.max_chars = max_chars
 
     def show(self, *parts: str) -> Shown:
-        found = self._graph.relevant(" ".join(parts), limit=self.nodes)
+        found = self._graph.relevant(_content_words(" ".join(parts)), limit=self.nodes)
         picked, recipes, edges = found["nodes"], found["recipes"], found["edges"]
         budget = self.max_chars - len(HEADER) - 1
         used = 0
@@ -83,3 +85,17 @@ class Knowledge:
             lines.append(prefix + "; ".join(" ".join(edge) for edge in links))
         lines += [line for _, line in recipe_lines]
         return Shown("\n".join(lines), tuple(n for n, _ in node_lines), tuple(n for n, _ in recipe_lines), tuple(links))
+
+
+# Relevance is word overlap, so a query word like "the" would match nearly every node.
+# Only content words go into the query.
+STOPWORDS = frozenset(
+    "a an the and or but if of to in on at by for with from into onto out up down over under is are was were be been "
+    "being it its this that these those you your yours i me my we our they them their he she his her as so not no do "
+    "does did have has had can will would should could may might must there here then than what which who whom when "
+    "where why how all any each every some such only own same very just also".split()
+)
+
+
+def _content_words(text: str) -> str:
+    return " ".join(word for word in re.findall(r"[a-z0-9]+", text.lower().replace("_", " ")) if word not in STOPWORDS)

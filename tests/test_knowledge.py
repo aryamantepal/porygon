@@ -79,8 +79,9 @@ def test_show_picks_what_shares_words_with_the_query_and_is_deterministic():
     shown = knowledge.show(GOAL, snapshot_of())
     assert shown.text.startswith("What you know:\n- ") and "milestone (milestone): marks progress" in shown.text
     assert "Links: " in shown.text and "milestone in town" in shown.text
-    assert "how-to catching" in shown.text  # a recipe is included when relevant
-    assert set(shown.event()) == {"nodes", "recipes", "edges", "chars"} and shown.event()["recipes"] == ["catching"]
+    assert "how-to catching" not in shown.text  # it shared only stopwords with the milestone goal
+    assert "how-to catching" in knowledge.show("Catch a creature in the grass.").text  # a recipe is included when relevant
+    assert set(shown.event()) == {"nodes", "recipes", "edges", "chars"} and shown.event()["recipes"] == []
     assert shown.event()["chars"] == len(shown.text)
     assert Knowledge(copy.deepcopy(BACKBONE)).show(GOAL, snapshot_of()) == shown
 
@@ -435,3 +436,12 @@ def test_results_scaffolding_column_is_optional_and_old_runs_show_a_dash(tmp_pat
     assert shown[3].endswith("| - |")
     assert results_module.scaffolding_summary({**rows[0]["scaffolding"], "feedback": {"human": False, "automated": ["goal_status"]}, "memory": ["reflections", "insights"]}).count("; ") == 5
     assert "feedback goal_status" in results_module.scaffolding_summary({**rows[0]["scaffolding"], "feedback": {"human": False, "automated": ["goal_status"]}})
+
+
+def test_stopwords_alone_do_not_make_a_node_relevant():
+    from agents.knowledge import Knowledge
+
+    backbone = {"nodes": {"lab": {"role": "place", "about": "the professor's lab in the town"}}, "edges": [], "recipes": {}}
+    knowledge = Knowledge(backbone)
+    assert "lab" not in knowledge.show("Walk to the end of the road").text
+    assert "lab" in knowledge.show("Find the professor").text
