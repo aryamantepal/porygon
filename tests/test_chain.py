@@ -382,6 +382,7 @@ def test_chain_configs_parse_and_budget_every_level():
         "firered_7b_chain2_reflexion_insights_tools_doorkinds.json",
         "firered_7b_chain_reflexion_insights_tools_doorkinds_goalstatus.json",
         "firered_7b_chain2_reflexion_insights_tools_doorkinds_goalstatus.json",
+        "firered_7b_chain3_crystal_harness_doorkinds_mapped.json",
         "gridworld_7b_chain_crystal_harness.json",
         "gridworld_7b_chain_continual.json",
     }
@@ -423,3 +424,12 @@ def test_firered_chain_v2_adds_the_starter_before_route_1():
         chain = goal_from_dict(read_json(path)["goal"])
         assert [dict(level.goal.success) for level in chain.levels] == [{"map": [4, 0]}, {"map": [3, 0]}, {"party_count": 1}, {"map": [3, 19]}], path.name
         assert read_json(path)["environment"]["door_kinds"] is True
+
+
+def test_firered_chain_v3_continues_chain_v2_to_the_first_badge():
+    v2, v3 = (read_json(ROOT / f"experiments/firered_7b_{name}_crystal_harness_doorkinds_mapped.json") for name in ("chain2", "chain3"))
+    assert {k: v3[k] for k in ("environment", "agent", "model")} == {k: v2[k] for k in ("environment", "agent", "model")}
+    assert v3["goal"]["chain"][:4] == v2["goal"]["chain"]
+    added = goal_from_dict(v3["goal"]).levels[4:]
+    assert [dict(level.goal.success) for level in added] == [{"map": [3, 20]}, {"map": [3, 2]}, {"badges": [True] + [False] * 7}]
+    assert all("get_progress()" in level.note for level in added)

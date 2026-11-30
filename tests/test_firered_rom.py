@@ -160,3 +160,24 @@ def test_door_kinds_say_which_doors_lead_outdoors():
 
 def test_progress_counts_the_party(env):
     assert env.reset() and env.get_progress()["party_count"] == len(env.observe().state["party"])
+
+
+# States saved at milestones of a replayed trajectory (experiments/saves.md); gitignored like every state
+MILESTONES = ("starter", "rival_beaten", "second_town", "parcel_delivered", "forest", "third_town", "gym_leader")
+
+
+@pytest.mark.parametrize("name", MILESTONES)
+def test_a_milestone_state_observes_the_same_on_every_load(env, name):
+    from environments.pokemon_firered import FireRedConfig, FireRedEnv
+
+    path = Path(__file__).resolve().parents[1] / "saves" / f"{name}.state"
+    if not path.exists():
+        pytest.skip(f"no {path}; experiments/saves.md says how it is made")
+    env.load(path)
+    first = env.observe()
+    env.step(Press("A"))
+    env.load(path)
+    assert env.observe() == first  # screen, frame count and snapshot
+    fresh = FireRedEnv(FireRedConfig(Path(ROM), Path(STATE), ObservationMode.BOTH))
+    fresh.load(path)
+    assert fresh.observe() == first
