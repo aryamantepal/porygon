@@ -13,7 +13,7 @@ from typing import Any
 from environments.protocol import Action, Observation, ObservationMode, Press, Progress, StepResult
 from environments.pokemon_firered import symbols as sym
 from environments.pokemon_firered.buttons import Button
-from environments.pokemon_firered.text import decode, ends_in_prompt
+from environments.pokemon_firered.text import decode, ends_in_prompt, on_screen
 from environments.pokemon_firered.emulator import Emulator, MgbaEmulator, rom_identity
 
 
@@ -21,7 +21,7 @@ WAIT = "WAIT"  # no button: let the game run for one tap's worth of frames
 
 # Which snapshot the adapter produces. Bump it with every change to what `observe()` reports or
 # to what a step does, and record it with each run, so results from before and after can be told apart.
-ADAPTER_VERSION = 2
+ADAPTER_VERSION = 3
 
 
 @dataclass(frozen=True)
@@ -184,7 +184,7 @@ class FireRedEnv:
         context = self._context()
         roles = {"battle": self._battle()} if context == "battle" else {}
         if context == "dialogue":
-            roles["dialogue"] = {"text": decode(self._emulator.read(self._symbols.string_var4, sym.MESSAGE_MAX))}
+            roles["dialogue"] = self._dialogue()
         return {
             **roles,
             "context": context,
@@ -269,11 +269,24 @@ class FireRedEnv:
         if self._read_u8(self._symbols.main_flags) & sym.IN_BATTLE_BIT:
             # the battle has begun but its Pokémon are not loaded: the last battle's would show
             return "busy" if self._read_u32(self._symbols.battle_main_func) in sym.BATTLE_DATA_LOADING else "battle"
-        if self._read_u8(self._symbols.text_window) == sym.TEXT_WINDOW_OPEN:
+        if self._text_box_drawn():
             return "dialogue"
         if self._read_u8(self._symbols.input_locked) == sym.INPUT_LOCKED:
             return "busy"
         return "overworld"
+
+    def _text_box_drawn(self) -> bool:
+        """Whether a text box is on screen. The game's own script flags stay set through cutscenes with no box."""
+        corner = self._read_u16(self._symbols.text_box_tiles)
+        layer = self._read_u16(sym.BG0_CONTROL)
+        return corner == sym.TEXT_BOX_TOP_LEFT and layer & sym.BG_SCREEN_BASE_MASK == sym.FIELD_BG_SCREEN_BASE
+
+    def _dialogue(self) -> dict[str, Any]:
+        """The text the box shows now (not the whole message) and whether more of it follows on later screens."""
+        raw = self._emulator.read(self._symbols.string_var4, sym.MESSAGE_MAX)
+        printer_at = self._read_u32(self._symbols.text_printer) - self._symbols.string_var4
+        text, more = on_screen(raw, printer_at if 0 <= printer_at <= sym.MESSAGE_MAX else 0)
+        return {"text": text, "more": more}
 
     def _object_events(self) -> list[dict[str, Any]]:
         objects = []

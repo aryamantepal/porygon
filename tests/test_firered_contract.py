@@ -198,3 +198,17 @@ def test_text_decoding_skips_control_codes_and_spots_a_closing_prompt():
     raw = bytes([0xFC, 0x02, 0x02, 0xC1, 0xBF, 0xFC, 0x01, 0x0B, 0xAB, 0xFB, 0xFF, 0xAB, 0xFF])
     assert decode(raw) == "GE! "  # colour codes are not characters; the prompt reads as a space
     assert ends_in_prompt(raw) and not ends_in_prompt(bytes([0xC1, 0xFF, 0xFB]))
+
+
+def test_a_text_box_shows_two_lines_and_a_scroll_keeps_the_line_above():
+    from environments.pokemon_firered.text import on_screen, screens
+
+    a, b, c, d = (bytes([0xBB + n]) for n in range(4))  # A B C D
+    raw = a + b"\xfe" + b + b"\xfa" + c + b"\xfb" + d + b"\xff"
+    assert [text for text, _ in screens(raw)] == ["A B", "B C", "D"]
+    assert on_screen(raw, 0) == ("A B", True)
+    assert on_screen(raw, 4) == ("A B", True)  # the printer has stepped past the scroll prompt and waits on it
+    assert on_screen(raw, 5) == ("B C", True)
+    assert on_screen(raw, 6) == ("B C", True)  # waiting on the page prompt
+    assert on_screen(raw, 7) == ("D", False)
+    assert on_screen(b"\xff", 0) == ("", False)
