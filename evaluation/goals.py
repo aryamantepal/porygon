@@ -15,6 +15,11 @@ class Goal:
     text: str
     success: Mapping[str, Any]  # every key must equal the same key in get_progress()
 
+    def __post_init__(self) -> None:
+        if not self.success:
+            # all() over no keys is True: the trial would end as a success before the first step
+            raise ValueError(f"goal {self.task_id!r} names no success condition, so it would be met from the start")
+
     def is_met(self, progress: Progress) -> bool:
         return all(key in progress and progress[key] == value for key, value in self.success.items())
 
