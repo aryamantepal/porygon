@@ -77,6 +77,11 @@ def find_path(grid: list[str], walkable: str, start: tuple[int, int], goals: set
     return None
 
 
+def _enterable(grid: list[str], walkable: str, tile: tuple[int, int]) -> bool:
+    x, y = tile
+    return 0 <= y < len(grid) and 0 <= x < len(grid[y]) and grid[y][x] in walkable
+
+
 def _direction(a: tuple[int, int], b: tuple[int, int]) -> str:
     return {delta: name for name, delta in DELTAS.items()}[(b[0] - a[0], b[1] - a[1])]
 
@@ -127,7 +132,13 @@ def go_to(observation: Observation, target: tuple[int, int], keys: dict[str, str
                 if state.get("map") != start_map or tuple(state["position"]) != position or state.get("context") == "busy":
                     break
             continue
-        goals = {(target[0] + dx, target[1] + dy) for dx, dy in DELTAS.values()} if adjacent else {target}
+        goals = {target}
+        if adjacent:
+            # stand on a tile that can hold the player: a wall beside the person is no place to stand
+            walkable = state.get("walkable", DEFAULT_WALKABLE)
+            goals = {t for t in ((target[0] + dx, target[1] + dy) for dx, dy in DELTAS.values()) if _enterable(state["grid"], walkable, t) and t not in blocked}
+            if not goals:
+                raise ToolError(f"nowhere to stand next to {list(target)}")
         path = find_path(state["grid"], state.get("walkable", DEFAULT_WALKABLE), position, goals, blocked)
         if path is None or len(path) < 2:
             raise ToolError(f"no path from {list(position)} to {list(target)}")

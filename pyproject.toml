@@ -6,7 +6,12 @@ requires-python = ">=3.12"
 dependencies = []
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+    "crosshair-tool>=0.0.115",
+    "hypothesis>=6.170.24",
+    "pytest>=8",
+    "z3-solver>=5.4.1.0",
+]
 # Runtime deps of the locally built mGBA Python bindings (see README).
 emulator = ["cffi>=1.6", "cached-property"]
 
