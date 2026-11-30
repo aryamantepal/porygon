@@ -13,7 +13,7 @@ from typing import Any
 from environments.protocol import Action, Observation, ObservationMode, Press, Progress, StepResult
 from environments.pokemon_firered import symbols as sym
 from environments.pokemon_firered.buttons import Button
-from environments.pokemon_firered.text import decode
+from environments.pokemon_firered.text import decode, ends_in_prompt
 from environments.pokemon_firered.emulator import Emulator, MgbaEmulator, rom_identity
 
 
@@ -21,7 +21,7 @@ WAIT = "WAIT"  # no button: let the game run for one tap's worth of frames
 
 # Which snapshot the adapter produces. Bump it with every change to what `observe()` reports or
 # to what a step does, and record it with each run, so results from before and after can be told apart.
-ADAPTER_VERSION = 1
+ADAPTER_VERSION = 2
 
 
 @dataclass(frozen=True)
@@ -32,6 +32,12 @@ class FireRedConfig:
     hold_frames: int = 8  # frames a tap holds the button
     release_frames: int = 16  # frames after release, so the game reads the input
     door_kinds: bool = False  # add leads_to_kind ("outdoors" | "indoors" | "other") to each door
+    # Off by default: a press is one tap, whatever the game is doing. On, a press made in a battle that
+    # is not taking input yet first lets the game run until it does (at most `max_input_wait_frames`),
+    # so a tap is not lost to a menu still drawing. Those frames are in `frames_advanced` and in
+    # `StepResult.info["input_wait_frames"]`.
+    wait_for_input: bool = False
+    max_input_wait_frames: int = 600
 
 
 class FireRedEnv:
@@ -69,6 +75,7 @@ class FireRedEnv:
             raise ValueError("hold_frames must be at least 1")
 
         started = time.perf_counter()
+        waited = self._wait_for_input() if self.config.wait_for_input and mask else 0
         self._emulator.set_keys(mask)
         self._advance(hold)
         self._emulator.set_keys(0)
@@ -77,8 +84,9 @@ class FireRedEnv:
         return StepResult(
             observation=observation,
             action=action,
-            frames_advanced=hold + self.config.release_frames,
+            frames_advanced=waited + hold + self.config.release_frames,
             wall_seconds=time.perf_counter() - started,
+            info={"input_wait_frames": waited} if self.config.wait_for_input else {},
         )
 
     def get_progress(self) -> Progress:
@@ -113,6 +121,17 @@ class FireRedEnv:
             raise ValueError(f"{path} was saved under {saved}, but the running ROM is {self._identity}")
         self._emulator.load_state(path.read_bytes())
 
+    def _wait_for_input(self) -> int:
+        """Run frames until an open battle takes input, or the cap; returns the frames run."""
+        waited = 0
+        while waited < self.config.max_input_wait_frames and self._in_battle() and not self._battle_input_ready():
+            self._emulator.run_frame()
+            waited += 1
+        return waited
+
+    def _in_battle(self) -> bool:
+        return bool(self._read_u8(self._symbols.main_flags) & sym.IN_BATTLE_BIT)
+
     def _advance(self, frames: int) -> None:
         for _ in range(frames):
             self._emulator.run_frame()
@@ -132,8 +151,10 @@ class FireRedEnv:
 
         `context` covers battle, dialogue, busy (input locked: warps,
         cutscenes, menus), and overworld. In battle, `battle` describes our
-        active Pokémon, its moves, and the opponent, and `options` lists what the
-        action or move menu offers while it takes input. A battle whose Pokémon
+        active Pokémon, its moves, and the opponent. `options` lists what the
+        action or move menu offers while it takes input; `menu` and `cursor` name
+        the open menu and its cursor slot; `message` is the battle's text;
+        `input_ready` is whether a press changes the game now. A battle whose Pokémon
         are not loaded yet is `busy`, not a battle showing the last one's.
         """
         location = self._location()
@@ -197,7 +218,33 @@ class FireRedEnv:
         trainer = bool(self._read_u32(self._symbols.battle_type_flags) & sym.BATTLE_TYPE_TRAINER)
         battle = {"active": battler(0), "moves": moves, "opponent": {**battler(1), "catchable": not trainer}}
         battle["options"] = self._battle_options(moves, trainer)
+        menu = self._battle_menu()
+        if menu:
+            battle["menu"] = menu
+            battle["cursor"] = self._read_u8(self._symbols.move_cursor if menu == "move" else self._symbols.action_cursor)
+        # the move menu's text box shows the move's details, so there is no message then
+        battle["message"] = "" if menu == "move" else decode(self._emulator.read(self._symbols.battle_text, sym.BATTLE_TEXT_MAX)).strip()
+        battle["input_ready"] = self._battle_input_ready()
         return battle
+
+    def _battle_menu(self) -> str | None:
+        """The battle menu taking input now: "action" (fight, bag, party, run) or "move"."""
+        handler = self._read_u32(self._symbols.controller_func)
+        if handler in sym.CHOOSE_ACTION:
+            return "action"
+        return "move" if handler in sym.CHOOSE_MOVE else None
+
+    def _battle_input_ready(self) -> bool:
+        """Whether a press changes the game now: a menu is open, or a message waits for a confirm.
+
+        False while the game draws, animates or prints a message that goes on by itself;
+        a press then is dropped.
+        """
+        if self._battle_menu():
+            return True
+        if self._read_u32(self._symbols.controller_func) == sym.BATTLE_TEXT_WAIT:
+            return ends_in_prompt(self._emulator.read(self._symbols.battle_text, sym.BATTLE_TEXT_MAX))
+        return False
 
     def _battle_options(self, moves: list[dict[str, Any]], trainer: bool) -> list[dict[str, Any]]:
         """Each option carries the exact keys that choose it from the menu on screen.

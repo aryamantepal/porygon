@@ -41,6 +41,7 @@ class Symbols:
     # Found by matching gMapHeader's bytes on Pallet Town and Route 1 against the ROM:
     map_groups: int  # gMapGroups, ROM: map group -> array of MapHeader pointers
     controller_func: int  # gBattlerControllerFuncs[0]: which input handler our battler is in
+    battle_text: int  # gDisplayedStringBattle, EWRAM: the last text the battle printed (found by searching for "Wild X appeared!")
     battle_main_func: int  # gBattleMainFunc: the battle's current phase; found by watching it change from the first frame of a battle
     # Unnamed bytes picked by diffing memory between overworld, dialogue, and
     # Start-menu states, then checked across two dialogues in two maps:
@@ -100,6 +101,10 @@ MESSAGE_MAX = 1000
 # direction in a state and seeing the action (or move) cursor move only under that handler.
 CHOOSE_ACTION = frozenset({0x080E763D, 0x0802E439})
 CHOOSE_MOVE = frozenset({0x080E7989, 0x0802EA11})
+# controller_func while a battle message prints and waits to finish. A message that ends in a
+# prompt (scroll or new page, FA/FB) then waits for a press, as the refused-move message does.
+BATTLE_TEXT_WAIT = 0x08030611
+BATTLE_TEXT_MAX = 300
 # Values of battle_main_func during a battle's start, before gBattleMons holds this battle's
 # Pokémon (its opponent block still shows the last battle's). Seen unchanged at the start of a
 # wild battle, a trainer battle, the gym leader's and the rival's; the next phase (0x0801333D)
@@ -157,6 +162,7 @@ TABLES: dict[tuple[str, int], Symbols] = {
         action_cursor=0x02023FF8,
         move_cursor=0x02023FFC,
         controller_func=0x03004FE0,
+        battle_text=0x0202298C,
         battle_main_func=0x03004F84,
         text_window=0x03000EB1,
         input_locked=0x03000F9C,

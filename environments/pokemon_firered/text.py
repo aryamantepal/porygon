@@ -8,10 +8,28 @@ _TABLE.update({0xBB + i: chr(ord("A") + i) for i in range(26)})
 _TABLE.update({0xD5 + i: chr(ord("a") + i) for i in range(26)})
 
 
+ESCAPE = 0xFC  # a control code (colour, font, pause...): this byte, a code, then its arguments
+# argument bytes after each escape code (pret charmap.txt); an unknown code is taken to have one
+_ESCAPE_ARGS = {0x04: 3, 0x07: 0, 0x09: 0, 0x0A: 0, 0x0B: 2, 0x0F: 0, 0x10: 2, 0x15: 0, 0x16: 0}
+_TABLE.update({0xB1: "“", 0xB2: "”", 0xB3: "‘", 0xB5: "♂", 0xB6: "♀"})
+
+
 def decode(raw: bytes) -> str:
     out = []
-    for byte in raw:
+    index = 0
+    while index < len(raw):
+        byte = raw[index]
         if byte == END:
             break
+        if byte == ESCAPE and index + 1 < len(raw):
+            index += 2 + _ESCAPE_ARGS.get(raw[index + 1], 1)
+            continue
         out.append(_TABLE.get(byte, "?"))
+        index += 1
     return "".join(out)
+
+
+def ends_in_prompt(raw: bytes) -> bool:
+    """Whether a string's last character is a scroll or new-page prompt, which waits for a press."""
+    end = raw.find(bytes([END]))
+    return end > 0 and raw[end - 1] in (0xFA, 0xFB)

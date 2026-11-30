@@ -32,6 +32,10 @@ them missing.
                  {"options": [{"id", "kind", "uses_left"?, "power"?}], "cursor": int,
                   "opponent": {"hp", "max_hp", "catchable"?}}
                  kind is "attack", "catch", "item", or "flee"
+               an adapter may add "menu" (which menu is open, in its own words),
+               "cursor" (that menu's cursor slot), "message" (the battle's text
+               now) and "input_ready" (whether a press changes the game now;
+               false while it draws or plays out, so a press then is lost)
                an adapter that cannot yet drive the battle menus may instead fill
                  {"active": {"hp", "max_hp", "level"}, "moves": [{"id", "kind", "power", "uses_left"}],
                   "opponent": {...}}

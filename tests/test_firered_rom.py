@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from environments.pokemon_firered import symbols as sym
 from environments.protocol import ObservationMode, Press
 
 ROM = os.environ.get("PORYGON_ROM")
@@ -243,3 +244,90 @@ def test_a_new_battle_never_shows_the_last_opponent(env, name, approach):
     assert opponents[0]["hp"] == opponents[0]["max_hp"] > 0  # a fresh opponent, not the last one fainted
     if name == "gym_leader":
         assert opponents[0]["level"] == 12  # Brock's Geodude, not the 0 hp level 11 Pokémon from the battle before
+
+
+def _open_the_action_menu(env, name="gym_leader", approach=("A",) * 43):
+    env.load(_milestone_path(name))
+    for key in approach:
+        env.step(Press(key))
+    for _ in range(300):
+        state = env.step(Press("A")).observation.state
+        if state["context"] == "battle" and state["battle"].get("menu") == "action":
+            return state["battle"]
+    raise AssertionError("the action menu never opened")
+
+
+def _poke_u8(env, address, value):
+    env._emulator._core.memory.u8[address] = value  # a test stands in for a move with no uses left
+
+
+def test_the_snapshot_names_the_open_menu_and_its_cursor(env):
+    battle = _open_the_action_menu(env)
+    assert (battle["menu"], battle["cursor"], battle["input_ready"]) == ("action", 0, True)
+    assert battle["message"] == "What will BULBASAUR do?"
+    assert env.step(Press("RIGHT")).observation.state["battle"]["cursor"] == 1
+    env.step(Press("LEFT"))
+    battle = env.step(Press("A")).observation.state["battle"]
+    assert (battle["menu"], battle["cursor"], battle["input_ready"], battle["message"]) == ("move", 0, True, "")
+    assert env.step(Press("DOWN")).observation.state["battle"]["cursor"] == 2
+
+
+def test_a_refused_move_shows_its_message_and_waits_for_a_confirm(env):
+    _open_the_action_menu(env)
+    _poke_u8(env, env._symbols.battle_mons + sym.BM_PP, 0)  # tackle: no uses left
+    env.step(Press("A"))  # FIGHT
+    before = env.observe().state["battle"]
+    after = env.step(Press("A")).observation.state["battle"]  # tackle, which the game refuses
+    assert before["menu"] == "move" and "menu" not in after
+    assert after["message"] == "There's no PP left for this move!" and after["input_ready"] and after["options"] == []
+    assert env.step(Press("DOWN")).observation.state["battle"]["message"] == after["message"]  # a direction is ignored
+    for _ in range(6):  # a confirm dismisses it, back to the move menu
+        battle = env.step(Press("A")).observation.state["battle"]
+        if battle.get("menu"):
+            break
+    assert battle["menu"] == "move"
+
+
+def test_input_ready_is_false_while_a_move_plays_out(env):
+    _open_the_action_menu(env)
+    env.step(Press("A"))
+    played = env.step(Press("A")).observation.state["battle"]  # tackle
+    assert not played["input_ready"] and "menu" not in played and played["message"]
+
+
+def _env_with(**config):
+    from environments.pokemon_firered import FireRedConfig, FireRedEnv
+
+    return FireRedEnv(FireRedConfig(Path(ROM), Path(STATE), ObservationMode.BOTH, **config))
+
+
+def _press_while_a_move_plays_out(env, at_the_menu):
+    env.load(at_the_menu)
+    env.step(Press("A"))
+    env.step(Press("A"))  # tackle: the turn plays out
+    return env.step(Press("DOWN"))
+
+
+@pytest.fixture
+def at_the_action_menu(env, tmp_path):
+    _open_the_action_menu(env)
+    env.save(tmp_path / "menu.state")
+    return tmp_path / "menu.state"
+
+
+def test_waiting_for_input_is_off_by_default(at_the_action_menu):
+    env = _env_with()
+    result = _press_while_a_move_plays_out(env, at_the_action_menu)
+    assert result.info == {} and result.frames_advanced == env.config.hold_frames + env.config.release_frames
+    assert not result.observation.state["battle"]["input_ready"] or result.observation.state["battle"]["cursor"] != 2
+
+
+def test_waiting_for_input_holds_a_press_until_the_menu_takes_it_and_counts_the_frames(at_the_action_menu):
+    env = _env_with(wait_for_input=True)
+    result = _press_while_a_move_plays_out(env, at_the_action_menu)
+    waited = result.info["input_wait_frames"]
+    assert waited > 0 and result.frames_advanced == waited + env.config.hold_frames + env.config.release_frames
+    battle = result.observation.state["battle"]
+    assert (battle["menu"], battle["cursor"]) == ("action", 2)  # the direction landed on the new turn's menu
+    capped = _env_with(wait_for_input=True, max_input_wait_frames=5)
+    assert _press_while_a_move_plays_out(capped, at_the_action_menu).info["input_wait_frames"] == 5
