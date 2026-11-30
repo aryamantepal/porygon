@@ -21,7 +21,7 @@ WAIT = "WAIT"  # no button: let the game run for one tap's worth of frames
 
 # Which snapshot the adapter produces. Bump it with every change to what `observe()` reports or
 # to what a step does, and record it with each run, so results from before and after can be told apart.
-ADAPTER_VERSION = 4
+ADAPTER_VERSION = 5
 
 
 @dataclass(frozen=True)
@@ -161,10 +161,15 @@ class FireRedEnv:
         objects = self._object_events()
         player = next((o for o in objects if o["local_id"] == sym.PLAYER_LOCAL_ID), None)
         grid = self._grid()
-        places = [
-            {"id": f"door_{index}", "role": "door", "position": [x, y], "leads_to": f"{group}.{num}"}
-            for index, (x, y, group, num) in enumerate(self._warps())
-        ]
+        places = []
+        for index, (x, y, group, num) in enumerate(self._warps()):
+            behavior = self._metatile_behavior(x, y)
+            if behavior not in sym.WARP_BEHAVIORS:
+                continue  # the game warps only from a tile whose own behaviour is a warp one
+            place = {"id": f"door_{index}", "role": "door", "position": [x, y], "leads_to": f"{group}.{num}"}
+            if behavior in sym.WARP_PRESS:
+                place["press"] = sym.WARP_PRESS[behavior]
+            places.append(place)
         for side, (group, num) in self._connections():
             tile = _edge_tile(grid, side)
             if tile is not None:  # an edge you cannot walk onto (water) is left out
@@ -316,6 +321,19 @@ class FireRedEnv:
             x, y, _, _, num, group = struct.unpack("<hhBBBB", self._emulator.read(table + index * sym.WARP_SIZE, sym.WARP_SIZE))
             warps.append((x, y, group, num))
         return warps
+
+    def _metatile_behavior(self, x: int, y: int) -> int | None:
+        """The behaviour of the metatile at map tile (x, y), or None off the map."""
+        width, height, pointer = struct.unpack("<iiI", self._emulator.read(self._symbols.backup_map_layout, 12))
+        if not (0 <= x < width - 2 * sym.MAP_OFFSET and 0 <= y < height - 2 * sym.MAP_OFFSET):
+            return None
+        cell = pointer + ((y + sym.MAP_OFFSET) * width + x + sym.MAP_OFFSET) * 2
+        metatile = self._read_u16(cell) & sym.METATILE_ID_MASK
+        layout = self._read_u32(self._symbols.map_header + sym.MAP_LAYOUT)
+        primary = self._read_u32(layout + sym.LAYOUT_PRIMARY_TILESET)
+        secondary = self._read_u32(layout + sym.LAYOUT_PRIMARY_TILESET + 4)
+        tileset, index = (primary, metatile) if metatile < sym.PRIMARY_METATILES else (secondary, metatile - sym.PRIMARY_METATILES)
+        return self._read_u32(self._read_u32(tileset + sym.TILESET_ATTRIBUTES) + index * 4) & sym.BEHAVIOR_MASK
 
     def _connections(self) -> list[tuple[str, tuple[int, int]]]:
         """Map edges that lead straight into a neighboring map (no warp)."""

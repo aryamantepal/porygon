@@ -136,6 +136,23 @@ MAP_TYPE = 0x17  # u8 in struct MapHeader
 OUTDOOR_MAP_TYPES = {1, 2, 3, 6}  # town, city, route, ocean route
 INDOOR_MAP_TYPES = {8, 9}  # indoor, secret base
 MAP_CONNECTIONS = 0xC
+# struct MapLayout: width s32, height s32, border ptr, map ptr, primaryTileset ptr at 0x10, secondaryTileset ptr
+# at 0x14. struct Tileset: metatileAttributes ptr at 0x14, one u32 per metatile; bits 0-8 are the metatile's
+# behaviour. The primary tileset holds metatile ids 0 to 0x27F, the secondary the rest.
+MAP_LAYOUT = 0x0
+LAYOUT_PRIMARY_TILESET = 0x10
+TILESET_ATTRIBUTES = 0x14
+PRIMARY_METATILES = 0x280
+METATILE_ID_MASK = 0x3FF
+BEHAVIOR_MASK = 0x1FF
+# A warp event fires only from a tile whose behaviour is a warp one. Every real warp in 14 maps of the
+# first-badge play (doors, house and gate exits, stairs) sat on 0x60-0x6F, and every event that never fired
+# sat on a plain tile (behaviour 0), next to the real one.
+WARP_BEHAVIORS = range(0x60, 0x70)
+# The key that fires a directional warp while the player stands on it (the arrow warps 0x62-0x65 and the two
+# stair behaviours seen: 0x6C goes right, 0x6F left; checked by standing on the tile and pressing each key).
+# Doors (0x60, 0x69) fire on walking onto them, so they have none.
+WARP_PRESS = {0x62: "RIGHT", 0x63: "LEFT", 0x64: "UP", 0x65: "DOWN", 0x6C: "RIGHT", 0x6F: "LEFT"}
 # struct MapConnections: count s32, connections ptr. struct MapConnection (12 bytes):
 # direction u8 (1 south, 2 north, 3 west, 4 east), offset s32 at 0x4, mapGroup u8 at 0x8, mapNum u8 at 0x9.
 CONNECTION_SIZE = 12

@@ -14,6 +14,7 @@ SAVE_BLOCK1 = 0x02025000
 MAP_EVENTS = 0x02030000  # struct MapEvents, then one warp
 MAP_CELLS = 0x02030100  # collision cells for a 5x3 map plus the 7-tile border
 MAP_W, MAP_H = 5, 3
+MAP_LAYOUT, TILESET, ATTRIBUTES = 0x02030400, 0x02030440, 0x02030480  # the layout's tilesets: every metatile is a door
 EWRAM, IWRAM = 0x02000000, 0x03000000
 WIDTH, HEIGHT = 240, 160
 
@@ -41,6 +42,10 @@ class FakeGBA:
         self._write(SYMBOLS.map_header + sym.MAP_EVENTS, struct.pack("<I", MAP_EVENTS))
         self._write(MAP_EVENTS, bytes([0, 1, 0, 0]) + struct.pack("<II", 0, MAP_EVENTS + 0x20))
         self._write(MAP_EVENTS + 0x20, struct.pack("<hhBBBB", 1, 0, 0, 0, 1, 3))
+        self._write(SYMBOLS.map_header + sym.MAP_LAYOUT, struct.pack("<I", MAP_LAYOUT))
+        self._write(MAP_LAYOUT + sym.LAYOUT_PRIMARY_TILESET, struct.pack("<II", TILESET, TILESET))
+        self._write(TILESET + sym.TILESET_ATTRIBUTES, struct.pack("<I", ATTRIBUTES))
+        self._write(ATTRIBUTES, struct.pack("<I", 0x60))  # metatile 0, which every cell holds, is a non-animated door
         # collision: the top-left tile of the map is a wall
         width, height = MAP_W + 2 * sym.MAP_OFFSET, MAP_H + 2 * sym.MAP_OFFSET
         self._write(SYMBOLS.backup_map_layout, struct.pack("<iiI", width, height, MAP_CELLS))

@@ -20,6 +20,9 @@ them missing.
                  role "door"       leads elsewhere; "leads_to" names where, and
                                    "leads_to_kind" ("outdoors" | "indoors" | "other"),
                                    when the adapter reports it, says what kind of place
+                                   "press", when the door fires only from a key pressed in
+                                   a direction while standing on it (stairs, arrow warps),
+                                   names that key (an action key)
                  role "person"     someone to talk to (stand next to, face, press the talk key)
                  role "milestone"  something that marks progress
                  role "item"       something to pick up

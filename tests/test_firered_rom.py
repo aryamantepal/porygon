@@ -72,7 +72,7 @@ def test_role_snapshot_at_the_bedroom_start(env):
     assert state["map"] == "4.1" and state["position"] == [6, 6] and state["facing"] == "UP"
     assert len(state["grid"]) == 9 and {len(row) for row in state["grid"]} == {13}
     assert state["grid"][5][6] == "#"  # the console above the start tile blocks the way up
-    assert {"id": "door_0", "role": "door", "position": [10, 2], "leads_to": "4.0"} in state["places"]
+    assert {"id": "door_0", "role": "door", "position": [10, 2], "leads_to": "4.0", "press": "LEFT"} in state["places"]
 
 
 def test_harness_navigator_takes_the_stairs(env, tmp_path):
@@ -398,3 +398,50 @@ def test_a_warp_never_pairs_a_map_id_with_another_maps_player(env):
         assert state["map"] == f"{progress['map'][0]}.{progress['map'][1]}", f"step {number}"
         assert state["position"] == [progress["x"], progress["y"]], f"step {number}: {state['context']} snapshot with {state['map']} and another map's player"
     assert {"4.1", "4.0", "3.0", "4.3"} <= maps  # bedroom, house, town, lab
+
+
+def _stand_on(env, x: int, y: int) -> None:
+    """Put the player on tile (x, y) of the current map, as if it had walked there and stopped."""
+    memory, symbols, block = env._emulator._core.memory, env._symbols, env._save_block1()
+    for offset, value in ((0, x), (2, y)):
+        memory.u8[block + offset], memory.u8[block + offset + 1] = value & 255, value >> 8
+    for index in range(sym.OBJECT_EVENT_COUNT):
+        base = symbols.object_events + index * sym.OBJECT_EVENT_SIZE
+        if env._read_u32(base) & 1 and env._read_u8(base + sym.OBJ_LOCAL_ID) == sym.PLAYER_LOCAL_ID:
+            for offset in (sym.OBJ_COORDS, sym.OBJ_COORDS + 4):  # current and previous tile
+                memory.u8[base + offset], memory.u8[base + offset + 1] = (x + sym.MAP_OFFSET) & 255, (x + sym.MAP_OFFSET) >> 8
+                memory.u8[base + offset + 2], memory.u8[base + offset + 3] = (y + sym.MAP_OFFSET) & 255, (y + sym.MAP_OFFSET) >> 8
+    env.step(Press("WAIT"))
+
+
+def _doors(env):
+    return {tuple(place["position"]): place for place in env.observe().state["places"] if place["role"] == "door"}
+
+
+def _map_after(env, key, presses=4):
+    for _ in range(presses):
+        env.step(Press(key))
+    return env.observe().state["map"]
+
+
+def test_only_warp_tiles_are_doors_and_stairs_say_which_key_fires_them(env):
+    """In the player's house three events lead to town but only the one on a door tile fires."""
+    env.reset()
+    assert _doors(env) == {(10, 2): {"id": "door_0", "role": "door", "position": [10, 2], "leads_to": "4.0", "press": "LEFT"}}
+    for key in ("UP", "DOWN", "RIGHT"):  # the stairs warp only to the west, into the wall
+        _stand_on(env, 10, 2)
+        assert _map_after(env, key) == "4.1"
+    _stand_on(env, 10, 2)
+    assert _map_after(env, "LEFT") == "4.0"
+    house = _doors(env)
+    assert set(house) == {(4, 8), (10, 2)}  # (5, 8) and (3, 9) are warp events on plain tiles
+    assert house[(4, 8)]["press"] == "DOWN" and house[(10, 2)]["press"] == "RIGHT"
+    snapshot = env._emulator.save_state()
+    for (x, y), door in house.items():
+        _stand_on(env, x, y)
+        assert _map_after(env, door["press"]) == door["leads_to"]
+        env._emulator.load_state(snapshot)
+    for dead in ((5, 8), (3, 9)):  # the events the old snapshot listed as doors do nothing
+        _stand_on(env, *dead)
+        assert _map_after(env, "DOWN") == "4.0"
+        env._emulator.load_state(snapshot)
