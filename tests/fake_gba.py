@@ -25,6 +25,7 @@ class FakeGBA:
         self._header[0xBC] = revision
         self._ewram = bytearray(0x40000)
         self._iwram = bytearray(0x8000)
+        self._io = bytearray(0x400)  # I/O registers, all zero
         self._frames = 0
         self._keys = 0
         self._held_last_frame = 0
@@ -100,6 +101,8 @@ class FakeGBA:
         region[offset : offset + len(data)] = data
 
     def _region(self, address: int) -> tuple[bytearray, int]:
+        if 0x04000000 <= address < 0x05000000:
+            return self._io, address - 0x04000000
         if address >= 0x08000000:
             return self._header, address - 0x08000000
         if address >= IWRAM:

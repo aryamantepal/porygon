@@ -26,7 +26,8 @@ them missing.
                  role "object"     something on the map that blocks the way and may
                                    react to the talk key (the adapter cannot tell more)
                ids are stable within a run so a planner can name them
-    dialogue   {"text"} while context is "dialogue"
+    dialogue   {"text", "more"?} while context is "dialogue": the text the box shows now, and
+               whether more screens of the same message follow (a press pages it)
     menu       {"prompt", "options": [str], "cursor": int} while context is "menu"
     battle     while context is "battle":
                  {"options": [{"id", "kind", "uses_left"?, "power"?}], "cursor": int,

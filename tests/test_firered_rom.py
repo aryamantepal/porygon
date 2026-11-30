@@ -92,7 +92,7 @@ def test_context_follows_dialogue_and_locked_input(env):
     assert env.reset().state["context"] == "overworld"
     state = env.step(Press("A")).observation.state  # the console above the start tile
     assert state["context"] == "dialogue"
-    assert state["dialogue"]["text"] == "RED played with the NES. …Okay! It's time to go!"
+    assert state["dialogue"] == {"text": "RED played with the NES.", "more": True}
     for _ in range(12):
         if env.step(Press("A")).observation.state["context"] == "overworld":
             break
@@ -331,3 +331,55 @@ def test_waiting_for_input_holds_a_press_until_the_menu_takes_it_and_counts_the_
     assert (battle["menu"], battle["cursor"]) == ("action", 2)  # the direction landed on the new turn's menu
     capped = _env_with(wait_for_input=True, max_input_wait_frames=5)
     assert _press_while_a_move_plays_out(capped, at_the_action_menu).info["input_wait_frames"] == 5
+
+
+# The first 223 steps of the first-badge trajectory, from saves/start.state: down to the town, the rival's
+# talk, the professor's escort to the lab. Steps 196-222 move the player with the text box gone.
+def _press_runs(runs: str) -> list[str]:
+    keys = []
+    for run in runs.split():
+        key, _, count = run.partition("x")
+        keys += [key] * int(count or 1)
+    return keys
+
+
+ESCORT_TO_THE_LAB = _press_runs(
+    "RIGHTx5 UPx5 WAIT RIGHT WAITx2 RIGHT WAITx3 LEFTx2 WAITx2 UPx2 WAITx2 DOWNx2 UPx3 WAITx2 LEFTx2 WAITx2 DOWNx5 LEFTx6 DOWNx4 WAITx2 "
+    "DOWN WAIT LEFT DOWN WAITx2 LEFTx3 DOWNx2 WAITx2 RIGHTx2 UPx2 DOWNx3 WAITx4 RIGHTx7 DOWNx7 RIGHTx5 UPx2 WAITx3 UPx6 LEFTx2 UPx2 Ax5 B WAIT B WAIT "
+    "DOWNx2 RIGHTx2 DOWNx7 WAITx3 DOWN WAITx6 DOWN LEFTx5 RIGHT UPx13 RIGHTx2 UPx3 WAITx2 A WAIT A WAIT A WAIT Ax48"
+)
+
+
+def test_the_context_is_dialogue_only_while_a_text_box_is_on_screen(env):
+    """The game's script flags stay set through a cutscene that walks the player with no box up."""
+    env.reset()
+    moved_during_dialogue, seen, previous = [], set(), None
+    for number, key in enumerate(ESCORT_TO_THE_LAB):
+        state = env.step(Press(key)).observation.state
+        seen.add(state["context"])
+        if previous and previous["context"] == state["context"] == "dialogue" and (previous["map"], previous["position"]) != (state["map"], state["position"]):
+            moved_during_dialogue.append(number)
+        previous = state
+    assert {"dialogue", "busy", "overworld"} <= seen
+    assert moved_during_dialogue == []
+
+
+def test_the_dialogue_is_the_screen_the_box_shows_and_says_when_more_follows(env):
+    env.reset()
+    shown = []
+    for _ in range(12):
+        state = env.step(Press("A")).observation.state  # the console above the start tile
+        if state["context"] != "dialogue":
+            break
+        if not shown or state["dialogue"] != shown[-1]:
+            shown.append(state["dialogue"])
+    assert shown == [{"text": "RED played with the NES.", "more": True}, {"text": "…Okay! It's time to go!", "more": False}]
+
+
+def test_a_box_that_is_closed_is_no_dialogue(env):
+    env.reset()
+    for _ in range(12):
+        state = env.step(Press("A")).observation.state
+        if state["context"] != "dialogue":
+            break
+    assert state["context"] == "overworld" and "dialogue" not in state

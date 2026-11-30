@@ -43,9 +43,10 @@ class Symbols:
     controller_func: int  # gBattlerControllerFuncs[0]: which input handler our battler is in
     battle_text: int  # gDisplayedStringBattle, EWRAM: the last text the battle printed (found by searching for "Wild X appeared!")
     battle_main_func: int  # gBattleMainFunc: the battle's current phase; found by watching it change from the first frame of a battle
-    # Unnamed bytes picked by diffing memory between overworld, dialogue, and
-    # Start-menu states, then checked across two dialogues in two maps:
-    text_window: int  # 2 while a field text box is up, including its last line
+    # Found by diffing memory against the screen over the first 2,900 steps of the first-badge play:
+    text_box_tiles: int  # the text box's tile map (u16 cells; the first is the frame's top-left corner)
+    text_printer: int  # sTextPrinters[0] (window 0, the field's text box): currentChar pointer, then its fields
+    # An unnamed byte picked by diffing memory between overworld, dialogue, and Start-menu states:
     input_locked: int  # 1 while the player cannot move: text, menus, warps, cutscenes
 
 
@@ -111,7 +112,13 @@ BATTLE_TEXT_MAX = 300
 # is the first with the data loaded.
 BATTLE_DATA_LOADING = frozenset({0x080123BD, 0x080123C1, 0x08012FAD, 0x08013021, 0x08013071})
 ACTION_FIGHT, ACTION_RUN = 0, 3
-TEXT_WINDOW_OPEN = 2
+# The cell at text_box_tiles holds the box frame's top-left tile (0xF201) while a box is drawn, and 0 or
+# the blank tile (0xE000) after it is cleared. A full-screen menu (the naming screen) can leave the same
+# frame tile in that buffer while it shows other layers, so the field's layer must also be the one on screen:
+# its BG0 control register has screen base block 31 (the naming screen uses 30).
+TEXT_BOX_TOP_LEFT = 0xF201
+BG0_CONTROL = 0x04000008
+BG_SCREEN_BASE_MASK, FIELD_BG_SCREEN_BASE = 0x1F00, 0x1F00
 INPUT_LOCKED = 1
 
 # struct MapHeader: mapLayout ptr at 0x0, events ptr at 0x4.
@@ -164,7 +171,8 @@ TABLES: dict[tuple[str, int], Symbols] = {
         controller_func=0x03004FE0,
         battle_text=0x0202298C,
         battle_main_func=0x03004F84,
-        text_window=0x03000EB1,
+        text_box_tiles=0x02001BC2,
+        text_printer=0x02020034,
         input_locked=0x03000F9C,
     ),
 }
