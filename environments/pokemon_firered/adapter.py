@@ -19,6 +19,10 @@ from environments.pokemon_firered.emulator import Emulator, MgbaEmulator, rom_id
 
 WAIT = "WAIT"  # no button: let the game run for one tap's worth of frames
 
+# Which snapshot the adapter produces. Bump it with every change to what `observe()` reports or
+# to what a step does, and record it with each run, so results from before and after can be told apart.
+ADAPTER_VERSION = 1
+
 
 @dataclass(frozen=True)
 class FireRedConfig:
@@ -128,8 +132,9 @@ class FireRedEnv:
 
         `context` covers battle, dialogue, busy (input locked: warps,
         cutscenes, menus), and overworld. In battle, `battle` describes our
-        active Pokémon, its moves, and the opponent; menu navigation (`options`,
-        `cursor`) is not filled because FireRed's battle menus are not verified yet.
+        active Pokémon, its moves, and the opponent, and `options` lists what the
+        action or move menu offers while it takes input. A battle whose Pokémon
+        are not loaded yet is `busy`, not a battle showing the last one's.
         """
         location = self._location()
         objects = self._object_events()
@@ -201,21 +206,22 @@ class FireRedEnv:
         the only thing to do.
         """
         handler = self._read_u32(self._symbols.controller_func)
-        if handler == sym.CHOOSE_ACTION:
+        if handler in sym.CHOOSE_ACTION:
             to_fight = _grid_keys(self._read_u8(self._symbols.action_cursor), sym.ACTION_FIGHT) + ["A"]
             # the move menu reopens where its cursor was left, so plan from that slot
             options = [{**move, "keys": to_fight + _grid_keys(self._read_u8(self._symbols.move_cursor), slot) + ["A"]} for slot, move in enumerate(moves)]
             if not trainer:
                 options.append({"id": "run", "kind": "flee", "keys": _grid_keys(self._read_u8(self._symbols.action_cursor), sym.ACTION_RUN) + ["A"]})
             return options
-        if handler == sym.CHOOSE_MOVE:
+        if handler in sym.CHOOSE_MOVE:
             cursor = self._read_u8(self._symbols.move_cursor)
             return [{**move, "keys": _grid_keys(cursor, slot) + ["A"]} for slot, move in enumerate(moves)]
         return []
 
     def _context(self) -> str:
         if self._read_u8(self._symbols.main_flags) & sym.IN_BATTLE_BIT:
-            return "battle"
+            # the battle has begun but its Pokémon are not loaded: the last battle's would show
+            return "busy" if self._read_u32(self._symbols.battle_main_func) in sym.BATTLE_DATA_LOADING else "battle"
         if self._read_u8(self._symbols.text_window) == sym.TEXT_WINDOW_OPEN:
             return "dialogue"
         if self._read_u8(self._symbols.input_locked) == sym.INPUT_LOCKED:

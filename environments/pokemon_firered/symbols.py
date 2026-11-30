@@ -41,6 +41,7 @@ class Symbols:
     # Found by matching gMapHeader's bytes on Pallet Town and Route 1 against the ROM:
     map_groups: int  # gMapGroups, ROM: map group -> array of MapHeader pointers
     controller_func: int  # gBattlerControllerFuncs[0]: which input handler our battler is in
+    battle_main_func: int  # gBattleMainFunc: the battle's current phase; found by watching it change from the first frame of a battle
     # Unnamed bytes picked by diffing memory between overworld, dialogue, and
     # Start-menu states, then checked across two dialogues in two maps:
     text_window: int  # 2 while a field text box is up, including its last line
@@ -93,9 +94,17 @@ MOVE_SIZE = 12
 MOVE_POWER = 1
 MOVE_NAME_SIZE = 13
 MESSAGE_MAX = 1000
-# Values of controller_func on BPRE rev 0 (Thumb addresses of the input handlers)
-CHOOSE_ACTION = 0x080E763D
-CHOOSE_MOVE = 0x080E7989
+# Values of controller_func on BPRE rev 0 (Thumb addresses of the input handlers). The first
+# battle (the rival's, in the lab) runs the tutorial controller, whose handlers sit at 0x080E7...;
+# every later battle runs the ordinary player controller. Each pair was found by pressing a
+# direction in a state and seeing the action (or move) cursor move only under that handler.
+CHOOSE_ACTION = frozenset({0x080E763D, 0x0802E439})
+CHOOSE_MOVE = frozenset({0x080E7989, 0x0802EA11})
+# Values of battle_main_func during a battle's start, before gBattleMons holds this battle's
+# Pokémon (its opponent block still shows the last battle's). Seen unchanged at the start of a
+# wild battle, a trainer battle, the gym leader's and the rival's; the next phase (0x0801333D)
+# is the first with the data loaded.
+BATTLE_DATA_LOADING = frozenset({0x080123BD, 0x080123C1, 0x08012FAD, 0x08013021, 0x08013071})
 ACTION_FIGHT, ACTION_RUN = 0, 3
 TEXT_WINDOW_OPEN = 2
 INPUT_LOCKED = 1
@@ -148,6 +157,7 @@ TABLES: dict[tuple[str, int], Symbols] = {
         action_cursor=0x02023FF8,
         move_cursor=0x02023FFC,
         controller_func=0x03004FE0,
+        battle_main_func=0x03004F84,
         text_window=0x03000EB1,
         input_locked=0x03000F9C,
     ),

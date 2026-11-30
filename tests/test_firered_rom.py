@@ -181,3 +181,65 @@ def test_a_milestone_state_observes_the_same_on_every_load(env, name):
     fresh = FireRedEnv(FireRedConfig(Path(ROM), Path(STATE), ObservationMode.BOTH))
     fresh.load(path)
     assert fresh.observe() == first
+
+
+def _milestone_path(name: str) -> Path:
+    path = Path(__file__).resolve().parents[1] / "saves" / f"{name}.state"
+    if not path.exists():
+        pytest.skip(f"no {path}; experiments/saves.md says how it is made")
+    return path
+
+
+def _menu_accepts_input(env) -> bool:
+    """Whether a battle menu takes input now: some direction moves its cursor. Leaves the game where it was."""
+    symbols, here = env._symbols, env._emulator.save_state()
+    before = (env._read_u8(symbols.action_cursor), env._read_u8(symbols.move_cursor))
+    moved = False
+    for key in ("RIGHT", "LEFT", "UP", "DOWN"):
+        env.step(Press(key))
+        moved = moved or (env._read_u8(symbols.action_cursor), env._read_u8(symbols.move_cursor)) != before
+        env._emulator.load_state(here)
+    return moved
+
+
+# From saves/forest.state to the first wild battle (steps 2848-2871 of the first-badge trajectory)
+FOREST_TO_WILD_BATTLE = ["A", "WAIT", "UP", "UP", "UP", "RIGHT", "RIGHT", "UP", "UP", "RIGHT", "RIGHT", "UP", "UP", "UP", "UP"] + ["RIGHT"] * 7 + ["WAIT"] * 2
+
+
+def _battle_states(env, approach, presses):
+    """The snapshot after each press, from the end of `approach`, as (battle, menu accepts input) while in battle."""
+    for key in approach:
+        env.step(Press(key))
+    seen = []
+    for _ in range(presses):
+        state = env.step(Press("A")).observation.state
+        seen.append((state["context"], state.get("battle"), _menu_accepts_input(env) if state["context"] == "battle" else False))
+    return seen
+
+
+@pytest.mark.parametrize(("name", "approach"), [("gym_leader", ["A"] * 43), ("forest", FOREST_TO_WILD_BATTLE)])
+def test_battle_options_are_filled_whenever_a_menu_accepts_input(env, name, approach):
+    env.load(_milestone_path(name))
+    seen = _battle_states(env, approach, 150)
+    in_battle = [(battle, accepts) for context, battle, accepts in seen if context == "battle"]
+    assert in_battle
+    assert any(accepts for _, accepts in in_battle), "a menu should open within the run"
+    assert [bool(battle["options"]) for battle, _ in in_battle] == [accepts for _, accepts in in_battle]
+
+
+@pytest.mark.parametrize(("name", "approach"), [("gym_leader", ["A"] * 43), ("forest", FOREST_TO_WILD_BATTLE)])
+def test_a_new_battle_never_shows_the_last_opponent(env, name, approach):
+    """The opponent block holds the previous battle's Pokémon (at 0 hp) for a while after the battle starts."""
+    env.load(_milestone_path(name))
+    for key in approach:
+        env.step(Press(key))
+    contexts, opponents = [], []
+    for _ in range(80):
+        state = env.step(Press("A")).observation.state
+        contexts.append(state["context"])
+        if state["context"] == "battle":
+            opponents.append(state["battle"]["opponent"])
+    assert "battle" in contexts
+    assert opponents[0]["hp"] == opponents[0]["max_hp"] > 0  # a fresh opponent, not the last one fainted
+    if name == "gym_leader":
+        assert opponents[0]["level"] == 12  # Brock's Geodude, not the 0 hp level 11 Pokémon from the battle before
