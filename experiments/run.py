@@ -206,6 +206,19 @@ def code_version() -> dict[str, Any]:
         return {"commit": None, "dirty": None}
 
 
+def adapter_version(spec: dict[str, Any]) -> dict[str, Any] | None:
+    """Which version of the environment adapter produced the run's snapshots, where the adapter has one.
+
+    A fix to what an adapter reports changes what players see, so results from before and after it differ
+    in kind; the version tells them apart. None for an environment without one.
+    """
+    if spec["environment"]["name"] == "firered":
+        from environments.pokemon_firered import ADAPTER_VERSION
+
+        return {"name": "firered", "version": ADAPTER_VERSION}
+    return None
+
+
 def file_hashes(spec: dict[str, Any]) -> dict[str, str | None]:
     """SHA-256 of every file the run starts from (ROM, saved state, examples, agent memory files).
 
@@ -293,6 +306,7 @@ def run_config(spec: dict[str, Any], config_file: Path, player, hashes: dict[str
     return {
         "config_file": str(config_file),
         "code": code_version(),
+        "adapter": adapter_version(spec),
         "files": hashes,
         "environment": spec["environment"],
         "model": spec["model"],

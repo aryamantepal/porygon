@@ -196,6 +196,14 @@ def test_run_config_records_the_code_version():
     assert set(version) == {"commit", "dirty"}
 
 
+def test_run_config_records_the_adapter_version():
+    from environments.pokemon_firered import ADAPTER_VERSION
+    from experiments.run import adapter_version
+
+    assert adapter_version({"environment": {"name": "firered"}}) == {"name": "firered", "version": ADAPTER_VERSION}
+    assert adapter_version({"environment": {"name": "gridworld"}}) is None
+
+
 def test_results_report_efficiency_over_successful_trials_only(tmp_path):
     from evaluation.results import summarize, table
 
