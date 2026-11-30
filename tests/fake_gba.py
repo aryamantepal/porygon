@@ -32,6 +32,7 @@ class FakeGBA:
         self._write(SYMBOLS.save_block1_ptr, struct.pack("<I", SAVE_BLOCK1))
         self._write(SAVE_BLOCK1 + sym.SB1_MAP_GROUP, bytes([3, 0]))
         self._write(SAVE_BLOCK1 + sym.SB1_POS_X, struct.pack("<hh", 5, 7))
+        self._write(SYMBOLS.main_callback1, struct.pack("<I", sym.CB1_OVERWORLD))  # the map is stable
         self._write(SYMBOLS.player_party_count, bytes([1]))
         party = SYMBOLS.player_party
         self._write(party + sym.MON_LEVEL, bytes([5]))

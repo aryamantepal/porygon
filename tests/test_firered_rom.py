@@ -383,3 +383,18 @@ def test_a_box_that_is_closed_is_no_dialogue(env):
         if state["context"] != "dialogue":
             break
     assert state["context"] == "overworld" and "dialogue" not in state
+
+
+def test_a_warp_never_pairs_a_map_id_with_another_maps_player(env):
+    """Walking out of the house and into the lab: the map id changes some frames before the player and objects do."""
+    env.reset()
+    maps = set()
+    for number, key in enumerate(ESCORT_TO_THE_LAB[:110]):
+        state = env.step(Press(key)).observation.state
+        progress = env.get_progress()
+        maps.add(state["map"])
+        if state["context"] == "busy":
+            continue
+        assert state["map"] == f"{progress['map'][0]}.{progress['map'][1]}", f"step {number}"
+        assert state["position"] == [progress["x"], progress["y"]], f"step {number}: {state['context']} snapshot with {state['map']} and another map's player"
+    assert {"4.1", "4.0", "3.0", "4.3"} <= maps  # bedroom, house, town, lab

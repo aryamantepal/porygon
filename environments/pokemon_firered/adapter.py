@@ -21,7 +21,7 @@ WAIT = "WAIT"  # no button: let the game run for one tap's worth of frames
 
 # Which snapshot the adapter produces. Bump it with every change to what `observe()` reports or
 # to what a step does, and record it with each run, so results from before and after can be told apart.
-ADAPTER_VERSION = 3
+ADAPTER_VERSION = 4
 
 
 @dataclass(frozen=True)
@@ -269,6 +269,8 @@ class FireRedEnv:
         if self._read_u8(self._symbols.main_flags) & sym.IN_BATTLE_BIT:
             # the battle has begun but its Pokémon are not loaded: the last battle's would show
             return "busy" if self._read_u32(self._symbols.battle_main_func) in sym.BATTLE_DATA_LOADING else "battle"
+        if self._read_u32(self._symbols.main_callback1) != sym.CB1_OVERWORLD:
+            return "busy"  # a warp is loading the new map: its id is read, its player and objects are not
         if self._text_box_drawn():
             return "dialogue"
         if self._read_u8(self._symbols.input_locked) == sym.INPUT_LOCKED:

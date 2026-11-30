@@ -42,6 +42,7 @@ class Symbols:
     map_groups: int  # gMapGroups, ROM: map group -> array of MapHeader pointers
     controller_func: int  # gBattlerControllerFuncs[0]: which input handler our battler is in
     battle_text: int  # gDisplayedStringBattle, EWRAM: the last text the battle printed (found by searching for "Wild X appeared!")
+    main_callback1: int  # gMain.callback1 (the game's main struct sits at 0x030030F0; main_flags is inside it)
     battle_main_func: int  # gBattleMainFunc: the battle's current phase; found by watching it change from the first frame of a battle
     # Found by diffing memory against the screen over the first 2,900 steps of the first-badge play:
     text_box_tiles: int  # the text box's tile map (u16 cells; the first is the frame's top-left corner)
@@ -116,6 +117,10 @@ ACTION_FIGHT, ACTION_RUN = 0, 3
 # the blank tile (0xE000) after it is cleared. A full-screen menu (the naming screen) can leave the same
 # frame tile in that buffer while it shows other layers, so the field's layer must also be the one on screen:
 # its BG0 control register has screen base block 31 (the naming screen uses 30).
+# gMain.callback1 is the overworld's per-frame callback while the map is stable, and 0 while a warp
+# tears the old map down and loads the new one (about ten frames, during which the map id is new but
+# the player object and the object list are still the old map's).
+CB1_OVERWORLD = 0x08056535
 TEXT_BOX_TOP_LEFT = 0xF201
 BG0_CONTROL = 0x04000008
 BG_SCREEN_BASE_MASK, FIELD_BG_SCREEN_BASE = 0x1F00, 0x1F00
@@ -170,6 +175,7 @@ TABLES: dict[tuple[str, int], Symbols] = {
         move_cursor=0x02023FFC,
         controller_func=0x03004FE0,
         battle_text=0x0202298C,
+        main_callback1=0x030030F0,
         battle_main_func=0x03004F84,
         text_box_tiles=0x02001BC2,
         text_printer=0x02020034,
