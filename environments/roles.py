@@ -28,10 +28,14 @@ them missing.
                  role "item"       something to pick up
                  role "object"     something on the map that blocks the way and may
                                    react to the talk key (the adapter cannot tell more)
+                 role "trigger"    a walkable tile that starts a script when stepped on
+                                   (a guard that stops you), listed while it is armed
                ids are stable within a run so a planner can name them
     dialogue   {"text", "more"?} while context is "dialogue": the text the box shows now, and
                whether more screens of the same message follow (a press pages it)
-    menu       {"prompt", "options": [str], "cursor": int} while context is "menu"
+    menu       {"prompt", "options": [str], "cursor": int, "name"?} while context is "menu"
+    screen     name of the menu open (in the adapter's words) while context is "busy"
+               with one the adapter cannot describe further
     battle     while context is "battle":
                  {"options": [{"id", "kind", "uses_left"?, "power"?}], "cursor": int,
                   "opponent": {"hp", "max_hp", "catchable"?}}

@@ -445,3 +445,73 @@ def test_only_warp_tiles_are_doors_and_stairs_say_which_key_fires_them(env):
         _stand_on(env, *dead)
         assert _map_after(env, "DOWN") == "4.0"
         env._emulator.load_state(snapshot)
+
+
+def _ids(state, role):
+    return {place["id"]: tuple(place["position"]) for place in state["places"] if place["role"] == role}
+
+
+def test_objects_far_from_the_camera_are_listed_from_the_map_header(env):
+    """The lab's balls, PokéDexes and rival stand there from the start; the game loads them as the player comes near."""
+    env.reset()
+    for key in ESCORT_TO_THE_LAB[:102]:
+        state = env.step(Press(key)).observation.state
+    assert state["map"] == "4.3" and state["position"][1] >= 11  # just inside the door, the table far north
+    assert _ids(state, "item") == {"item_5": (8, 4), "item_6": (9, 4), "item_7": (10, 4)}
+    assert _ids(state, "object") == {"object_9": (4, 1), "object_10": (5, 1)}  # the PokéDexes on the table
+    assert {"person_1", "person_2", "person_3", "person_8"} <= set(_ids(state, "person"))  # the people loaded near the door and the rival at the table
+    assert "person_4" not in _ids(state, "person")  # the professor's removal flag is set: he is out
+    for x, y in [*_ids(state, "item").values(), *_ids(state, "object").values()]:
+        assert state["grid"][y][x] == "#"
+
+
+def test_script_triggers_show_as_trigger_tiles_while_armed(env):
+    env.load(_milestone_path("second_town"))
+    state = env.observe().state
+    assert set(_ids(state, "trigger").values()) == {(22, 11), (36, 11)}  # the guard's road north, and the east exit
+    assert state["grid"][11][22] == "."  # a walkable tile: the trigger is why it is no open road
+    # the guard's trigger is armed while variable 0x4051 is 0; the errand sets it to 1
+    block = env._save_block1() + sym.SB1_VARS + (0x4051 - sym.FIRST_VAR) * 2
+    env._emulator._core.memory.u8[block] = 1
+    assert set(_ids(env.observe().state, "trigger").values()) == {(20, 8), (22, 8), (36, 11)}
+
+
+def test_people_and_obstacles_have_their_own_roles(env):
+    env.load(_milestone_path("second_town"))
+    state = env.observe().state
+    assert {"object_2", "object_8"} <= set(_ids(state, "object"))  # cut trees, far to the north
+    assert {"person_1", "person_3", "person_4", "person_5", "person_6", "person_7"} == set(_ids(state, "person"))
+
+
+NICKNAME_PROMPT = _press_runs(
+    "Ax32 DOWNx2 RIGHTx3 UP A WAIT A WAIT Bx3 WAITx7 Ax30 Bx6 DOWNx4 RIGHTx3 UPx2 A WAITx8 A WAITx6 A WAITx6 A WAIT A WAIT A WAIT A WAIT A WAIT A WAIT "
+    "A WAIT A WAIT A WAIT A WAIT A WAIT A WAIT A WAIT A WAITx3 START WAIT"
+)
+
+
+def test_a_yes_no_prompt_is_a_menu_with_its_choices_and_cursor(env):
+    env.reset()
+    for key in [*ESCORT_TO_THE_LAB, *NICKNAME_PROMPT]:
+        state = env.step(Press(key)).observation.state
+    assert state["context"] == "menu" and "dialogue" not in state
+    assert state["menu"] == {"name": "yes_no", "prompt": "Do you want to give a nickname to this BULBASAUR?", "options": ["YES", "NO"], "cursor": 0}
+    assert env.step(Press("DOWN")).observation.state["menu"]["cursor"] == 1
+    assert env.step(Press("UP")).observation.state["menu"]["cursor"] == 0
+    env.step(Press("A"))  # YES: the naming screen
+    for _ in range(4):
+        state = env.step(Press("WAIT")).observation.state
+    assert (state["context"], state["screen"]) == ("busy", "naming screen")
+
+
+def test_the_start_menu_and_the_screens_it_opens_are_named_while_busy(env):
+    env.load(_milestone_path("rival_beaten"))
+    assert env.observe().state["context"] == "overworld"
+    state = env.step(Press("START")).observation.state
+    assert (state["context"], state["screen"]) == ("busy", "start menu")
+    env.step(Press("A"))  # POKéMON
+    for _ in range(6):
+        state = env.step(Press("WAIT")).observation.state
+    assert (state["context"], state["screen"]) == ("busy", "party screen")
+    for _ in range(8):  # back out: the party screen, then the Start menu
+        state = env.step(Press("B")).observation.state
+    assert state["context"] == "overworld" and "screen" not in state

@@ -42,6 +42,9 @@ class Symbols:
     map_groups: int  # gMapGroups, ROM: map group -> array of MapHeader pointers
     controller_func: int  # gBattlerControllerFuncs[0]: which input handler our battler is in
     battle_text: int  # gDisplayedStringBattle, EWRAM: the last text the battle printed (found by searching for "Wild X appeared!")
+    tasks: int  # gTasks, IWRAM: 16 tasks of 0x28 bytes; the game's own menus and prompts each run one
+    main_callback2: int  # gMain.callback2: the screen's per-frame callback (the overworld's, or a full-screen menu's)
+    yes_no_cursor: int  # the menu cursor (sMenu's) while a yes/no prompt is up: 0 YES, 1 NO
     main_callback1: int  # gMain.callback1 (the game's main struct sits at 0x030030F0; main_flags is inside it)
     battle_main_func: int  # gBattleMainFunc: the battle's current phase; found by watching it change from the first frame of a battle
     # Found by diffing memory against the screen over the first 2,900 steps of the first-badge play:
@@ -136,6 +139,31 @@ MAP_TYPE = 0x17  # u8 in struct MapHeader
 OUTDOOR_MAP_TYPES = {1, 2, 3, 6}  # town, city, route, ocean route
 INDOOR_MAP_TYPES = {8, 9}  # indoor, secret base
 MAP_CONNECTIONS = 0xC
+# struct MapEvents: objectEventCount u8 at 0x0, coordEventCount u8 at 0x2, objects ptr at 0x4, coord events ptr
+# at 0xC. struct ObjectEventTemplate (0x18 bytes): localId u8 at 0x0, graphicsId u8 at 0x1, x s16 at 0x4,
+# y s16 at 0x6, flagId u16 at 0x14 (the object is gone while that flag is set; 0 for none). struct CoordEvent
+# (0x10 bytes): x s16, y s16, then at 0x6 the variable and at 0x8 the value that arms it (an unarmed event does nothing).
+EVENTS_OBJECT_COUNT = 0x0
+EVENTS_COORD_COUNT = 0x2
+EVENTS_OBJECTS = 0x4
+EVENTS_COORDS = 0xC
+OBJECT_TEMPLATE_SIZE = 0x18
+TPL_LOCAL_ID, TPL_GRAPHICS, TPL_COORDS, TPL_FLAG = 0x0, 0x1, 0x4, 0x14
+COORD_EVENT_SIZE = 0x10
+COORD_VAR, COORD_VALUE = 0x6, 0x8
+FIRST_VAR = 0x4000  # a variable id below this is no variable (a weather event, not a trigger)
+SB1_VARS = 0x1000  # u16[], indexed by variable id - FIRST_VAR; checked on the second town's guard trigger
+# graphics ids of things in the way that are not people (the 28 other ids in the first-badge play's 14 maps were
+# people or item balls): 95 is the cut tree (Route 2, where the issue's two "objects" stood; each has a removal
+# flag), 94 the PokéDex lying on the lab table
+OBSTACLE_GRAPHICS = frozenset({94, 95})
+# The game's menus and prompts each run a task in gTasks. Found by diffing the task list with and without them:
+TASK_SIZE, TASK_COUNT, TASK_ACTIVE = 0x28, 16, 0x4
+TASK_YES_NO = 0x0809CE55  # a yes/no prompt waiting on a choice
+TASK_START_MENU = 0x0806F1F1
+# gMain.callback2 while a full-screen menu is open (the overworld's is 0x080565B5); the trainer card's two are its
+# opening and its steady state
+CB2_SCREENS = {0x0809FB71: "naming screen", 0x0811EBA1: "party screen", 0x08107EE1: "bag", 0x08089071: "trainer card", 0x080895B9: "trainer card", 0x0808835D: "options"}
 # struct MapLayout: width s32, height s32, border ptr, map ptr, primaryTileset ptr at 0x10, secondaryTileset ptr
 # at 0x14. struct Tileset: metatileAttributes ptr at 0x14, one u32 per metatile; bits 0-8 are the metatile's
 # behaviour. The primary tileset holds metatile ids 0 to 0x27F, the secondary the rest.
@@ -192,6 +220,9 @@ TABLES: dict[tuple[str, int], Symbols] = {
         move_cursor=0x02023FFC,
         controller_func=0x03004FE0,
         battle_text=0x0202298C,
+        tasks=0x03005090,
+        main_callback2=0x030030F4,
+        yes_no_cursor=0x0203ADE6,
         main_callback1=0x030030F0,
         battle_main_func=0x03004F84,
         text_box_tiles=0x02001BC2,
