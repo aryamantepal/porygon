@@ -14,6 +14,7 @@ SAVE_BLOCK1 = 0x02025000
 MAP_EVENTS = 0x02030000  # struct MapEvents, then one warp
 MAP_CELLS = 0x02030100  # collision cells for a 5x3 map plus the 7-tile border
 MAP_W, MAP_H = 5, 3
+MAP_LAYOUT, TILESET, ATTRIBUTES = 0x02030400, 0x02030440, 0x02030480  # the layout's tilesets: every metatile is a door
 EWRAM, IWRAM = 0x02000000, 0x03000000
 WIDTH, HEIGHT = 240, 160
 
@@ -25,12 +26,14 @@ class FakeGBA:
         self._header[0xBC] = revision
         self._ewram = bytearray(0x40000)
         self._iwram = bytearray(0x8000)
+        self._io = bytearray(0x400)  # I/O registers, all zero
         self._frames = 0
         self._keys = 0
         self._held_last_frame = 0
         self._write(SYMBOLS.save_block1_ptr, struct.pack("<I", SAVE_BLOCK1))
         self._write(SAVE_BLOCK1 + sym.SB1_MAP_GROUP, bytes([3, 0]))
         self._write(SAVE_BLOCK1 + sym.SB1_POS_X, struct.pack("<hh", 5, 7))
+        self._write(SYMBOLS.main_callback1, struct.pack("<I", sym.CB1_OVERWORLD))  # the map is stable
         self._write(SYMBOLS.player_party_count, bytes([1]))
         party = SYMBOLS.player_party
         self._write(party + sym.MON_LEVEL, bytes([5]))
@@ -39,6 +42,10 @@ class FakeGBA:
         self._write(SYMBOLS.map_header + sym.MAP_EVENTS, struct.pack("<I", MAP_EVENTS))
         self._write(MAP_EVENTS, bytes([0, 1, 0, 0]) + struct.pack("<II", 0, MAP_EVENTS + 0x20))
         self._write(MAP_EVENTS + 0x20, struct.pack("<hhBBBB", 1, 0, 0, 0, 1, 3))
+        self._write(SYMBOLS.map_header + sym.MAP_LAYOUT, struct.pack("<I", MAP_LAYOUT))
+        self._write(MAP_LAYOUT + sym.LAYOUT_PRIMARY_TILESET, struct.pack("<II", TILESET, TILESET))
+        self._write(TILESET + sym.TILESET_ATTRIBUTES, struct.pack("<I", ATTRIBUTES))
+        self._write(ATTRIBUTES, struct.pack("<I", 0x60))  # metatile 0, which every cell holds, is a non-animated door
         # collision: the top-left tile of the map is a wall
         width, height = MAP_W + 2 * sym.MAP_OFFSET, MAP_H + 2 * sym.MAP_OFFSET
         self._write(SYMBOLS.backup_map_layout, struct.pack("<iiI", width, height, MAP_CELLS))
@@ -100,6 +107,8 @@ class FakeGBA:
         region[offset : offset + len(data)] = data
 
     def _region(self, address: int) -> tuple[bytearray, int]:
+        if 0x04000000 <= address < 0x05000000:
+            return self._io, address - 0x04000000
         if address >= 0x08000000:
             return self._header, address - 0x08000000
         if address >= IWRAM:

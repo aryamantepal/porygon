@@ -13,7 +13,7 @@ from typing import Any
 from environments.protocol import Action, Observation, ObservationMode, Press, Progress, StepResult
 from environments.pokemon_firered import symbols as sym
 from environments.pokemon_firered.buttons import Button
-from environments.pokemon_firered.text import decode
+from environments.pokemon_firered.text import decode, ends_in_prompt, on_screen
 from environments.pokemon_firered.emulator import Emulator, MgbaEmulator, rom_identity
 
 
@@ -21,7 +21,7 @@ WAIT = "WAIT"  # no button: let the game run for one tap's worth of frames
 
 # Which snapshot the adapter produces. Bump it with every change to what `observe()` reports or
 # to what a step does, and record it with each run, so results from before and after can be told apart.
-ADAPTER_VERSION = 1
+ADAPTER_VERSION = 6
 
 
 @dataclass(frozen=True)
@@ -32,6 +32,12 @@ class FireRedConfig:
     hold_frames: int = 8  # frames a tap holds the button
     release_frames: int = 16  # frames after release, so the game reads the input
     door_kinds: bool = False  # add leads_to_kind ("outdoors" | "indoors" | "other") to each door
+    # Off by default: a press is one tap, whatever the game is doing. On, a press made in a battle that
+    # is not taking input yet first lets the game run until it does (at most `max_input_wait_frames`),
+    # so a tap is not lost to a menu still drawing. Those frames are in `frames_advanced` and in
+    # `StepResult.info["input_wait_frames"]`.
+    wait_for_input: bool = False
+    max_input_wait_frames: int = 600
 
 
 class FireRedEnv:
@@ -69,6 +75,7 @@ class FireRedEnv:
             raise ValueError("hold_frames must be at least 1")
 
         started = time.perf_counter()
+        waited = self._wait_for_input() if self.config.wait_for_input and mask else 0
         self._emulator.set_keys(mask)
         self._advance(hold)
         self._emulator.set_keys(0)
@@ -77,8 +84,9 @@ class FireRedEnv:
         return StepResult(
             observation=observation,
             action=action,
-            frames_advanced=hold + self.config.release_frames,
+            frames_advanced=waited + hold + self.config.release_frames,
             wall_seconds=time.perf_counter() - started,
+            info={"input_wait_frames": waited} if self.config.wait_for_input else {},
         )
 
     def get_progress(self) -> Progress:
@@ -113,6 +121,17 @@ class FireRedEnv:
             raise ValueError(f"{path} was saved under {saved}, but the running ROM is {self._identity}")
         self._emulator.load_state(path.read_bytes())
 
+    def _wait_for_input(self) -> int:
+        """Run frames until an open battle takes input, or the cap; returns the frames run."""
+        waited = 0
+        while waited < self.config.max_input_wait_frames and self._in_battle() and not self._battle_input_ready():
+            self._emulator.run_frame()
+            waited += 1
+        return waited
+
+    def _in_battle(self) -> bool:
+        return bool(self._read_u8(self._symbols.main_flags) & sym.IN_BATTLE_BIT)
+
     def _advance(self, frames: int) -> None:
         for _ in range(frames):
             self._emulator.run_frame()
@@ -132,18 +151,25 @@ class FireRedEnv:
 
         `context` covers battle, dialogue, busy (input locked: warps,
         cutscenes, menus), and overworld. In battle, `battle` describes our
-        active Pokémon, its moves, and the opponent, and `options` lists what the
-        action or move menu offers while it takes input. A battle whose Pokémon
+        active Pokémon, its moves, and the opponent. `options` lists what the
+        action or move menu offers while it takes input; `menu` and `cursor` name
+        the open menu and its cursor slot; `message` is the battle's text;
+        `input_ready` is whether a press changes the game now. A battle whose Pokémon
         are not loaded yet is `busy`, not a battle showing the last one's.
         """
         location = self._location()
         objects = self._object_events()
         player = next((o for o in objects if o["local_id"] == sym.PLAYER_LOCAL_ID), None)
         grid = self._grid()
-        places = [
-            {"id": f"door_{index}", "role": "door", "position": [x, y], "leads_to": f"{group}.{num}"}
-            for index, (x, y, group, num) in enumerate(self._warps())
-        ]
+        places = []
+        for index, (x, y, group, num) in enumerate(self._warps()):
+            behavior = self._metatile_behavior(x, y)
+            if behavior not in sym.WARP_BEHAVIORS:
+                continue  # the game warps only from a tile whose own behaviour is a warp one
+            place = {"id": f"door_{index}", "role": "door", "position": [x, y], "leads_to": f"{group}.{num}"}
+            if behavior in sym.WARP_PRESS:
+                place["press"] = sym.WARP_PRESS[behavior]
+            places.append(place)
         for side, (group, num) in self._connections():
             tile = _edge_tile(grid, side)
             if tile is not None:  # an edge you cannot walk onto (water) is left out
@@ -152,18 +178,27 @@ class FireRedEnv:
             for place in places:
                 group, num = (int(part) for part in place["leads_to"].split("."))
                 place["leads_to_kind"] = self._map_kind(group, num)
-        for obj in objects:
+        loaded = {obj["local_id"] for obj in objects}
+        # the game keeps only the objects near the camera loaded; the map header lists them all
+        far = [obj for obj in self._header_objects() if obj["local_id"] not in loaded]
+        for obj in [*objects, *far]:
             if obj["local_id"] == sym.PLAYER_LOCAL_ID:
                 continue
-            role = "item" if obj["graphics"] == sym.ITEM_BALL_GRAPHICS else "object"
+            role = _object_role(obj["graphics"])
             places.append({"id": f"{role}_{obj['local_id']}", "role": role, "position": obj["position"]})
             x, y = obj["position"]
             if 0 <= y < len(grid) and 0 <= x < len(grid[y]):
                 grid[y] = grid[y][:x] + "#" + grid[y][x + 1 :]
+        for index, (x, y) in enumerate(self._triggers()):
+            places.append({"id": f"trigger_{index}", "role": "trigger", "position": [x, y]})
         context = self._context()
         roles = {"battle": self._battle()} if context == "battle" else {}
         if context == "dialogue":
-            roles["dialogue"] = {"text": decode(self._emulator.read(self._symbols.string_var4, sym.MESSAGE_MAX))}
+            roles["dialogue"] = self._dialogue()
+        elif context == "menu":
+            roles["menu"] = self._yes_no_menu()
+        elif context == "busy" and (screen := self._screen()):
+            roles["screen"] = screen
         return {
             **roles,
             "context": context,
@@ -197,7 +232,33 @@ class FireRedEnv:
         trainer = bool(self._read_u32(self._symbols.battle_type_flags) & sym.BATTLE_TYPE_TRAINER)
         battle = {"active": battler(0), "moves": moves, "opponent": {**battler(1), "catchable": not trainer}}
         battle["options"] = self._battle_options(moves, trainer)
+        menu = self._battle_menu()
+        if menu:
+            battle["menu"] = menu
+            battle["cursor"] = self._read_u8(self._symbols.move_cursor if menu == "move" else self._symbols.action_cursor)
+        # the move menu's text box shows the move's details, so there is no message then
+        battle["message"] = "" if menu == "move" else decode(self._emulator.read(self._symbols.battle_text, sym.BATTLE_TEXT_MAX)).strip()
+        battle["input_ready"] = self._battle_input_ready()
         return battle
+
+    def _battle_menu(self) -> str | None:
+        """The battle menu taking input now: "action" (fight, bag, party, run) or "move"."""
+        handler = self._read_u32(self._symbols.controller_func)
+        if handler in sym.CHOOSE_ACTION:
+            return "action"
+        return "move" if handler in sym.CHOOSE_MOVE else None
+
+    def _battle_input_ready(self) -> bool:
+        """Whether a press changes the game now: a menu is open, or a message waits for a confirm.
+
+        False while the game draws, animates or prints a message that goes on by itself;
+        a press then is dropped.
+        """
+        if self._battle_menu():
+            return True
+        if self._read_u32(self._symbols.controller_func) == sym.BATTLE_TEXT_WAIT:
+            return ends_in_prompt(self._emulator.read(self._symbols.battle_text, sym.BATTLE_TEXT_MAX))
+        return False
 
     def _battle_options(self, moves: list[dict[str, Any]], trainer: bool) -> list[dict[str, Any]]:
         """Each option carries the exact keys that choose it from the menu on screen.
@@ -222,11 +283,76 @@ class FireRedEnv:
         if self._read_u8(self._symbols.main_flags) & sym.IN_BATTLE_BIT:
             # the battle has begun but its Pokémon are not loaded: the last battle's would show
             return "busy" if self._read_u32(self._symbols.battle_main_func) in sym.BATTLE_DATA_LOADING else "battle"
-        if self._read_u8(self._symbols.text_window) == sym.TEXT_WINDOW_OPEN:
-            return "dialogue"
+        if self._read_u32(self._symbols.main_callback1) != sym.CB1_OVERWORLD:
+            return "busy"  # a warp is loading the new map: its id is read, its player and objects are not
+        if self._text_box_drawn():
+            return "menu" if self._task_running(sym.TASK_YES_NO) else "dialogue"
         if self._read_u8(self._symbols.input_locked) == sym.INPUT_LOCKED:
             return "busy"
         return "overworld"
+
+    def _task_running(self, function: int) -> bool:
+        raw = self._emulator.read(self._symbols.tasks, sym.TASK_COUNT * sym.TASK_SIZE)
+        return any(
+            raw[index * sym.TASK_SIZE + sym.TASK_ACTIVE] and struct.unpack_from("<I", raw, index * sym.TASK_SIZE)[0] == function
+            for index in range(sym.TASK_COUNT)
+        )
+
+    def _yes_no_menu(self) -> dict[str, Any]:
+        """The yes/no prompt under the question the text box shows."""
+        return {"name": "yes_no", "prompt": self._dialogue()["text"], "options": ["YES", "NO"], "cursor": self._read_u8(self._symbols.yes_no_cursor)}
+
+    def _screen(self) -> str | None:
+        """Which menu is open while the game is busy with one: the Start menu or a full-screen menu."""
+        if self._task_running(sym.TASK_START_MENU):
+            return "start menu"
+        return sym.CB2_SCREENS.get(self._read_u32(self._symbols.main_callback2))
+
+    def _header_objects(self) -> list[dict[str, Any]]:
+        """Every object the map header places that the game has not removed (a flag marks a picked-up item or a beaten trainer)."""
+        events = self._read_u32(self._symbols.map_header + sym.MAP_EVENTS)
+        count = self._read_u8(events + sym.EVENTS_OBJECT_COUNT)
+        table = self._read_u32(events + sym.EVENTS_OBJECTS)
+        objects = []
+        for index in range(count):
+            raw = self._emulator.read(table + index * sym.OBJECT_TEMPLATE_SIZE, sym.OBJECT_TEMPLATE_SIZE)
+            flag = struct.unpack_from("<H", raw, sym.TPL_FLAG)[0]
+            if flag and self._flag(flag):
+                continue
+            x, y = struct.unpack_from("<hh", raw, sym.TPL_COORDS)
+            objects.append({"local_id": raw[sym.TPL_LOCAL_ID], "graphics": raw[sym.TPL_GRAPHICS], "position": [x, y], "facing": None})
+        return objects
+
+    def _triggers(self) -> list[tuple[int, int]]:
+        """Tiles where stepping starts a script that is armed now (the guard that stops you until the errand is done)."""
+        events = self._read_u32(self._symbols.map_header + sym.MAP_EVENTS)
+        count = self._read_u8(events + sym.EVENTS_COORD_COUNT)
+        table = self._read_u32(events + sym.EVENTS_COORDS)
+        tiles = []
+        for index in range(count):
+            x, y, _, variable, value, _ = struct.unpack_from("<hhHHHH", self._emulator.read(table + index * sym.COORD_EVENT_SIZE, 12))
+            if variable >= sym.FIRST_VAR and self._var(variable) == value and (x, y) not in tiles:
+                tiles.append((x, y))
+        return tiles
+
+    def _flag(self, flag: int) -> bool:
+        return bool(self._read_u8(self._save_block1() + sym.SB1_FLAGS + flag // 8) >> (flag % 8) & 1)
+
+    def _var(self, variable: int) -> int:
+        return self._read_u16(self._save_block1() + sym.SB1_VARS + (variable - sym.FIRST_VAR) * 2)
+
+    def _text_box_drawn(self) -> bool:
+        """Whether a text box is on screen. The game's own script flags stay set through cutscenes with no box."""
+        corner = self._read_u16(self._symbols.text_box_tiles)
+        layer = self._read_u16(sym.BG0_CONTROL)
+        return corner == sym.TEXT_BOX_TOP_LEFT and layer & sym.BG_SCREEN_BASE_MASK == sym.FIELD_BG_SCREEN_BASE
+
+    def _dialogue(self) -> dict[str, Any]:
+        """The text the box shows now (not the whole message) and whether more of it follows on later screens."""
+        raw = self._emulator.read(self._symbols.string_var4, sym.MESSAGE_MAX)
+        printer_at = self._read_u32(self._symbols.text_printer) - self._symbols.string_var4
+        text, more = on_screen(raw, printer_at if 0 <= printer_at <= sym.MESSAGE_MAX else 0)
+        return {"text": text, "more": more}
 
     def _object_events(self) -> list[dict[str, Any]]:
         objects = []
@@ -254,6 +380,19 @@ class FireRedEnv:
             x, y, _, _, num, group = struct.unpack("<hhBBBB", self._emulator.read(table + index * sym.WARP_SIZE, sym.WARP_SIZE))
             warps.append((x, y, group, num))
         return warps
+
+    def _metatile_behavior(self, x: int, y: int) -> int | None:
+        """The behaviour of the metatile at map tile (x, y), or None off the map."""
+        width, height, pointer = struct.unpack("<iiI", self._emulator.read(self._symbols.backup_map_layout, 12))
+        if not (0 <= x < width - 2 * sym.MAP_OFFSET and 0 <= y < height - 2 * sym.MAP_OFFSET):
+            return None
+        cell = pointer + ((y + sym.MAP_OFFSET) * width + x + sym.MAP_OFFSET) * 2
+        metatile = self._read_u16(cell) & sym.METATILE_ID_MASK
+        layout = self._read_u32(self._symbols.map_header + sym.MAP_LAYOUT)
+        primary = self._read_u32(layout + sym.LAYOUT_PRIMARY_TILESET)
+        secondary = self._read_u32(layout + sym.LAYOUT_PRIMARY_TILESET + 4)
+        tileset, index = (primary, metatile) if metatile < sym.PRIMARY_METATILES else (secondary, metatile - sym.PRIMARY_METATILES)
+        return self._read_u32(self._read_u32(tileset + sym.TILESET_ATTRIBUTES) + index * 4) & sym.BEHAVIOR_MASK
 
     def _connections(self) -> list[tuple[str, tuple[int, int]]]:
         """Map edges that lead straight into a neighboring map (no warp)."""
@@ -335,6 +474,13 @@ class FireRedEnv:
                 }
             )
         return party
+
+
+def _object_role(graphics: int) -> str:
+    """item, obstacle (object) or person: told apart by the sprite the game gives the object."""
+    if graphics == sym.ITEM_BALL_GRAPHICS:
+        return "item"
+    return "object" if graphics in sym.OBSTACLE_GRAPHICS else "person"
 
 
 def _edge_tile(grid: list[str], side: str) -> tuple[int, int] | None:

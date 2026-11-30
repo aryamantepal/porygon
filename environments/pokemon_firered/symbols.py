@@ -41,10 +41,16 @@ class Symbols:
     # Found by matching gMapHeader's bytes on Pallet Town and Route 1 against the ROM:
     map_groups: int  # gMapGroups, ROM: map group -> array of MapHeader pointers
     controller_func: int  # gBattlerControllerFuncs[0]: which input handler our battler is in
+    battle_text: int  # gDisplayedStringBattle, EWRAM: the last text the battle printed (found by searching for "Wild X appeared!")
+    tasks: int  # gTasks, IWRAM: 16 tasks of 0x28 bytes; the game's own menus and prompts each run one
+    main_callback2: int  # gMain.callback2: the screen's per-frame callback (the overworld's, or a full-screen menu's)
+    yes_no_cursor: int  # the menu cursor (sMenu's) while a yes/no prompt is up: 0 YES, 1 NO
+    main_callback1: int  # gMain.callback1 (the game's main struct sits at 0x030030F0; main_flags is inside it)
     battle_main_func: int  # gBattleMainFunc: the battle's current phase; found by watching it change from the first frame of a battle
-    # Unnamed bytes picked by diffing memory between overworld, dialogue, and
-    # Start-menu states, then checked across two dialogues in two maps:
-    text_window: int  # 2 while a field text box is up, including its last line
+    # Found by diffing memory against the screen over the first 2,900 steps of the first-badge play:
+    text_box_tiles: int  # the text box's tile map (u16 cells; the first is the frame's top-left corner)
+    text_printer: int  # sTextPrinters[0] (window 0, the field's text box): currentChar pointer, then its fields
+    # An unnamed byte picked by diffing memory between overworld, dialogue, and Start-menu states:
     input_locked: int  # 1 while the player cannot move: text, menus, warps, cutscenes
 
 
@@ -100,13 +106,27 @@ MESSAGE_MAX = 1000
 # direction in a state and seeing the action (or move) cursor move only under that handler.
 CHOOSE_ACTION = frozenset({0x080E763D, 0x0802E439})
 CHOOSE_MOVE = frozenset({0x080E7989, 0x0802EA11})
+# controller_func while a battle message prints and waits to finish. A message that ends in a
+# prompt (scroll or new page, FA/FB) then waits for a press, as the refused-move message does.
+BATTLE_TEXT_WAIT = 0x08030611
+BATTLE_TEXT_MAX = 300
 # Values of battle_main_func during a battle's start, before gBattleMons holds this battle's
 # Pokémon (its opponent block still shows the last battle's). Seen unchanged at the start of a
 # wild battle, a trainer battle, the gym leader's and the rival's; the next phase (0x0801333D)
 # is the first with the data loaded.
 BATTLE_DATA_LOADING = frozenset({0x080123BD, 0x080123C1, 0x08012FAD, 0x08013021, 0x08013071})
 ACTION_FIGHT, ACTION_RUN = 0, 3
-TEXT_WINDOW_OPEN = 2
+# The cell at text_box_tiles holds the box frame's top-left tile (0xF201) while a box is drawn, and 0 or
+# the blank tile (0xE000) after it is cleared. A full-screen menu (the naming screen) can leave the same
+# frame tile in that buffer while it shows other layers, so the field's layer must also be the one on screen:
+# its BG0 control register has screen base block 31 (the naming screen uses 30).
+# gMain.callback1 is the overworld's per-frame callback while the map is stable, and 0 while a warp
+# tears the old map down and loads the new one (about ten frames, during which the map id is new but
+# the player object and the object list are still the old map's).
+CB1_OVERWORLD = 0x08056535
+TEXT_BOX_TOP_LEFT = 0xF201
+BG0_CONTROL = 0x04000008
+BG_SCREEN_BASE_MASK, FIELD_BG_SCREEN_BASE = 0x1F00, 0x1F00
 INPUT_LOCKED = 1
 
 # struct MapHeader: mapLayout ptr at 0x0, events ptr at 0x4.
@@ -119,6 +139,48 @@ MAP_TYPE = 0x17  # u8 in struct MapHeader
 OUTDOOR_MAP_TYPES = {1, 2, 3, 6}  # town, city, route, ocean route
 INDOOR_MAP_TYPES = {8, 9}  # indoor, secret base
 MAP_CONNECTIONS = 0xC
+# struct MapEvents: objectEventCount u8 at 0x0, coordEventCount u8 at 0x2, objects ptr at 0x4, coord events ptr
+# at 0xC. struct ObjectEventTemplate (0x18 bytes): localId u8 at 0x0, graphicsId u8 at 0x1, x s16 at 0x4,
+# y s16 at 0x6, flagId u16 at 0x14 (the object is gone while that flag is set; 0 for none). struct CoordEvent
+# (0x10 bytes): x s16, y s16, then at 0x6 the variable and at 0x8 the value that arms it (an unarmed event does nothing).
+EVENTS_OBJECT_COUNT = 0x0
+EVENTS_COORD_COUNT = 0x2
+EVENTS_OBJECTS = 0x4
+EVENTS_COORDS = 0xC
+OBJECT_TEMPLATE_SIZE = 0x18
+TPL_LOCAL_ID, TPL_GRAPHICS, TPL_COORDS, TPL_FLAG = 0x0, 0x1, 0x4, 0x14
+COORD_EVENT_SIZE = 0x10
+COORD_VAR, COORD_VALUE = 0x6, 0x8
+FIRST_VAR = 0x4000  # a variable id below this is no variable (a weather event, not a trigger)
+SB1_VARS = 0x1000  # u16[], indexed by variable id - FIRST_VAR; checked on the second town's guard trigger
+# graphics ids of things in the way that are not people (the 28 other ids in the first-badge play's 14 maps were
+# people or item balls): 95 is the cut tree (Route 2, where the issue's two "objects" stood; each has a removal
+# flag), 94 the PokéDex lying on the lab table
+OBSTACLE_GRAPHICS = frozenset({94, 95})
+# The game's menus and prompts each run a task in gTasks. Found by diffing the task list with and without them:
+TASK_SIZE, TASK_COUNT, TASK_ACTIVE = 0x28, 16, 0x4
+TASK_YES_NO = 0x0809CE55  # a yes/no prompt waiting on a choice
+TASK_START_MENU = 0x0806F1F1
+# gMain.callback2 while a full-screen menu is open (the overworld's is 0x080565B5); the trainer card's two are its
+# opening and its steady state
+CB2_SCREENS = {0x0809FB71: "naming screen", 0x0811EBA1: "party screen", 0x08107EE1: "bag", 0x08089071: "trainer card", 0x080895B9: "trainer card", 0x0808835D: "options"}
+# struct MapLayout: width s32, height s32, border ptr, map ptr, primaryTileset ptr at 0x10, secondaryTileset ptr
+# at 0x14. struct Tileset: metatileAttributes ptr at 0x14, one u32 per metatile; bits 0-8 are the metatile's
+# behaviour. The primary tileset holds metatile ids 0 to 0x27F, the secondary the rest.
+MAP_LAYOUT = 0x0
+LAYOUT_PRIMARY_TILESET = 0x10
+TILESET_ATTRIBUTES = 0x14
+PRIMARY_METATILES = 0x280
+METATILE_ID_MASK = 0x3FF
+BEHAVIOR_MASK = 0x1FF
+# A warp event fires only from a tile whose behaviour is a warp one. Every real warp in 14 maps of the
+# first-badge play (doors, house and gate exits, stairs) sat on 0x60-0x6F, and every event that never fired
+# sat on a plain tile (behaviour 0), next to the real one.
+WARP_BEHAVIORS = range(0x60, 0x70)
+# The key that fires a directional warp while the player stands on it (the arrow warps 0x62-0x65 and the two
+# stair behaviours seen: 0x6C goes right, 0x6F left; checked by standing on the tile and pressing each key).
+# Doors (0x60, 0x69) fire on walking onto them, so they have none.
+WARP_PRESS = {0x62: "RIGHT", 0x63: "LEFT", 0x64: "UP", 0x65: "DOWN", 0x6C: "RIGHT", 0x6F: "LEFT"}
 # struct MapConnections: count s32, connections ptr. struct MapConnection (12 bytes):
 # direction u8 (1 south, 2 north, 3 west, 4 east), offset s32 at 0x4, mapGroup u8 at 0x8, mapNum u8 at 0x9.
 CONNECTION_SIZE = 12
@@ -157,8 +219,14 @@ TABLES: dict[tuple[str, int], Symbols] = {
         action_cursor=0x02023FF8,
         move_cursor=0x02023FFC,
         controller_func=0x03004FE0,
+        battle_text=0x0202298C,
+        tasks=0x03005090,
+        main_callback2=0x030030F4,
+        yes_no_cursor=0x0203ADE6,
+        main_callback1=0x030030F0,
         battle_main_func=0x03004F84,
-        text_window=0x03000EB1,
+        text_box_tiles=0x02001BC2,
+        text_printer=0x02020034,
         input_locked=0x03000F9C,
     ),
 }

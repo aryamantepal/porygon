@@ -214,6 +214,7 @@ def _run_trial(
                     "expansion": [asdict(decision.action)],
                     "frames_advanced": step.frames_advanced,
                     "step_seconds": step.wall_seconds,
+                    **({"step_info": dict(step.info)} if step.info else {}),
                     "observation": _observation(trial_dir, result.steps, observation),
                     "progress": dict(progress),
                     "goal_met": level.goal.is_met(progress),

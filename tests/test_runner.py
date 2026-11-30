@@ -224,3 +224,15 @@ def test_summary_reports_cost_to_goal_over_successful_trials(tmp_path):
     assert outcome["frames"] == summary["to_goal"]["frames"]
     run(run_dir=tmp_path / "lost", env=LineWorld(), player=Always("LEFT"), goal=REACH_END, budgets=Budgets(max_steps=3))
     assert json.loads((tmp_path / "lost" / "summary.json").read_text())["to_goal"]["presses"] is None
+
+
+def test_the_runner_logs_what_an_adapter_did_beyond_the_action(tmp_path):
+    import dataclasses
+
+    class Waiting(LineWorld):
+        def step(self, action):
+            return dataclasses.replace(super().step(action), info={"input_wait_frames": 7})
+
+    run(run_dir=tmp_path / "run", env=Waiting(), player=Always("RIGHT"), goal=REACH_END, budgets=Budgets(max_steps=2))
+    records = [json.loads(line) for line in (tmp_path / "run/trials/000/steps.jsonl").read_text().splitlines()]
+    assert [r["step_info"] for r in records if r["kind"] == "decision" and "step_info" in r] == [{"input_wait_frames": 7}] * 2

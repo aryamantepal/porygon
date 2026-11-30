@@ -9,7 +9,7 @@ from __future__ import annotations
 import struct
 import zlib
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Protocol, runtime_checkable
 
@@ -84,6 +84,7 @@ class StepResult:
     action: Action
     frames_advanced: int
     wall_seconds: float
+    info: Mapping[str, Any] = field(default_factory=dict)  # what the adapter did beyond the action, e.g. frames spent waiting
 
 
 Progress = Mapping[str, Any]
