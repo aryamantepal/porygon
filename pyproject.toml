@@ -3,7 +3,9 @@ name = "porygon"
 version = "0.0.0"
 description = "A framework for comparing autonomous players on long-horizon games."
 requires-python = ">=3.12"
-dependencies = []
+# cffi and cached-property: runtime deps of the mGBA Python bindings, which are built from source and
+# put on the path by a .pth file; listed here so `uv sync` does not remove them.
+dependencies = ["cffi>=1.17", "cached-property>=2.0"]
 
 [dependency-groups]
 dev = [

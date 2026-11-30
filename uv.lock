@@ -306,6 +306,10 @@ wheels = [
 name = "porygon"
 version = "0.0.0"
 source = { virtual = "." }
+dependencies = [
+    { name = "cached-property" },
+    { name = "cffi" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -320,6 +324,10 @@ emulator = [
 ]
 
 [package.metadata]
+requires-dist = [
+    { name = "cached-property", specifier = ">=2.0" },
+    { name = "cffi", specifier = ">=1.17" },
+]
 
 [package.metadata.requires-dev]
 dev = [
