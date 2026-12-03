@@ -16,6 +16,12 @@ dev = [
 ]
 # Runtime deps of the locally built mGBA Python bindings (see README).
 emulator = ["cffi>=1.6", "cached-property"]
+rl = [
+    "gymnasium>=1.4.0",
+    "numpy>=2.5.5",
+    "torch>=2.15.0",
+    "tqdm>=4.70.1",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
