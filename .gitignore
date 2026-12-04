@@ -1,5 +1,6 @@
 # Private working plan. The public docs describe the system; this file is the schedule.
 LOCAL.md
+LOCAL-*.md
 environments/pokemon_firered/SKETCH.md
 
 # Secrets and local environments
@@ -24,3 +25,7 @@ saves/
 roms/
 *.gba
 *.bin
+
+# Local-only knowledge sources (third-party walkthroughs) and what is generated from them
+experiments/briefs/local/
+experiments/knowledge/local/

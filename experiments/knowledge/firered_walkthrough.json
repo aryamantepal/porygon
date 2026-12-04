@@ -1,0 +1,101 @@
+{
+  "nodes": {
+    "goal": {
+      "role": "goal",
+      "about": "become a trainer: get your first creature, then travel the roads to other towns"
+    },
+    "home": {
+      "role": "place",
+      "about": "your house; bedroom upstairs, front door downstairs leads outdoors into town"
+    },
+    "home_town": {
+      "role": "place",
+      "about": "a quiet town with a few houses and the professor's research lab; roads lead out of it"
+    },
+    "lab": {
+      "role": "place",
+      "about": "the professor's research lab, a building in town"
+    },
+    "professor": {
+      "role": "person",
+      "about": "studies creatures; gives new trainers their first creature"
+    },
+    "rival": {
+      "role": "person",
+      "about": "the professor's grandson; lives next door and wants to be a trainer"
+    },
+    "tall_grass": {
+      "role": "place",
+      "about": "wild creatures live here; unsafe to enter without a creature of your own"
+    },
+    "road_out": {
+      "role": "place",
+      "about": "a road leaving town toward other towns; it passes tall grass"
+    },
+    "town_north_edge": {
+      "role": "place",
+      "about": "the north edge of your home town, where the road to the first route and its tall grass begin"
+    }
+  },
+  "edges": [
+    [
+      "home",
+      "located_in",
+      "home_town"
+    ],
+    [
+      "lab",
+      "located_in",
+      "home_town"
+    ],
+    [
+      "professor",
+      "works_in",
+      "lab"
+    ],
+    [
+      "rival",
+      "lives_in",
+      "home_town"
+    ],
+    [
+      "road_out",
+      "leads_from",
+      "home_town"
+    ],
+    [
+      "road_out",
+      "passes",
+      "tall_grass"
+    ],
+    [
+      "goal",
+      "requires",
+      "professor"
+    ],
+    [
+      "tall_grass",
+      "requires",
+      "goal"
+    ],
+    [
+      "town_north_edge",
+      "located_in",
+      "home_town"
+    ],
+    [
+      "professor",
+      "appears_at",
+      "town_north_edge"
+    ]
+  ],
+  "recipes": {
+    "controls": "Arrows walk or turn; A talks, reads, picks up, confirms; B cancels or closes a message; START opens the menu.",
+    "when_stuck": "Talk to people you have not talked to, try doors you have not used, and go somewhere new: some events only happen the first time you go somewhere.",
+    "first_creature": "To get your first Pokémon: the professor is not waiting in his lab at the start, and entering the lab does nothing. Leave the house, walk north to the north edge of town, and keep stepping north toward the tall grass. The professor stops you and walks you to his lab; press A through his talk. Then walk to the table with three Poké Balls, face one, press A, and answer YES to choose it."
+  },
+  "source": {
+    "method": "hand-written walkthrough-level: the manual-level backbone plus the opening's step-by-step route (where the professor appears and how the starter is chosen), as a walkthrough would give it",
+    "based_on": "experiments/knowledge/firered_manual.json"
+  }
+}
