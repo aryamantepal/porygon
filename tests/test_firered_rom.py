@@ -119,12 +119,19 @@ def test_context_reports_battle_until_it_ends(env):
 def test_battle_block_describes_the_rival_fight(env):
     env.load(Path(BATTLE_STATE))
     battle = env.observe().state["battle"]
-    assert battle["active"] == {"hp": 20, "max_hp": 20, "level": 5}
-    assert battle["moves"] == [
-        {"id": "tackle", "kind": "attack", "power": 35, "uses_left": 35},
-        {"id": "growl", "kind": "status", "power": 0, "uses_left": 40},
+    assert battle["active"] == {
+        "species": 1, "name": "BULBASAUR", "level": 5, "hp": 20, "max_hp": 20,
+        "hp_pct": 100.0, "status": [], "type_names": ["GRASS", "POISON"],
+    }
+    assert [(m["id"], m["kind"], m["power"], m["uses_left"], m["type"]) for m in battle["moves"]] == [
+        ("tackle", "attack", 35, 35, 0),  # TYPE_NORMAL
+        ("growl", "status", 0, 40, 0),
     ]
-    assert battle["opponent"] == {"hp": 18, "max_hp": 18, "level": 5, "catchable": False}
+    assert all(m["effectiveness"] == 1.0 and m["hint"] == "neutral" for m in battle["moves"])  # the rival's starter is neutral to NORMAL
+    opponent = battle["opponent"]
+    assert (opponent["hp"], opponent["max_hp"], opponent["level"], opponent["catchable"]) == (18, 18, 5, False)
+    assert opponent["hp_pct"] == 100.0 and opponent["status"] == [] and opponent["species"] and opponent["type_names"]
+    assert any(o["id"] == "bag" and o["kind"] == "item" for o in battle["options"])
 
 
 @pytest.mark.skipif(not BATTLE_STATE, reason="needs PORYGON_BATTLE_STATE (a state inside a battle)")
