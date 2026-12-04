@@ -3,12 +3,17 @@
 It writes a run directory that replays on its own:
 
     config.json                     what was run
-    trials/NNN/steps.jsonl          one line per decision (plus the reset)
+    trials/NNN/steps.jsonl          one line per decision or auto-wait (plus the reset)
     trials/NNN/frames/NNNNNN.png    the screen the player saw
     trials/NNN/outcome.json         how the trial ended
     summary.json                    per-trial outcomes and totals
 
 Success is decided from `get_progress()`, never from the model's words.
+
+With `auto_wait` set, the runner itself presses the adapter's wait key while the snapshot
+says input is locked (`environments.roles.input_locked`), up to `auto_wait` times in a row,
+instead of asking the player. Each such press is an environment step, counted in `steps`
+and `auto_waits` and logged as its own `auto_wait` line; it is not a decision or a model call.
 """
 
 from __future__ import annotations
@@ -23,7 +28,8 @@ from typing import Any
 
 from agents.models import ModelCall
 from agents.protocol import Decision, Player, TrialOutcome
-from environments.protocol import Environment, Observation
+from environments.protocol import Action, Environment, Observation, Press
+from environments.roles import input_locked
 from evaluation.goals import Chain, Goal, Level
 
 
@@ -53,6 +59,7 @@ class TrialResult:
     completion_tokens: int = 0
     wall_seconds: float = 0.0
     frames: int = 0  # emulator frames the steps advanced
+    auto_waits: int | None = None  # with auto_wait on: steps the runner pressed wait for (None, and left out of the logs, when off)
     final_progress: Mapping[str, Any] = field(default_factory=dict)
     # Chains only; None (and left out of the logs) for a plain goal.
     levels_reached: int | None = None  # levels met, in order
@@ -68,6 +75,7 @@ def run(
     budgets: Budgets,
     trials: int = 1,
     config: Mapping[str, Any] | None = None,
+    auto_wait: int = 0,
 ) -> list[TrialResult]:
     """Run `trials` trials from the environment's reset state and log them.
 
@@ -79,6 +87,9 @@ def run(
     through `next_goal` (or `start_trial` if it has none), and stops at the first
     level whose step budget runs out. Budgets other than a level's own are the
     trial's. A trial succeeds when every level is met.
+
+    `auto_wait` (0: off) is the most consecutive wait presses the runner makes for the
+    player while input is locked; past it, the player decides until the lock ends.
     """
     chain = goal if isinstance(goal, Chain) else None
     task_id = chain.task_id if chain else goal.task_id
@@ -94,11 +105,12 @@ def run(
             "action_space": [asdict(action) for action in env.legal_actions()],
             "budgets": asdict(budgets),
             "trials": trials,
+            **({"auto_wait": auto_wait} if auto_wait else {}),
         },
     )
     results = []
     for index in range(trials):
-        result = _run_trial(run_dir / "trials" / f"{index:03d}", index, env, player, goal, budgets)
+        result = _run_trial(run_dir / "trials" / f"{index:03d}", index, env, player, goal, budgets, auto_wait)
         results.append(result)
     _write_json(
         run_dir / "summary.json",
@@ -131,12 +143,12 @@ class _Spent:
 
 
 def _run_trial(
-    trial_dir: Path, index: int, env: Environment, player: Player, goal: Goal | Chain, budgets: Budgets
+    trial_dir: Path, index: int, env: Environment, player: Player, goal: Goal | Chain, budgets: Budgets, auto_wait: int = 0
 ) -> TrialResult:
     (trial_dir / "frames").mkdir(parents=True)
     chain = goal if isinstance(goal, Chain) else None
     levels = chain.levels if chain else (Level(goal),)
-    result = TrialResult(trial=index, success=False, reason="", levels_reached=0 if chain else None, levels=[] if chain else None)
+    result = TrialResult(trial=index, success=False, reason="", levels_reached=0 if chain else None, levels=[] if chain else None, auto_waits=0 if auto_wait else None)
     started = time.perf_counter()
     with (trial_dir / "steps.jsonl").open("w") as log:
 
@@ -171,6 +183,7 @@ def _run_trial(
                     write({"kind": "level", "event": "met", "level": current, **{k: row[k] for k in ("task_id", "steps", "model_calls")}, "step": result.steps, "progress": dict(progress)})
 
         begin()
+        waits_in_row = 0
         while True:
             level = levels[current]
             if level.goal.is_met(progress):
@@ -187,6 +200,30 @@ def _run_trial(
             if reason:
                 close(False, reason)
                 break
+            wait = _wait_action(observation, env.legal_actions()) if auto_wait else None
+            if wait is None:
+                waits_in_row = 0
+            elif waits_in_row < auto_wait:
+                waits_in_row += 1
+                step = env.step(wait)
+                result.steps += 1
+                result.auto_waits = (result.auto_waits or 0) + 1
+                result.frames += step.frames_advanced
+                observation = step.observation
+                progress = env.get_progress()
+                write(
+                    {
+                        "kind": "auto_wait",
+                        "step": result.steps,
+                        "expansion": [asdict(wait)],
+                        "frames_advanced": step.frames_advanced,
+                        "step_seconds": step.wall_seconds,
+                        "observation": _observation(trial_dir, result.steps, observation),
+                        "progress": dict(progress),
+                        "goal_met": level.goal.is_met(progress),
+                    }
+                )
+                continue
             decision_started = time.perf_counter()
             decision = player.decide(observation, env.legal_actions())
             decision_seconds = time.perf_counter() - decision_started
@@ -253,6 +290,15 @@ def _carry(player: Player, goal: str) -> str:
     return "start_trial"
 
 
+def _wait_action(observation: Observation, legal_actions: Sequence[Action]) -> Action | None:
+    """The adapter's wait action, when the snapshot says input is locked and the adapter has one."""
+    state = observation.state
+    if not input_locked(state):
+        return None
+    key = (state.get("controls") or {}).get("wait")
+    return next((a for a in legal_actions if isinstance(a, Press) and a.key == key), None) if key else None
+
+
 def _stop_reason(level: Level, result: TrialResult, budgets: Budgets, elapsed: float, spent: _Spent) -> str:
     if result.steps >= budgets.max_steps:
         return "max_steps"
@@ -305,6 +351,8 @@ def _as_dict(result: TrialResult) -> dict[str, Any]:
     data = asdict(result)
     if result.levels is None:
         del data["levels"], data["levels_reached"]
+    if result.auto_waits is None:
+        del data["auto_waits"]
     return data
 
 

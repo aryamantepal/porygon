@@ -57,6 +57,11 @@ which button does what through `controls` (all optional):
                ("wait" is an action that presses nothing, if the adapter has one)
 """
 
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
 DEFAULT_WALKABLE = "."
 DEFAULT_CONTROLS = {
     "up": "UP",
@@ -66,3 +71,13 @@ DEFAULT_CONTROLS = {
     "confirm": "A",
     "cancel": "B",
 }
+
+
+def input_locked(state: Mapping[str, Any] | None) -> bool:
+    """Whether the snapshot says a press would be lost now: context "busy", or a battle whose
+    `input_ready` is false. A snapshot without these fields is never locked."""
+    if not state:
+        return False
+    if state.get("context") == "busy":
+        return True
+    return state.get("context") == "battle" and (state.get("battle") or {}).get("input_ready") is False

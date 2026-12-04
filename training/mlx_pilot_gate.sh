@@ -6,31 +6,46 @@
 # is below the base model's 2.5625, AND its macro non-WAIT accuracy on all held-out records is at least
 # the base model's + 0.10. Otherwise report and stop (no full-epoch run). Downstairs and leave-house x10,
 # base vs pilot, are a pipeline check only: those states are in the training data.
+# PILOT=unlocked runs the same gate for the pilot trained without input-locked records: its own data,
+# adapter and output folder, the base NLL measured on its valid set, and both players served with
+# runner.auto_wait (the *_base_autowait and *_sft_pilot_unlocked configs).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 MLX=${MLX_PYTHON:-runs/mlx-venv/bin/python}
 PY=${PROJECT_PYTHON:-.venv/bin/python}
-ADAPTER=runs/rl40/mlx_sft/pilot-500
-OUT=runs/rl40/mlx_eval
+if [[ ${PILOT:-} == unlocked ]]; then
+  ADAPTER=runs/rl40/mlx_sft/pilot-500-unlocked; OUT=runs/rl40/mlx_eval_unlocked
+  DATA=runs/rl40/data_unlocked; MLX_DATA=runs/rl40/mlx_data_unlocked; TAGS=(base_autowait sft_pilot_unlocked)
+else
+  ADAPTER=runs/rl40/mlx_sft/pilot-500; OUT=runs/rl40/mlx_eval
+  DATA=runs/rl40/data; MLX_DATA=runs/rl40/mlx_data; TAGS=(base sft_pilot)
+fi
+export OUT
 mkdir -p $OUT
 export PYTHONPATH=.
 
 echo "=== reply NLL on valid (200), pilot $(date +%H:%M)"
-$MLX -m training.mlx_eval logprobs runs/rl40/mlx_data/valid.jsonl --adapter $ADAPTER --out $OUT/pilot_valid_logprobs.json | tail -30
-echo "=== held-out accuracy (all 1214), pilot $(date +%H:%M)"
-$MLX -m training.mlx_eval accuracy runs/rl40/data/sft_heldout.jsonl --adapter $ADAPTER --out $OUT/pilot_heldout_accuracy.json | tail -60
-echo "=== held-out accuracy (all 1214), base $(date +%H:%M)"
-$MLX -m training.mlx_eval accuracy runs/rl40/data/sft_heldout.jsonl --out $OUT/base_heldout_accuracy.json | tail -60
+$MLX -m training.mlx_eval logprobs $MLX_DATA/valid.jsonl --adapter $ADAPTER --out $OUT/pilot_valid_logprobs.json | tail -30
+if [[ ! -f $OUT/base_valid_logprobs.json ]]; then
+  echo "=== reply NLL on valid (200), base $(date +%H:%M)"
+  $MLX -m training.mlx_eval logprobs $MLX_DATA/valid.jsonl --out $OUT/base_valid_logprobs.json | tail -30
+fi
+echo "=== held-out accuracy (all), pilot $(date +%H:%M)"
+$MLX -m training.mlx_eval accuracy $DATA/sft_heldout.jsonl --adapter $ADAPTER --out $OUT/pilot_heldout_accuracy.json | tail -60
+echo "=== held-out accuracy (all), base $(date +%H:%M)"
+$MLX -m training.mlx_eval accuracy $DATA/sft_heldout.jsonl --out $OUT/base_heldout_accuracy.json | tail -60
 
 $PY - <<'EOF'
-import json
-nll = json.load(open("runs/rl40/mlx_eval/pilot_valid_logprobs.json"))["mean_token_nll"]
-p = json.load(open("runs/rl40/mlx_eval/pilot_heldout_accuracy.json"))["macro_accuracy_excluding_WAIT"]
-b = json.load(open("runs/rl40/mlx_eval/base_heldout_accuracy.json"))["macro_accuracy_excluding_WAIT"]
-gate = {"pilot_reply_nll": nll, "base_reply_nll": 2.5625, "pilot_macro_nonwait": p, "base_macro_nonwait": b,
-        "nll_ok": nll < 2.5625, "macro_ok": p >= b + 0.10}
+import json, os
+out = os.environ["OUT"]
+nll = json.load(open(f"{out}/pilot_valid_logprobs.json"))["mean_token_nll"]
+base_nll = json.load(open(f"{out}/base_valid_logprobs.json"))["mean_token_nll"]
+p = json.load(open(f"{out}/pilot_heldout_accuracy.json"))["macro_accuracy_excluding_WAIT"]
+b = json.load(open(f"{out}/base_heldout_accuracy.json"))["macro_accuracy_excluding_WAIT"]
+gate = {"pilot_reply_nll": nll, "base_reply_nll": base_nll, "pilot_macro_nonwait": p, "base_macro_nonwait": b,
+        "nll_ok": nll < base_nll, "macro_ok": p >= b + 0.10}
 gate["passed"] = gate["nll_ok"] and gate["macro_ok"]
-json.dump(gate, open("runs/rl40/mlx_eval/pilot_gate.json", "w"), indent=1)
+json.dump(gate, open(f"{out}/pilot_gate.json", "w"), indent=1)
 print("GATE", json.dumps(gate))
 EOF
 
@@ -40,8 +55,8 @@ serve() {  # $1: adapter path or empty
   SERVER=$!
   until curl -s localhost:8080/v1/models >/dev/null; do sleep 2; done
 }
-for tag in base sft_pilot; do
-  if [[ $tag == base ]]; then serve ""; else serve $ADAPTER; fi
+for tag in $TAGS; do
+  if [[ $tag == base* ]]; then serve ""; else serve $ADAPTER; fi
   for task in downstairs leavehouse; do
     echo "=== $task $tag $(date +%H:%M)"
     $PY -m experiments.run experiments/rl40/firered_direct_${task}_mlx_${tag}.json --run-dir runs/rl40-mlx-${task}-${tag} | tail -12

@@ -339,6 +339,7 @@ def main() -> None:
         budgets=Budgets(**spec["budgets"]),
         trials=spec.get("trials", 1),
         config=run_config(spec, args.config, player, hashes),
+        auto_wait=spec.get("runner", {}).get("auto_wait", 0),
     )
     for result in results:
         line = {"trial": result.trial, "success": result.success, "reason": result.reason, "steps": result.steps, "invalid": result.invalid_decisions, "model_calls": result.model_calls}
