@@ -246,8 +246,8 @@ def tool_steps(tool: str, args: Mapping[str, Any], observation: Observation, key
     if missing:
         raise ToolError(f"the action space has no {', '.join(missing)} control")
     if tool == "go_to":
-        # a person or object stands on its tile, so going to it means standing next to it
-        return go_to(observation, target, keys, adjacent=role in ("person", "object"), door=role == "door")
+        # a person, object or item stands on its tile, so going to it means standing next to it
+        return go_to(observation, target, keys, adjacent=role in ("person", "object", "item"), door=role == "door")
     return talk_to(observation, target, keys)
 
 

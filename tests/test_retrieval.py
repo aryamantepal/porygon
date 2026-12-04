@@ -565,7 +565,7 @@ def test_crystal_reports_its_switches():
 # Taken from the commit before these switches existed (every request, decision, and end-of-trial trace).
 # The buttons and tools Voyager and the Continual Harness digests are in tests/test_action_interface.py
 # and tests/test_skill_parameters.py.
-OFF_DIGESTS = {"crystal": "9181d945c8fd88c7", "crystal_notes": "a08dbc1fe7f5305c", "continual_memory": "65dd75322e777fd0"}
+OFF_DIGESTS = {"crystal": "6a774c9821aefaa0", "crystal_notes": "8648c65a76c5a4d7", "continual_memory": "65dd75322e777fd0"}
 
 
 def test_crystal_prompts_and_decisions_are_unchanged_with_the_switches_off():

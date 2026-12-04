@@ -26,7 +26,7 @@ decision, and every press counts against MAX_PRESSES:
 
     go_to door_0                   # walk to a place listed in the snapshot
     go_to [4, 2]                   # walk to a tile
-    talk_to person                 # walk next to someone, face them, and talk
+    talk_to person                 # walk next to someone or something, face it, and talk or use it
 
 A tool that fails (no such place, no path, no conversation) is a SkillError
 with the tool's own message. A tool that is interrupted because the game

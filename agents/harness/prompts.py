@@ -20,7 +20,7 @@ Here are example replies, from a different goal than yours. They show the form a
 
 TOOLS = {
     "go_to": 'go_to {"place": "<place id>"} or {"position": [x, y]}: walk there; walking onto a door goes through it',
-    "talk_to": 'talk_to {"place": "<place id>"}: walk next to someone, face them, and talk',
+    "talk_to": 'talk_to {"place": "<place id>"}: walk next to someone or something, face it, and talk to it or use it',
     "press": 'press {"key": "<one of KEYS>", "times": n}: press a button directly',
     "note": 'note {"node": "<knowledge node id>", "text": "..."}: attach a note to what you know (takes no game time)',
 }
