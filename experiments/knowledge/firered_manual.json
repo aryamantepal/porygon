@@ -1,0 +1,89 @@
+{
+  "nodes": {
+    "goal": {
+      "role": "goal",
+      "about": "become a trainer: get your first creature, then travel the roads to other towns"
+    },
+    "home": {
+      "role": "place",
+      "about": "your house; bedroom upstairs, front door downstairs leads outdoors into town"
+    },
+    "home_town": {
+      "role": "place",
+      "about": "a quiet town with a few houses and the professor's research lab; roads lead out of it"
+    },
+    "lab": {
+      "role": "place",
+      "about": "the professor's research lab, a building in town"
+    },
+    "professor": {
+      "role": "person",
+      "about": "studies creatures; gives new trainers their first creature"
+    },
+    "rival": {
+      "role": "person",
+      "about": "the professor's grandson; lives next door and wants to be a trainer"
+    },
+    "tall_grass": {
+      "role": "place",
+      "about": "wild creatures live here; unsafe to enter without a creature of your own"
+    },
+    "road_out": {
+      "role": "place",
+      "about": "a road leaving town toward other towns; it passes tall grass"
+    }
+  },
+  "edges": [
+    [
+      "home",
+      "located_in",
+      "home_town"
+    ],
+    [
+      "lab",
+      "located_in",
+      "home_town"
+    ],
+    [
+      "professor",
+      "works_in",
+      "lab"
+    ],
+    [
+      "rival",
+      "lives_in",
+      "home_town"
+    ],
+    [
+      "road_out",
+      "leads_from",
+      "home_town"
+    ],
+    [
+      "road_out",
+      "passes",
+      "tall_grass"
+    ],
+    [
+      "goal",
+      "requires",
+      "professor"
+    ],
+    [
+      "tall_grass",
+      "requires",
+      "goal"
+    ]
+  ],
+  "recipes": {
+    "controls": "Arrows walk or turn; A talks, reads, picks up, confirms; B cancels or closes a message; START opens the menu.",
+    "when_stuck": "Talk to people you have not talked to, try doors you have not used, and go somewhere new: some events only happen the first time you go somewhere.",
+    "first_creature": "The professor gives new trainers their first creature; find him, and expect him to stop you before you walk into tall grass alone."
+  },
+  "source": {
+    "method": "hand-written from the brief (manual-level: what a game's instruction booklet would say, no step-by-step route)",
+    "brief": "experiments/briefs/firered.txt",
+    "brief_sha256": "5bf384bf87ec108d115f3154dd877676134ed782140fa06fd530f2375f5eb297",
+    "note": "qwen2.5:7b-instruct produced invalid backbones twice from this brief; qwen3.8:27b-mlx timed out while the GPU was shared"
+  }
+}

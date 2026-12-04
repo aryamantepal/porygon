@@ -1,0 +1,59 @@
+# Milestone save states
+
+Seven FireRed states, each saved at a milestone of Claude's play through the first badge.
+
+- **Source.** They come from replaying `runs/claude-play/main/trajectory.jsonl` with `experiments/play.py` from `saves/start.state`.
+- **Not in git.** Like every state, they stay out of git (`saves/` is ignored). Each `<name>.state` has the `<name>.state.json` sidecar that `FireRedEnv.load` checks against the running ROM.
+- **Using one.** Point a config's `environment.state` at it, or call `env.load(path)`.
+
+The replay reproduced the trajectory exactly: all 9,795 steps had the same action, the same snapshot before and after, and the same `get_progress()`.
+
+## The states
+
+**Step** is the trajectory step after which the state was saved.
+
+| State | Step | Map | Position | Facing | Where |
+|---|---|---|---|---|---|
+| `saves/starter.state` | 410 | 4.3 | (8, 5) | UP | Lab, in front of the chosen ball. The first free step after the starter is handed over (`party_count` 0 → 1 at step 351, then the nickname prompt and the rival's pick). |
+| `saves/rival_beaten.state` | 699 | 4.3 | (7, 8) | DOWN | Lab, the first free step after the rival battle (won at step 620) and the rival's parting words. |
+| `saves/second_town.state` | 1074 | 3.1 | (24, 39) | UP | The first step in the second town, from Route 1. |
+| `saves/parcel_delivered.state` | 2136 | 4.3 | (6, 4) | DOWN | Lab, in front of the professor. The first free step after he takes the parcel and hands over the Pokédex (step 2001) and five balls (step 2030). |
+| `saves/forest.state` | 2847 | 1.0 | (29, 62) | UP | Forest entrance. The first free step after the warp in from the gate (entered at step 2839). |
+| `saves/third_town.state` | 8334 | 3.2 | (23, 39) | UP | The first step in the third town, from the north road. |
+| `saves/gym_leader.state` | 9078 | 6.2 | (6, 4) | DOWN | Gym, facing the leader (object_1 at (6, 5)), one `A` before the talk that starts the battle (step 9079). |
+
+Every state is in `context: overworld`, so a player has control from the first step.
+
+## `get_progress()`
+
+`get_progress()` for each state, as returned after loading it. `badges` is all false in every state, and `badge_count` is 0. The first badge comes at step 9711, after the last state.
+
+| State | `map` | `x`, `y` | `party_count` |
+|---|---|---|---|
+| starter | [4, 3] | 8, 5 | 1 |
+| rival_beaten | [4, 3] | 7, 8 | 1 |
+| second_town | [3, 1] | 24, 39 | 1 |
+| parcel_delivered | [4, 3] | 6, 4 | 1 |
+| forest | [1, 0] | 29, 62 | 1 |
+| third_town | [3, 2] | 23, 39 | 1 |
+| gym_leader | [6, 2] | 6, 4 | 1 |
+
+`get_progress()` doesn't change when the parcel is delivered. `parcel_delivered` differs from `starter` and `rival_beaten` only in position. The game's own record of the errand is in the state, but not in progress.
+
+## Checks
+
+`tests/test_firered_rom.py::test_a_milestone_state_observes_the_same_on_every_load` loads each state twice into one environment, with a press between the two loads, and once into a fresh environment. All three loads must give an identical `observe()`: screen, frame count and snapshot. It skips a state that isn't there and runs with the other ROM tests:
+
+```
+PORYGON_ROM=roms/firered.gba PORYGON_STATE=saves/start.state uv run --group dev pytest tests/test_firered_rom.py
+```
+
+## Making them again
+
+Replay the trajectory into a new session, a stretch of actions per `play.py` call. After the call that ends on a milestone's step, copy that session's `state.state` and `state.state.json` to `saves/<name>.state` and `saves/<name>.state.json`:
+
+```
+python -m experiments.play experiments/firered_7b_chain2_crystal_harness_doorkinds_manual.json replay <actions of steps 0-410>
+```
+
+The config is the one the trajectory records. `play.py` saves the state after every step, so the session's state after a call is the state after that call's last step.

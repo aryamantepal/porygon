@@ -1,0 +1,11 @@
+A new trainer's first day
+
+You are a young trainer who lives with your mother in a small house in a quiet town. Your bedroom is upstairs. A professor who studies the creatures of this world lives in town and runs a research lab; he gives new trainers their first creature, so that they can travel safely. Wild creatures live in tall grass, and it is not safe to walk into tall grass without a creature of your own. Your rival, the professor's grandson, lives next door and wants to become a trainer too.
+
+Roads lead out of town to other towns. People you meet often have something to say; talk to them. Some events only happen when you go somewhere for the first time.
+
+Controls
+- UP, DOWN, LEFT, RIGHT: walk one step, or turn to face that way.
+- A: talk to the person you are facing, read a sign, pick up an item, or confirm a choice.
+- B: cancel, or close a message.
+- START: open the menu. SELECT: a shortcut, rarely needed.
