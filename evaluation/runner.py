@@ -25,6 +25,7 @@ from agents.models import ModelCall
 from agents.protocol import Decision, Player, TrialOutcome
 from environments.protocol import Environment, Observation
 from evaluation.goals import Chain, Goal, Level
+from evaluation.milestones import Milestone, OrderedMilestoneGrader
 
 
 @dataclass(frozen=True)
@@ -57,6 +58,9 @@ class TrialResult:
     # Chains only; None (and left out of the logs) for a plain goal.
     levels_reached: int | None = None  # levels met, in order
     levels: list[dict[str, Any]] | None = None  # per level: task_id, met, steps, decisions, model_calls, tokens, reason
+    # RAM-milestone grading (evaluation/milestones.py), when the caller passes milestones and the
+    # environment exposes `ram_state`; None (and left out of the logs) otherwise.
+    milestones: dict[str, Any] | None = None
 
 
 def run(
@@ -68,6 +72,7 @@ def run(
     budgets: Budgets,
     trials: int = 1,
     config: Mapping[str, Any] | None = None,
+    milestones: Sequence[Milestone] | None = None,
 ) -> list[TrialResult]:
     """Run `trials` trials from the environment's reset state and log them.
 
@@ -79,6 +84,10 @@ def run(
     through `next_goal` (or `start_trial` if it has none), and stops at the first
     level whose step budget runs out. Budgets other than a level's own are the
     trial's. A trial succeeds when every level is met.
+
+    `milestones` (evaluation/milestones.py) are graded in order from the adapter's
+    `ram_state()` after every step, when the environment exposes one; the report lands
+    in the trial's outcome and the met milestones in its logs. None grades nothing.
     """
     chain = goal if isinstance(goal, Chain) else None
     task_id = chain.task_id if chain else goal.task_id
@@ -94,12 +103,14 @@ def run(
             "action_space": [asdict(action) for action in env.legal_actions()],
             "budgets": asdict(budgets),
             "trials": trials,
+            **({"milestones": [m.name for m in milestones]} if milestones else {}),
         },
     )
     results = []
     for index in range(trials):
-        result = _run_trial(run_dir / "trials" / f"{index:03d}", index, env, player, goal, budgets)
+        result = _run_trial(run_dir / "trials" / f"{index:03d}", index, env, player, goal, budgets, milestones)
         results.append(result)
+    _write_json(run_dir / "audit.json", {"trials": {f"{r.trial:03d}": _audit_trial(run_dir, r.trial) for r in results}})
     _write_json(
         run_dir / "summary.json",
         {
@@ -131,12 +142,22 @@ class _Spent:
 
 
 def _run_trial(
-    trial_dir: Path, index: int, env: Environment, player: Player, goal: Goal | Chain, budgets: Budgets
+    trial_dir: Path,
+    index: int,
+    env: Environment,
+    player: Player,
+    goal: Goal | Chain,
+    budgets: Budgets,
+    milestones: Sequence[Milestone] | None = None,
 ) -> TrialResult:
+    from evaluation.audit import TrajectoryRecorder  # lazy: audit imports Budgets from here
+
     (trial_dir / "frames").mkdir(parents=True)
     chain = goal if isinstance(goal, Chain) else None
     levels = chain.levels if chain else (Level(goal),)
     result = TrialResult(trial=index, success=False, reason="", levels_reached=0 if chain else None, levels=[] if chain else None)
+    grader = OrderedMilestoneGrader(milestones) if milestones and hasattr(env, "ram_state") else None
+    recorder = TrajectoryRecorder(trial_dir / "trajectory.jsonl")
     started = time.perf_counter()
     with (trial_dir / "steps.jsonl").open("w") as log:
 
@@ -144,10 +165,22 @@ def _run_trial(
             log.write(json.dumps(record) + "\n")
             log.flush()
 
+        def grade() -> None:
+            """Feed the RAM-state grader, if any, and log each milestone as it is first met."""
+            if grader is None:
+                return
+            report = grader.observe(env.ram_state())  # type: ignore[attr-defined]
+            for name, met_at in report.met_at.items():
+                if met_at == grader._step - 1 and report.met.get(name):
+                    write({"kind": "milestone", "event": "met", "name": name, "step": result.steps})
+                    recorder.milestone(name, event="met", step=result.steps)
+
         observation = env.reset()
         player.start_trial(levels[0].goal.text)
         progress = env.get_progress()
+        recorder.reset(observation.state, dict(progress))
         write({"kind": "reset", "step": 0, "observation": _observation(trial_dir, 0, observation), "progress": dict(progress)})
+        grade()
 
         current = 0
         level_start = _Spent.of(result)
@@ -202,12 +235,16 @@ def _run_trial(
                 result.invalid_decisions += 1
                 record["invalid"] = True
                 write(record)
+                recorder.decision(result.steps, decision, dict(progress))
                 continue
             step = env.step(decision.action)
             result.steps += 1
             result.frames += step.frames_advanced
             observation = step.observation
             progress = env.get_progress()
+            grade()
+            recorder.decision(result.steps, decision, dict(progress))
+            recorder.step(result.steps, decision.action.key, dict(progress), step.frames_advanced)
             record.update(
                 {
                     "step": result.steps,
@@ -225,9 +262,13 @@ def _run_trial(
         result.success = reason == "goal_met"
         result.reason = reason
         result.final_progress = dict(progress)
+        if grader is not None:
+            result.milestones = grader.report().to_dict()
         review = player.end_trial(TrialOutcome(result.success, reason, result.steps))
         _count_calls(result, review.calls)
         result.wall_seconds = time.perf_counter() - started
+        recorder.milestone("trial_end", success=result.success, reason=reason, step=result.steps)
+        recorder.close()
         write(
             {
                 "kind": "trial_end",
@@ -305,7 +346,16 @@ def _as_dict(result: TrialResult) -> dict[str, Any]:
     data = asdict(result)
     if result.levels is None:
         del data["levels"], data["levels_reached"]
+    if result.milestones is None:
+        del data["milestones"]
     return data
+
+
+def _audit_trial(run_dir: Path, trial: int) -> dict[str, Any]:
+    """The offline replay report (evaluation/audit.py) for one trial's logged steps."""
+    from evaluation.audit import audit_run  # lazy: audit imports Budgets from here
+
+    return audit_run(run_dir, trial)
 
 
 def _chain_summary(chain: Chain, results: Sequence[TrialResult]) -> dict[str, Any]:

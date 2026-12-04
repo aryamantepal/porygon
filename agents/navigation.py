@@ -97,13 +97,18 @@ def astar_path(
     start: tuple[int, int],
     goal: tuple[int, int],
     blocked: set[tuple[int, int]] | frozenset = frozenset(),
+    *,
+    enter_goal: bool = False,
 ) -> list[tuple[int, int]] | None:
     """A shortest 4-way path from `start` to `goal`, tiles inclusive, or None.
 
     Manhattan distance to the goal is exact on a unit-cost 4-way grid. Heap ties
     break by (f, h, insertion counter), so the same inputs always give the same path.
+
+    `enter_goal` admits a non-walkable `goal` (a door tile) as the final step only;
+    every tile before it must still be enterable.
     """
-    if not enterable(grid, walkable, goal, blocked):
+    if not enterable(grid, walkable, goal, blocked) and not (enter_goal and 0 <= goal[1] < len(grid) and 0 <= goal[0] < len(grid[goal[1]])):
         return None
 
     def estimate(tile: tuple[int, int]) -> int:
@@ -124,7 +129,7 @@ def astar_path(
             return path[::-1]
         for _, (dx, dy) in NEIGHBORS:
             nxt = (tile[0] + dx, tile[1] + dy)
-            if not enterable(grid, walkable, nxt, blocked):
+            if not enterable(grid, walkable, nxt, blocked) and not (enter_goal and nxt == goal):
                 continue
             if spent + 1 < cost.get(nxt, 1 << 30):
                 cost[nxt] = spent + 1

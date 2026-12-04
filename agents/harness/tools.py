@@ -16,7 +16,6 @@ that offers tools expands them the same way.
 
 from __future__ import annotations
 
-import heapq
 from collections.abc import Collection, Generator, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -49,32 +48,20 @@ def controls(state: Mapping[str, Any] | None, legal_keys: set[str]) -> dict[str,
 
 
 def find_path(grid: list[str], walkable: str, start: tuple[int, int], goals: set[tuple[int, int]], blocked: set[tuple[int, int]]) -> list[tuple[int, int]] | None:
-    """A* over the grid with 4-way moves; returns the tiles from start to a goal, inclusive."""
+    """A shortest 4-way path from start to the nearest of `goals`, tiles inclusive, or None.
 
-    def open_tile(tile):
-        x, y = tile
-        return 0 <= y < len(grid) and 0 <= x < len(grid[y]) and grid[y][x] in walkable and tile not in blocked
+    Planning lives in `agents/navigation.py` (the merged A*/BFS navigator); this runs its
+    deterministic A* once per goal — goals count even on non-walkable tiles (a door), as the
+    final step — and keeps a shortest one, ties broken by goal order, so the result is stable.
+    """
+    from agents import navigation  # lazy: navigation imports Interrupted/ToolError from here
 
-    def estimate(tile):
-        return min(abs(tile[0] - g[0]) + abs(tile[1] - g[1]) for g in goals)
-
-    frontier = [(estimate(start), 0, start)]
-    came_from: dict[tuple[int, int], tuple[int, int] | None] = {start: None}
-    cost = {start: 0}
-    while frontier:
-        _, spent, tile = heapq.heappop(frontier)
-        if tile in goals:
-            path = [tile]
-            while came_from[path[-1]] is not None:
-                path.append(came_from[path[-1]])
-            return path[::-1]
-        for dx, dy in DELTAS.values():
-            nxt = (tile[0] + dx, tile[1] + dy)
-            if (open_tile(nxt) or nxt in goals) and spent + 1 < cost.get(nxt, 1 << 30):
-                cost[nxt] = spent + 1
-                came_from[nxt] = tile
-                heapq.heappush(frontier, (spent + 1 + estimate(nxt), spent + 1, nxt))
-    return None
+    best: list[tuple[int, int]] | None = None
+    for goal in sorted(goals):
+        path = navigation.astar_path(grid, walkable, start, goal, blocked, enter_goal=True)
+        if path is not None and (best is None or len(path) < len(best)):
+            best = path
+    return best
 
 
 def _enterable(grid: list[str], walkable: str, tile: tuple[int, int]) -> bool:

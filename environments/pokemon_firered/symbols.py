@@ -131,11 +131,11 @@ MOVE_POWER = 1
 MOVE_TYPE = 2
 MOVE_NAME_SIZE = 13
 # SaveBlock1's bag pockets (pret include/global.h): struct ItemSlot { u16 itemId; u16 quantity; },
-# 4 bytes per slot; each pocket ends where the next begins.
-ITEM_SLOT_SIZE = 4
+# 4 bytes per slot; each pocket ends where the next begins. ITEM_SLOT_SIZE and SB1_KEY_ITEMS are
+# defined above with the other SaveBlock1 offsets; this is the one bag-pocket table.
 SB1_BAG_POCKETS = {  # name -> (offset, slot count)
-    "items": (0x0310, (0x03B8 - 0x0310) // ITEM_SLOT_SIZE),
-    "key_items": (0x03B8, (0x0430 - 0x03B8) // ITEM_SLOT_SIZE),
+    "items": (0x0310, (SB1_KEY_ITEMS - 0x0310) // ITEM_SLOT_SIZE),
+    "key_items": (SB1_KEY_ITEMS, (0x0430 - SB1_KEY_ITEMS) // ITEM_SLOT_SIZE),
     "poke_balls": (0x0430, (0x0464 - 0x0430) // ITEM_SLOT_SIZE),
     "tmhm": (0x0464, (0x054C - 0x0464) // ITEM_SLOT_SIZE),
     "berries": (0x054C, (0x05F8 - 0x054C) // ITEM_SLOT_SIZE),
