@@ -16,7 +16,7 @@ from typing import Any
 
 from agents.examples import Examples
 from agents.knowledge import DEFAULT_CHARS, DEFAULT_NODES, Knowledge
-from agents.models import ChatModel, OllamaChat
+from agents.models import ChatModel, OllamaChat, OpenAICompatibleChat
 from agents.retrieval import MemoryParams
 from environments.protocol import Environment, ObservationMode
 from evaluation.goals import goal_from_dict
@@ -44,6 +44,9 @@ def make_model(spec: dict[str, Any]) -> ChatModel:
     if spec.get("provider", "ollama") == "ollama":
         options = {key: spec[key] for key in ("host", "temperature", "max_tokens", "seed", "context_length") if key in spec}
         return OllamaChat(spec["id"], **options)
+    if spec["provider"] == "openai":  # any OpenAI-compatible server, e.g. vLLM
+        options = {key: spec[key] for key in ("host", "temperature", "max_tokens", "seed", "context_length") if key in spec}
+        return OpenAICompatibleChat(spec["id"], **options)
     raise ValueError(f"unknown model provider {spec['provider']!r}")
 
 
@@ -336,6 +339,7 @@ def main() -> None:
         budgets=Budgets(**spec["budgets"]),
         trials=spec.get("trials", 1),
         config=run_config(spec, args.config, player, hashes),
+        auto_wait=spec.get("runner", {}).get("auto_wait", 0),
     )
     for result in results:
         line = {"trial": result.trial, "success": result.success, "reason": result.reason, "steps": result.steps, "invalid": result.invalid_decisions, "model_calls": result.model_calls}
