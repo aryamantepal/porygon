@@ -28,8 +28,9 @@ python -m training.data <claude-play>/runs/claude-play/main/trajectory.jsonl \
     --config experiments/rl40/firered_direct_chain2_base.json      # -> runs/rl40/data/
 
 # Apple Silicon pilot (no GPU hours): SFT with MLX, served by mlx_lm.server (OpenAI-compatible)
-python -m training.mlx_data                                         # -> runs/rl40/mlx_data/
-python -m mlx_lm lora -c experiments/rl40/mlx_sft_r16.yaml
+python -m training.mlx_data                                         # -> runs/rl40/mlx_data/ (caps + upsampling)
+python -m training.mlx_sft -c experiments/rl40/mlx_sft_r16_pilot.yaml   # mlx_lm.lora with its loss mask fixed (see the module)
+MLX_PYTHON=<mlx venv python> PROJECT_PYTHON=<project python> training/mlx_pilot_gate.sh   # pre-registered pilot gate
 python -m mlx_lm server --model mlx-community/Qwen2.5-7B-Instruct-4bit \
     --adapter-path runs/rl40/mlx_sft/sft-r16 --port 8000 &          # then run the *_sft configs
 
