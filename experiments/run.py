@@ -17,7 +17,7 @@ from typing import Any
 from agents.controls import CONTROLS, make_control
 from agents.examples import Examples
 from agents.knowledge import DEFAULT_CHARS, DEFAULT_NODES, Knowledge
-from agents.models import ChatModel, ClaudeCodeChat, CodexCliChat, HermesProxyChat, OllamaChat
+from agents.models import ChatModel, ClaudeCodeChat, CodexCliChat, HermesProxyChat, OllamaChat, OpenAICompatibleChat
 from agents.retrieval import MemoryParams
 from environments.protocol import Environment, ObservationMode
 from evaluation.goals import goal_from_dict
@@ -60,6 +60,9 @@ def make_model(spec: dict[str, Any]) -> ChatModel:
             if key in spec
         }
         return HermesProxyChat(spec["id"], **options)
+    if spec["provider"] == "openai":  # any OpenAI-compatible server, e.g. vLLM
+        options = {key: spec[key] for key in ("host", "temperature", "max_tokens", "seed", "context_length") if key in spec}
+        return OpenAICompatibleChat(spec["id"], **options)
     raise ValueError(f"unknown model provider {spec['provider']!r}")
 
 

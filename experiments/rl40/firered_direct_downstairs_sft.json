@@ -1,0 +1,34 @@
+{
+  "environment": {
+    "name": "firered",
+    "rom": "roms/firered.gba",
+    "state": "saves/start.state",
+    "mode": "structured",
+    "door_kinds": true
+  },
+  "agent": {
+    "name": "direct"
+  },
+  "model": {
+    "provider": "openai",
+    "host": "http://localhost:8000",
+    "id": "porygon-sft",
+    "temperature": 0.7,
+    "max_tokens": 16
+  },
+  "goal": {
+    "task_id": "firered-downstairs",
+    "text": "Leave your bedroom by going down the stairs.",
+    "success": {
+      "map": [
+        4,
+        0
+      ]
+    }
+  },
+  "budgets": {
+    "max_steps": 60,
+    "max_decisions": 120
+  },
+  "trials": 10
+}
