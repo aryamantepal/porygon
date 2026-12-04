@@ -51,7 +51,7 @@
         "success": {
           "party_count": 1
         },
-        "max_steps": 200,
+        "max_steps": 400,
         "note": "party_count from get_progress(): 0 on saves/start.state, 1 on saves/battle.state (Oak's lab)."
       },
       {
@@ -69,8 +69,8 @@
     ]
   },
   "budgets": {
-    "max_steps": 440,
-    "max_decisions": 880
+    "max_steps": 640,
+    "max_decisions": 1280
   },
   "trials": 3
 }

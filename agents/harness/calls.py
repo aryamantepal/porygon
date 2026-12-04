@@ -30,7 +30,7 @@ ACTION_INTERFACES = ("buttons", "tools")
 
 TOOL_HELP = {
     "go_to": "go_to <place id>  or  go_to [x, y]: walk there; walking onto a door goes through it",
-    "talk_to": "talk_to <place id>: walk next to someone, face them, and press the talk key",
+    "talk_to": "talk_to <place id>: walk next to someone or something, face it, and press the talk key",
     "press": f"press <BUTTON>  or  press <BUTTON> x<n>: press a legal button n times (1 to {MAX_PRESS_TIMES})",
 }
 

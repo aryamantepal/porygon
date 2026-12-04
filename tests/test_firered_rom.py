@@ -465,6 +465,43 @@ def test_objects_far_from_the_camera_are_listed_from_the_map_header(env):
         assert state["grid"][y][x] == "#"
 
 
+def test_the_navigator_takes_a_ball_off_the_lab_table(env):
+    """An item on a table cannot be stood on: go_to stops beside it, and talk_to there picks the starter."""
+    from agents.harness.tools import tool_steps
+
+    def run(tool, observation):
+        steps = tool_steps(tool, {"place": "item_5"}, observation, KEYS, {"A", "B", "UP", "DOWN", "LEFT", "RIGHT", "WAIT"})
+        action = next(steps)
+        try:
+            while True:
+                observation = env.step(action).observation
+                action = steps.send(observation)
+        except StopIteration as done:
+            return done.value, observation
+
+    env.reset()
+    for key in ESCORT_TO_THE_LAB:
+        observation = env.step(Press(key)).observation
+    for _ in range(80):  # the rest of the professor's speech, until the player has control
+        if observation.state["context"] == "overworld":
+            break
+        observation = env.step(Press("A" if observation.state["context"] == "dialogue" else "WAIT")).observation
+    assert observation.state["map"] == "4.3" and observation.state["context"] == "overworld"
+
+    result, observation = run("go_to", observation)
+    assert result == "standing next to [8, 4], facing it"
+    result, observation = run("talk_to", observation)
+    assert result.endswith("started a conversation") and "BULBASAUR" in observation.state["dialogue"]["text"]
+    for _ in range(40):
+        env.step(Press("A"))
+        if env.get_progress()["party_count"] == 1:
+            break
+    assert env.get_progress()["party_count"] == 1
+
+
+KEYS = {"up": "UP", "down": "DOWN", "left": "LEFT", "right": "RIGHT", "confirm": "A", "wait": "WAIT"}
+
+
 def test_script_triggers_show_as_trigger_tiles_while_armed(env):
     env.load(_milestone_path("second_town"))
     state = env.observe().state

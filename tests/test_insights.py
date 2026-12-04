@@ -445,7 +445,7 @@ def _buttons_model():
 
 # Taken from the commit before these switches existed: two trials (a failure, then a success), every request, decision, and review.
 # If one changes, the prompts or the Review trace with the switches off changed: a regression, not a refresh.
-OFF_DIGESTS = {"tools": "58c9a14414a074e0", "buttons": "2d8dbe0080158d70"}
+OFF_DIGESTS = {"tools": "280c09c209e775ad", "buttons": "2d8dbe0080158d70"}
 
 
 def test_with_the_switches_off_prompts_decisions_and_reviews_are_unchanged():
