@@ -61,6 +61,19 @@ def apply_caps(records: list[dict[str, Any]], caps: dict[tuple[str, str], int], 
     return [records[i] for i in sorted(keep)]
 
 
+def apply_upsampling(records: list[dict[str, Any]], factors: dict[str, int]) -> list[dict[str, Any]]:
+    """Repeat each record of a listed task (level) `factor` times in all; others once."""
+    return [r for r in records for _ in range(factors.get(r["task_id"], 1))]
+
+
+def parse_upsample(items: list[str]) -> dict[str, int]:
+    return {task: int(n) for task, _, n in (item.partition("=") for item in items)}
+
+
+# Levels the chain v2 eval scores, which are a few percent of Claude's records.
+DEFAULT_UPSAMPLE = ["firered-downstairs=8", "firered-leave-house=8", "firered-starter=3", "firered-reach-route-1=2"]
+
+
 def encode(tokenizer, record: dict[str, Any]) -> tuple[list[int], list[int]]:
     """Token ids of prompt + reply, and labels with the prompt masked out."""
     prompt = tokenizer.apply_chat_template(record["messages"][:-1], tokenize=False, add_generation_prompt=True)
@@ -151,6 +164,8 @@ def main() -> None:
     p.add_argument("--batch", type=int, default=4, help="micro-batch")
     p.add_argument("--accum", type=int, default=8)
     p.add_argument("--cap", action="append", default=None, metavar="CONTEXT:ACTION=N")
+    p.add_argument("--upsample", action="append", default=None, metavar="TASK_ID=N",
+                   help="repeat that level's records N times; default " + " ".join(DEFAULT_UPSAMPLE))
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--max-steps", type=int, help="stop after this many optimizer steps (smoke tests)")
     p.add_argument("--eval-limit", type=int, help="evaluate on at most this many held-out records")
@@ -166,7 +181,8 @@ def main() -> None:
     dev = device()
     dtype = torch.bfloat16 if dev.type == "cuda" else torch.float32
 
-    train = apply_caps(load_records(args.data / "sft_train.jsonl"), caps, args.seed)
+    upsample = parse_upsample(args.upsample if args.upsample is not None else DEFAULT_UPSAMPLE)
+    train = apply_upsampling(apply_caps(load_records(args.data / "sft_train.jsonl"), caps, args.seed), upsample)
     heldout = load_records(args.data / "sft_heldout.jsonl")
     if args.eval_limit:
         heldout = random.Random(args.seed).sample(heldout, min(args.eval_limit, len(heldout)))
@@ -184,7 +200,7 @@ def main() -> None:
     total = args.max_steps or math.ceil(per_epoch * args.epochs)
     scheduler = get_cosine_schedule_with_warmup(optimizer, max(1, total // 20), total)
 
-    config = {**{k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}, "caps": {f"{c}:{a}": n for (c, a), n in caps.items()},
+    config = {**{k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}, "caps": {f"{c}:{a}": n for (c, a), n in caps.items()}, "upsample_factors": upsample,
               "train_records": len(train), "train_tokens": tokens, "heldout_records": len(heldout), "optimizer_steps": total, "device": dev.type,
               "train_actions": dict(Counter(r["messages"][-1]["content"] for r in train).most_common())}
     (run_dir / "config.json").write_text(json.dumps(config, indent=1))
