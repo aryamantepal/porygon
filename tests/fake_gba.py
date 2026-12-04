@@ -24,6 +24,7 @@ class FakeGBA:
         self._header = bytearray(0xC0)
         self._header[0xAC:0xB0] = game_code.encode("ascii")
         self._header[0xBC] = revision
+        self._rom = bytearray(0x1000000)  # past the header: ROM tables tests fill in (moves, names)
         self._ewram = bytearray(0x40000)
         self._iwram = bytearray(0x8000)
         self._io = bytearray(0x400)  # I/O registers, all zero
@@ -136,6 +137,10 @@ class FakeGBA:
         self._ewram[:] = body[: len(self._ewram)]
         self._iwram[:] = body[len(self._ewram) :]
 
+    def poke(self, address: int, data: bytes) -> None:
+        """Write anywhere (EWRAM, IWRAM, ROM tables); tests use it to lay out memory."""
+        self._write(address, data)
+
     def _write(self, address: int, data: bytes) -> None:
         region, offset = self._region(address)
         region[offset : offset + len(data)] = data
@@ -144,7 +149,8 @@ class FakeGBA:
         if 0x04000000 <= address < 0x05000000:
             return self._io, address - 0x04000000
         if address >= 0x08000000:
-            return self._header, address - 0x08000000
+            offset = address - 0x08000000
+            return (self._header, offset) if offset < len(self._header) else (self._rom, offset - len(self._header))
         if address >= IWRAM:
             return self._iwram, address - IWRAM
         return self._ewram, address - EWRAM
