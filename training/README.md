@@ -69,6 +69,13 @@ python -m experiments.run experiments/rl40/firered_direct_chain2_rl.json
   first step in the third town.
 - **Imbalance.** Claude's records are 71% battle `A` presses. SFT keeps at most 1,500 of them
   by default (`--cap battle:A=1500`), so overworld moves are not drowned out.
+- **Input-locked states.** `training.data` drops every record whose snapshot says a press
+  would be lost (`environments.roles.input_locked`: context `busy`, or a battle with
+  `input_ready` false), unless `--keep-locked`. On Claude's trajectory that is 3,001 records,
+  1,126 of them `WAIT`. Players are then served with `"runner": {"auto_wait": 30}`: the runner
+  presses the wait key itself in those states, as an `auto_wait` step that counts toward
+  `max_steps` but is not a decision or a model call. `WAIT`s taken when the game would take a
+  press stay in the data. `PILOT=unlocked training/mlx_pilot_gate.sh` gates this pilot.
 - **Held-out set.** The held-out records are mostly the gym: 69% are `WAIT` during battle
   animations. The majority action of the training set (`A`) scores 3.7% there, and the
   held-out majority (`WAIT`) scores 74%. Both are reported. Held-out accuracy says little

@@ -371,6 +371,7 @@ def main() -> None:
         milestones=milestones,
         checkpoint=spec.get("checkpoint", False),
         resume=args.resume,
+        auto_wait=spec.get("runner", {}).get("auto_wait", 0),
     )
     for result in results:
         line = {"trial": result.trial, "success": result.success, "reason": result.reason, "steps": result.steps, "invalid": result.invalid_decisions, "model_calls": result.model_calls}
