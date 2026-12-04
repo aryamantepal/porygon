@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 
 from agents.common import render_observation
 from agents.direct import DirectPolicy
@@ -68,6 +69,41 @@ def test_training_record_is_the_request_the_direct_player_sends():
     assert built[1]["content"] == sent[1]["content"]
     assert built[2] == {"role": "assistant", "content": "RIGHT"}
     assert snapshot_text(dict(observation.state)) == render_observation(observation)[0]
+
+
+def test_novelty_pays_once_per_new_signature_and_counts_the_start_as_seen():
+    from evaluation.reward import NoveltyReward
+
+    bonus = NoveltyReward({"tile": ("map", "x", "y"), "map": ("map",)}, {"tile": 0.02, "map": 0.2})
+    bonus.reset({"map": [4, 1], "x": 6, "y": 6})
+    assert bonus({"map": [4, 1], "x": 6, "y": 6}) == (0.0, ())
+    assert bonus({"map": [4, 1], "x": 7, "y": 6}) == (0.02, ("tile",))
+    assert bonus({"map": [4, 1], "x": 7, "y": 6}) == (0.0, ())  # revisits earn nothing
+    total, names = bonus({"map": [4, 0], "x": 7, "y": 6})
+    assert names == ("tile", "map") and abs(total - 0.22) < 1e-9
+
+
+def test_gae_is_terminal_on_success_and_bootstraps_on_a_cut():
+    import pytest
+
+    pytest.importorskip("peft")
+    import torch
+
+    from training.ppo import Critic, Episode, Start, Turn, assign_advantages
+
+    critic = Critic(4)
+    for module in critic.net:  # a critic that predicts 1.0 everywhere
+        if isinstance(module, torch.nn.Linear):
+            torch.nn.init.zeros_(module.weight)
+            torch.nn.init.zeros_(module.bias)
+    critic.net[-1].bias.data.fill_(1.0)
+    start = Start(Path("s"), Goal("g", "G", {"x": 1}), 25, 10)
+    met = Episode(start, [Turn([1], [2], torch.zeros(4), reward=0.0), Turn([1], [2], torch.zeros(4), reward=2.0)], met=True)
+    cut = Episode(start, [Turn([1], [2], torch.zeros(4), reward=0.0)], met=False)
+    assign_advantages([met, cut], critic, gamma=1.0, lam=1.0)
+    assert met.turns[1].advantage == pytest.approx(2.0 - 1.0)  # terminal: no bootstrap
+    assert met.turns[0].advantage == pytest.approx(0.0 + 1.0 - 1.0 + 1.0)  # delta 0, plus the later delta
+    assert cut.turns[0].advantage == pytest.approx(0.0 + 1.0 - 1.0)  # bootstraps from its own value
 
 
 def test_levels_are_met_in_order_and_label_the_steps_before_them():
