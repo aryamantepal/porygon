@@ -60,10 +60,17 @@ SB1_POS_Y = 0x0002  # s16
 SB1_MAP_GROUP = 0x0004  # s8, inside `location`
 SB1_MAP_NUM = 0x0005  # s8
 SB1_FLAGS = 0x0EE0  # u8[]
+# The bag pockets sit early in SaveBlock1: key items at 0x03B8, 30 slots of
+# struct ItemSlot {u16 itemId; u16 quantity} (4 bytes each; the ball pocket follows at 0x0430).
+SB1_KEY_ITEMS = 0x03B8
+ITEM_SLOT_SIZE = 4
+KEY_ITEM_SLOTS = 30  # BAG_KEYITEMS_COUNT
 
 # Flag ids (include/constants/flags.h).
 FLAG_BADGE01_GET = 0x820
 NUM_BADGES = 8
+FLAG_SYS_POKEMON_GET = 0x828  # set when Oak hands over the starter (the Start menu's POKéMON option appears)
+FLAG_SYS_POKEDEX_GET = 0x829  # set when Oak takes the parcel and hands over the Pokédex
 
 # struct Pokemon is 100 bytes; these fields sit outside the encrypted part.
 PARTY_SIZE = 6
@@ -71,6 +78,24 @@ MON_SIZE = 100
 MON_LEVEL = 0x54  # u8
 MON_HP = 0x56  # u16
 MON_MAX_HP = 0x58  # u16
+# The 48 bytes at 0x20 are encrypted: each u32 word XORed with personality ^ otId, holding four
+# 12-byte substructs (growth, attacks, EVs, misc) whose slot order is personality % 24.
+MON_PERSONALITY = 0x00  # u32
+MON_OT_ID = 0x04  # u32
+MON_ENCRYPTED = 0x20
+MON_ENCRYPTED_SIZE = 48
+SUBSTRUCT_GROWTH, SUBSTRUCT_ATTACKS, SUBSTRUCT_EVS, SUBSTRUCT_MISC = 0, 1, 2, 3
+SUBSTRUCT_ORDER_KEYS = (SUBSTRUCT_GROWTH, SUBSTRUCT_ATTACKS, SUBSTRUCT_EVS, SUBSTRUCT_MISC)
+# personality % 24 -> which substruct sits at each of the four slots (pret/pokefirered's order table).
+SUBSTRUCT_ORDERS = (
+    (0, 1, 2, 3), (0, 1, 3, 2), (0, 2, 1, 3), (0, 3, 1, 2), (0, 2, 3, 1), (0, 3, 2, 1),
+    (1, 0, 2, 3), (1, 0, 3, 2), (2, 0, 1, 3), (3, 0, 1, 2), (2, 0, 3, 1), (3, 0, 2, 1),
+    (1, 2, 0, 3), (1, 3, 0, 2), (2, 1, 0, 3), (3, 1, 0, 2), (2, 3, 0, 1), (3, 2, 0, 1),
+    (1, 2, 3, 0), (1, 3, 2, 0), (2, 1, 3, 0), (3, 1, 2, 0), (2, 3, 1, 0), (3, 2, 1, 0),
+)
+GROWTH_SPECIES = 0x0  # u16 within the growth substruct
+ATTACKS_MOVES = 0x0  # u16[4] within the attacks substruct
+ATTACKS_PP = 0x8  # u8[4]
 
 # struct ObjectEvent (0x24 bytes): flags u32 (bit 0 active), graphicsId u8 at 0x5,
 # localId u8 at 0x8 (0xFF is the player), currentCoords s16 x/y at 0x10,

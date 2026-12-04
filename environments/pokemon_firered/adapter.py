@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from environments.protocol import Action, Observation, ObservationMode, Press, Progress, StepResult
-from environments.pokemon_firered import symbols as sym
+from environments.pokemon_firered import ram_state, symbols as sym
 from environments.pokemon_firered.buttons import Button
 from environments.pokemon_firered.text import decode, ends_in_prompt, on_screen
 from environments.pokemon_firered.emulator import Emulator, MgbaEmulator, rom_identity
@@ -103,6 +103,10 @@ class FireRedEnv:
 
     def legal_actions(self) -> Sequence[Action]:
         return [Press(button.name) for button in Button] + [Press(WAIT)]
+
+    def ram_state(self) -> dict[str, Any]:
+        """The deterministic RAM snapshot (ram_state.py): map, position, badges, party, key items, events."""
+        return ram_state.extract(self._emulator, self._symbols).to_dict()
 
     # Adapter operations, not called by agents
 

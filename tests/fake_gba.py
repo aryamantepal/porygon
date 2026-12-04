@@ -57,9 +57,43 @@ class FakeGBA:
         self._sync_player_object()
 
     def set_badge(self, index: int) -> None:
-        flag = sym.FLAG_BADGE01_GET + index
-        address = SAVE_BLOCK1 + sym.SB1_FLAGS + flag // 8
-        self._write(address, bytes([self.read(address, 1)[0] | 1 << flag % 8]))
+        self.set_flag(sym.FLAG_BADGE01_GET + index)
+
+    def set_flag(self, flag_id: int) -> None:
+        address = SAVE_BLOCK1 + sym.SB1_FLAGS + flag_id // 8
+        self._write(address, bytes([self.read(address, 1)[0] | 1 << flag_id % 8]))
+
+    def set_map(self, group: int, num: int) -> None:
+        self._write(SAVE_BLOCK1 + sym.SB1_MAP_GROUP, bytes([group & 0xFF, num & 0xFF]))
+
+    def set_position(self, x: int, y: int) -> None:
+        self._write(SAVE_BLOCK1 + sym.SB1_POS_X, struct.pack("<hh", x, y))
+        self._sync_player_object()
+
+    def give_mon(self, slot: int, species: int, moves: tuple[int, ...] = (), level: int = 5, hp: int = 19, max_hp: int = 20, personality: int = 0, ot_id: int = 0) -> None:
+        """Write a party member the way the game stores it: species and moves inside the encrypted block."""
+        raw = bytearray(sym.MON_SIZE)
+        struct.pack_into("<II", raw, sym.MON_PERSONALITY, personality, ot_id)
+        order = sym.SUBSTRUCT_ORDERS[personality % 24]
+        block = bytearray(sym.MON_ENCRYPTED_SIZE)
+        growth = 12 * order.index(sym.SUBSTRUCT_GROWTH)
+        attacks = 12 * order.index(sym.SUBSTRUCT_ATTACKS)
+        struct.pack_into("<H", block, growth + sym.GROWTH_SPECIES, species)
+        for index, move in enumerate(moves[:4]):
+            struct.pack_into("<H", block, attacks + sym.ATTACKS_MOVES + 2 * index, move)
+        key = personality ^ ot_id
+        for word in range(12):
+            struct.pack_into("<I", raw, sym.MON_ENCRYPTED + 4 * word, struct.unpack_from("<I", block, 4 * word)[0] ^ key)
+        raw[sym.MON_LEVEL] = level
+        struct.pack_into("<HH", raw, sym.MON_HP, hp, max_hp)
+        self._write(SYMBOLS.player_party + slot * sym.MON_SIZE, bytes(raw))
+        self._write(SYMBOLS.player_party_count, bytes([max(slot + 1, self.read(SYMBOLS.player_party_count, 1)[0])]))
+
+    def set_key_items(self, item_ids: list[int]) -> None:
+        raw = bytearray(sym.KEY_ITEM_SLOTS * sym.ITEM_SLOT_SIZE)
+        for slot, item_id in enumerate(item_ids[: sym.KEY_ITEM_SLOTS]):
+            struct.pack_into("<HH", raw, slot * sym.ITEM_SLOT_SIZE, item_id, 1)
+        self._write(SAVE_BLOCK1 + sym.SB1_KEY_ITEMS, bytes(raw))
 
     def _sync_player_object(self) -> None:
         x, y = struct.unpack("<hh", self.read(SAVE_BLOCK1 + sym.SB1_POS_X, 4))
