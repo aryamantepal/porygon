@@ -16,7 +16,7 @@ from typing import Any
 
 from agents.examples import Examples
 from agents.knowledge import DEFAULT_CHARS, DEFAULT_NODES, Knowledge
-from agents.models import ChatModel, OllamaChat
+from agents.models import ChatModel, ClaudeCodeChat, OllamaChat
 from agents.retrieval import MemoryParams
 from environments.protocol import Environment, ObservationMode
 from evaluation.goals import goal_from_dict
@@ -44,6 +44,9 @@ def make_model(spec: dict[str, Any]) -> ChatModel:
     if spec.get("provider", "ollama") == "ollama":
         options = {key: spec[key] for key in ("host", "temperature", "max_tokens", "seed", "context_length") if key in spec}
         return OllamaChat(spec["id"], **options)
+    if spec["provider"] == "claude_code":
+        options = {key: spec[key] for key in ("effort", "fast_effort", "timeout_seconds") if key in spec}
+        return ClaudeCodeChat(spec["id"], **options)
     raise ValueError(f"unknown model provider {spec['provider']!r}")
 
 
