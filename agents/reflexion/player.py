@@ -52,6 +52,7 @@ from agents.models import ChatModel, Message, ModelCall
 from agents.protocol import Decision, Review, TrialOutcome
 from agents.react import ReAct
 from agents.react.player import Turn, history_text
+from agents.react.prompts import relabel
 from agents.reflexion import prompts
 from agents.reflexion.insights import Insight, InsightSet, parse_ops
 from agents.reflexion.prompts import EXAMPLES, REFLECTION_PROMPT
@@ -90,8 +91,9 @@ class Reflexion(ReAct):
         trajectories_kept: int = 10,
         goal_status: bool = False,
         knowledge: Knowledge | None = None,
+        reasoning_label: str = "Thought",
     ) -> None:
-        super().__init__(model, history_turns, retry_illegal_action, examples, action_interface, specialists, goal_status, knowledge)
+        super().__init__(model, history_turns, retry_illegal_action, examples, action_interface, specialists, goal_status, knowledge, reasoning_label)
         self._example_reflections = examples.reflections_text() if examples else ""
         self.reflections = reflections
         self.memory_size = memory_size
@@ -189,7 +191,7 @@ class Reflexion(ReAct):
         self._retrieved = self.store.rank(self._goal, first_observation, self.retrieve_k)
         if self._retrieved:
             examples = [as_example(t, self.retrieved_turns, self.tools) for t, _ in self._retrieved]
-            self._retrieved_text = render_trajectories(examples, self.retrieved_turns)
+            self._retrieved_text = render_trajectories(examples, self.retrieved_turns, label=self.label)
 
     # Insights
 
@@ -216,10 +218,10 @@ class Reflexion(ReAct):
         if mode == "compare":
             success, failure = pair
             instruction = prompts.INSIGHT_INSTRUCTION_COMPARE.format(reason=failure.reason)
-            body = prompts.INSIGHT_COMPARE.format(task=failure.goal, success=self._render_trial(success), failure=self._render_trial(failure), rules=rules)
+            body = relabel(prompts.INSIGHT_COMPARE, self.label).format(task=failure.goal, success=self._render_trial(success), failure=self._render_trial(failure), rules=rules)
         else:
             instruction = prompts.INSIGHT_INSTRUCTION_SUCCESS
-            body = prompts.INSIGHT_SUCCESS.format(success="\n\n".join(f"{t.goal}\n{self._render_trial(t)}" for t in pair), rules=rules)
+            body = relabel(prompts.INSIGHT_SUCCESS, self.label).format(success="\n\n".join(f"{t.goal}\n{self._render_trial(t)}" for t in pair), rules=rules)
         suffix = prompts.INSIGHT_SUFFIX_FULL if self.insight_set.full else prompts.INSIGHT_SUFFIX_NOT_FULL
         system = prompts.INSIGHT_SYSTEM.format(ai_name=prompts.INSIGHT_AI_NAME, instruction=instruction)
         return [Message("system", system), Message("user", body + prompts.INSIGHT_FORMAT.format(max_ops=self.insight_set.max_ops) + suffix)]
@@ -247,7 +249,7 @@ class Reflexion(ReAct):
         first = len(all_turns) - len(turns)
         lines = [f"({first} earlier turns omitted)"] if first else []
         for index, turn in enumerate(turns, start=first + 1):
-            lines += [f"Observation {index}: {turn.observation}", f"Thought {index}: {turn.thought}", f"Action {index}: {turn.action}"]
+            lines += [f"Observation {index}: {turn.observation}", f"{self.label} {index}: {turn.thought}", f"Action {index}: {turn.action}"]
             lines += self._turn_tail(index, turn, last=index == len(all_turns))
         return lines
 

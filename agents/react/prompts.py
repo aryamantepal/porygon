@@ -23,3 +23,8 @@ EXAMPLES_TOOLS = (
     "form and the controls, not the answer to your task. In them every Action presses one "
     "button; in your task an Action is a tool call, and `press <BUTTON>` presses one."
 )
+
+
+def relabel(prompt: str, label: str) -> str:
+    """A system prompt with its Thought steps named `label` instead ("Thought" leaves it unchanged)."""
+    return prompt.replace("Thought", label)

@@ -28,6 +28,9 @@ Step = Generator[Press, Observation, str]
 DELTAS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
 MAX_TOOL_PRESSES = 150
 MAX_PRESS_TIMES = 20
+MAX_DIALOGUE_PRESSES = 20  # cancel presses to close one dialogue a walk bumped into
+MAX_DIALOGUES_CLOSED = 3  # dialogues one walk may close before it counts as interrupted
+# Cancel presses are on top of MAX_TOOL_PRESSES: at most MAX_DIALOGUES_CLOSED * MAX_DIALOGUE_PRESSES more, each counted and logged.
 
 
 class ToolError(Exception):
@@ -89,7 +92,15 @@ def _direction(a: tuple[int, int], b: tuple[int, int]) -> str:
 # Tools
 
 
-def go_to(observation: Observation, target: tuple[int, int], keys: dict[str, str], *, adjacent: bool = False, door: bool = False) -> Step:
+def go_to(
+    observation: Observation,
+    target: tuple[int, int],
+    keys: dict[str, str],
+    *,
+    adjacent: bool = False,
+    door: bool = False,
+    close_dialogue: bool = False,
+) -> Step:
     """Walk to `target` (or next to it, facing it, when `adjacent`).
 
     Replans after every press. A press that does not move the player (a turn,
@@ -97,6 +108,11 @@ def go_to(observation: Observation, target: tuple[int, int], keys: dict[str, str
     the player is marked blocked and the route goes around it. Some doors
     (stairs, mats) only lead somewhere when you keep walking into them, so on
     arriving at a `door` the navigator keeps stepping the way it was going.
+
+    With `close_dialogue`, a dialogue the walk bumps into (a sign or notice read
+    by walking into it) is closed with the cancel key and the walk goes on; the
+    tile that opened it is treated as blocked. Every cancel press is yielded, so
+    it is counted and logged. Off, any dialogue interrupts the walk.
     """
     state = observation.state
     start_map = state.get("map")
@@ -104,6 +120,8 @@ def go_to(observation: Observation, target: tuple[int, int], keys: dict[str, str
     misses = 0
     heading = None
     tried: list[str] = []  # directions already pushed while standing on the door
+    closed = 0  # dialogues closed on the way
+    bumped: tuple[int, int] | None = None  # the tile the last walking press aimed at
     for _ in range(MAX_TOOL_PRESSES):
         if state.get("map") != start_map:
             return f"went through to {state.get('map')}"
@@ -111,9 +129,21 @@ def go_to(observation: Observation, target: tuple[int, int], keys: dict[str, str
         if context == "busy" and "wait" in keys:
             state = (yield Press(keys["wait"])).state  # a step or warp still finishing
             continue
+        if context == "dialogue" and close_dialogue and "cancel" in keys and closed < MAX_DIALOGUES_CLOSED:
+            closed += 1
+            for _ in range(MAX_DIALOGUE_PRESSES):
+                state = (yield Press(keys["cancel"])).state
+                if state.get("context") != "dialogue":
+                    break
+            else:
+                raise Interrupted(f"a dialogue did not close after {MAX_DIALOGUE_PRESSES} presses of {keys['cancel']}")
+            if bumped is not None and tuple(state["position"]) != bumped:
+                blocked.add(bumped)  # the press opened it without moving there: don't walk into it again
+            continue
         if context != "overworld":
             raise Interrupted(f"the game switched to {context}")
         position = tuple(state["position"])
+        bumped = None
         if adjacent and abs(position[0] - target[0]) + abs(position[1] - target[1]) == 1:
             facing = _direction(position, target)
             if (state.get("facing") or "").lower() == facing:
@@ -131,6 +161,8 @@ def go_to(observation: Observation, target: tuple[int, int], keys: dict[str, str
                 state = (yield Press(keys[push])).state
                 if state.get("map") != start_map or tuple(state["position"]) != position or state.get("context") == "busy":
                     break
+                if close_dialogue and state.get("context") == "dialogue":
+                    break  # this push read a sign; close it and try the next direction
             continue
         goals = {target}
         if adjacent:
@@ -144,6 +176,8 @@ def go_to(observation: Observation, target: tuple[int, int], keys: dict[str, str
             raise ToolError(f"no path from {list(position)} to {list(target)}")
         nxt = path[1]
         heading = _direction(position, nxt)
+        # only a press that walks (already facing that way) can read the tile ahead; a turn that meets a dialogue says nothing about it
+        bumped = nxt if (state.get("facing") or "").lower() == heading else None
         state = (yield Press(keys[heading])).state
         if state.get("map") == start_map and tuple(state["position"]) == position:
             misses += 1
@@ -225,8 +259,19 @@ def resolve_target(args: Mapping[str, Any], state: Mapping[str, Any]) -> tuple[t
     raise ToolError('args need "place" or "position": [x, y]')
 
 
-def tool_steps(tool: str, args: Mapping[str, Any], observation: Observation, keys: Mapping[str, str], legal_keys: Collection[str]) -> Step:
-    """The generator for `go_to`, `talk_to`, or `press`; raises `ToolError` if the call is unusable."""
+def tool_steps(
+    tool: str,
+    args: Mapping[str, Any],
+    observation: Observation,
+    keys: Mapping[str, str],
+    legal_keys: Collection[str],
+    *,
+    close_dialogue: bool = False,
+) -> Step:
+    """The generator for `go_to`, `talk_to`, or `press`; raises `ToolError` if the call is unusable.
+
+    `close_dialogue` applies to `go_to` only (see `go_to`); `talk_to` wants the conversation it starts.
+    """
     state = observation.state or {}
     if tool == "press":
         key = str(args.get("key", "")).upper()
@@ -247,7 +292,7 @@ def tool_steps(tool: str, args: Mapping[str, Any], observation: Observation, key
         raise ToolError(f"the action space has no {', '.join(missing)} control")
     if tool == "go_to":
         # a person, object or item stands on its tile, so going to it means standing next to it
-        return go_to(observation, target, keys, adjacent=role in ("person", "object", "item"), door=role == "door")
+        return go_to(observation, target, keys, adjacent=role in ("person", "object", "item"), door=role == "door", close_dialogue=close_dialogue)
     return talk_to(observation, target, keys)
 
 

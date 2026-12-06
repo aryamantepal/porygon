@@ -34,6 +34,13 @@ class Budgets:
     max_model_calls: int | None = None
     max_tokens: int | None = None
     max_wall_seconds: float | None = None
+    # Stop the trial ("model_unavailable") after this many decisions in a row whose model calls all failed,
+    # e.g. a plan's usage limit: the trial measures nothing while the model can't answer. None: never.
+    max_error_streak: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.max_error_streak is not None and self.max_error_streak < 1:
+            raise ValueError(f"max_error_streak must be at least 1 or None, got {self.max_error_streak}")
 
     @property
     def decisions(self) -> int:
@@ -171,6 +178,7 @@ def _run_trial(
                     write({"kind": "level", "event": "met", "level": current, **{k: row[k] for k in ("task_id", "steps", "model_calls")}, "step": result.steps, "progress": dict(progress)})
 
         begin()
+        error_streak = 0
         while True:
             level = levels[current]
             if level.goal.is_met(progress):
@@ -184,6 +192,8 @@ def _run_trial(
                 begin(carried)
                 continue  # the next level may already hold in the same progress
             reason = _stop_reason(level, result, budgets, time.perf_counter() - started, _Spent.of(result).since(level_start))
+            if not reason and budgets.max_error_streak is not None and error_streak >= budgets.max_error_streak:
+                reason = "model_unavailable"
             if reason:
                 close(False, reason)
                 break
@@ -192,6 +202,8 @@ def _run_trial(
             decision_seconds = time.perf_counter() - decision_started
             result.decisions += 1
             _count_calls(result, decision.calls)
+            if decision.calls:  # a decision with no model call (a tool or skill still pressing) leaves the streak as it was
+                error_streak = error_streak + 1 if all(call.error for call in decision.calls) else 0
             record: dict[str, Any] = {
                 "kind": "decision",
                 "step": result.steps,

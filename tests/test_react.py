@@ -112,3 +112,27 @@ def test_goal_status_says_the_goal_is_not_met_only_when_on():
         player.decide(env.reset(), env.legal_actions())
         assert ("Goal status: not met yet" in model.calls[0].messages[1]["content"]) is on
         assert player.mechanisms()["goal_status"] is on
+
+
+def test_reasoning_label_renames_every_thought_line():
+    model = ScriptedModel(lambda messages: "Plan 9: go right.\nAction: RIGHT")
+    player = ReAct(model, reasoning_label="Plan")
+    env = LineWorld()
+    player.start_trial(GOAL.text)
+    observation = env.reset()
+    for _ in range(3):
+        decision = player.decide(observation, env.legal_actions())
+        observation = env.step(decision.action).observation
+    sent = "\n".join(message["content"] for call in model.calls for message in call.messages)
+    assert "Thought" not in sent
+    last = model.calls[-1].messages[1]["content"]
+    assert "Plan 1: go right." in last and last.rstrip().endswith("Plan 3:")
+    assert decision.trace["thought"] == "go right."
+
+
+def test_reasoning_label_must_be_one_word():
+    import pytest
+
+    for bad in ("", "Action", "My plan", "Plan:"):
+        with pytest.raises(ValueError):
+            ReAct(ScriptedModel(lambda messages: ""), reasoning_label=bad)
