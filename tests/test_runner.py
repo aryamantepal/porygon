@@ -236,3 +236,19 @@ def test_the_runner_logs_what_an_adapter_did_beyond_the_action(tmp_path):
     run(run_dir=tmp_path / "run", env=Waiting(), player=Always("RIGHT"), goal=REACH_END, budgets=Budgets(max_steps=2))
     records = [json.loads(line) for line in (tmp_path / "run/trials/000/steps.jsonl").read_text().splitlines()]
     assert [r["step_info"] for r in records if r["kind"] == "decision" and "step_info" in r] == [{"input_wait_frames": 7}] * 2
+
+
+class Unavailable(Always):
+    """Every call fails, as when a plan's usage limit is hit."""
+
+    def decide(self, observation, legal_actions):
+        from agents.models import ModelCall
+        from agents.protocol import Decision
+
+        return Decision(None, None, [ModelCall("m", [], "", None, None, None, 0.0, error="limit")])
+
+
+def test_runner_stops_when_the_model_is_unavailable(tmp_path):
+    budgets = Budgets(max_steps=50, max_error_streak=3)
+    results = run(run_dir=tmp_path / "run", env=LineWorld(), player=Unavailable(None), goal=REACH_END, budgets=budgets)
+    assert (results[0].reason, results[0].decisions) == ("model_unavailable", 3)
