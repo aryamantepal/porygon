@@ -67,3 +67,21 @@ def test_errors_are_logged_not_raised(monkeypatch):
     _stub(monkeypatch, "not json")
     call = CodexCliChat().chat([Message("user", "u")], think=False)
     assert call.output == "" and call.error
+
+
+def test_a_retry_error_before_a_completed_turn_is_not_a_failure(monkeypatch):
+    retry = json.dumps({"type": "error", "message": "Reconnecting... 1/5"}) + "\n"
+    _stub(monkeypatch, "codex banner\n" + retry + _events("UP"))
+    call = CodexCliChat().chat([Message("user", "u")], think=False)
+    assert call.error is None and call.output == "UP"
+
+
+def test_a_failed_turn_is_an_error(monkeypatch):
+    _stub(monkeypatch, json.dumps({"type": "turn.failed", "error": {"message": "usage limit"}}) + "\n")
+    call = CodexCliChat().chat([Message("user", "u")], think=False)
+    assert call.output == "" and "usage limit" in call.error
+
+
+def test_reasoning_tokens_count_as_output(monkeypatch):
+    _stub(monkeypatch, _events("UP", usage={"input_tokens": 12, "output_tokens": 4, "reasoning_output_tokens": 2000}))
+    assert CodexCliChat().chat([Message("user", "u")], think=True).completion_tokens == 2004

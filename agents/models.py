@@ -242,13 +242,13 @@ class CodexCliChat:
                     command + ["-"], input=prompt, capture_output=True, text=True,
                     timeout=self.timeout_seconds, cwd=empty,
                 )
-            events = [json.loads(line) for line in done.stdout.splitlines() if line.strip()]
-            failure = next((event for event in reversed(events) if event.get("type") in {"turn.failed", "error"}), None)
-            if failure:
-                detail = failure.get("error") or failure.get("message") or failure
-                raise RuntimeError(str(detail))
+            events = [json.loads(line) for line in done.stdout.splitlines() if line.lstrip().startswith("{")]  # skip banners and warnings
             completed = next((event for event in reversed(events) if event.get("type") == "turn.completed"), None)
             if completed is None:
+                # an `error` event alone can be a stream retry ("Reconnecting... 1/5"), so it is fatal only with no completed turn
+                failure = next((event for event in reversed(events) if event.get("type") in {"turn.failed", "error"}), None)
+                if failure:
+                    raise RuntimeError(str(failure.get("error") or failure.get("message") or failure))
                 detail = done.stderr.strip() or done.stdout.strip() or f"codex exited {done.returncode} without a completed turn"
                 raise RuntimeError(detail)
             if done.returncode or completed.get("is_error") or completed.get("status") == "failed":
@@ -273,9 +273,16 @@ class CodexCliChat:
             output=output,
             thinking=None,
             prompt_tokens=usage.get("input_tokens"),
-            completion_tokens=usage.get("output_tokens"),
+            completion_tokens=_codex_output_tokens(usage),
             latency_seconds=time.perf_counter() - started,
         )
+
+
+def _codex_output_tokens(usage: dict[str, Any]) -> int | None:
+    """Answer plus reasoning tokens: Codex reports `reasoning_output_tokens` apart from `output_tokens`."""
+    if usage.get("output_tokens") is None:
+        return None
+    return usage["output_tokens"] + (usage.get("reasoning_output_tokens") or 0)
 
 
 @dataclass
