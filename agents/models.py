@@ -189,6 +189,109 @@ class ClaudeCodeChat:
 
 
 @dataclass
+class CodexCliChat:
+    """A Codex model through `codex exec --json`, using the user's logged-in plan.
+
+    Each call is ephemeral and starts in a fresh empty directory, with user config,
+    project instructions, MCP, web search, and built-in tools disabled. The supplied
+    system message replaces Codex's model instructions. `think=False` uses
+    `fast_effort` (`none`: reasoning off); `think=True` uses `effort`.
+    """
+
+    model_id: str = "gpt-5.6-luna"
+    effort: str = "medium"
+    fast_effort: str = "none"
+    timeout_seconds: float = 600.0
+
+    def chat(self, messages: Sequence[Message], *, think: bool, stop: Sequence[str] = ()) -> ModelCall:
+        import subprocess
+        import tempfile
+
+        system = "\n\n".join(m.content for m in messages if m.role == "system") or "You are a helpful assistant."
+        turns = [m for m in messages if m.role != "system"]
+        prompt_parts: list[str] = []
+        images: list[bytes] = []
+        for m in turns:
+            for image in m.images:
+                images.append(image)
+            text = m.content if len(turns) == 1 else f"[{m.role}]\n{m.content}"
+            prompt_parts.append(text)
+        prompt = "\n\n".join(prompt_parts)
+        started = time.perf_counter()
+        try:
+            with tempfile.TemporaryDirectory() as empty:
+                instruction_path = f"{empty}/model-instructions.md"
+                with open(instruction_path, "w", encoding="utf-8") as instructions:
+                    instructions.write(system)
+                command = [
+                    "codex", "exec", "--json", "--ephemeral", "--ignore-user-config", "--ignore-rules",
+                    "--skip-git-repo-check", "--sandbox", "read-only", "--model", self.model_id,
+                    "--disable", "shell_tool", "--disable", "unified_exec", "--disable", "view_image",
+                    "--disable", "browser_use", "--disable", "browser_use_external", "--disable", "computer_use",
+                    "--disable", "sleep_tool", "--disable", "tool_suggest", "--disable", "apps",
+                    "--disable", "enable_mcp_apps", "--disable", "code_mode", "--disable", "code_mode_host",
+                    "--disable", "agent_message_board", "--disable", "plugins",
+                    "-c", f"model_reasoning_effort={self.effort if think else self.fast_effort}",
+                    "-c", f"model_instructions_file={json.dumps(instruction_path)}",
+                    "-c", "include_environment_context=false", "-c", "include_environment_context_time=false",
+                    "-c", "include_permissions_instructions=false", "-c", "include_apps_instructions=false",
+                    "-c", "include_collaboration_mode_instructions=false", "-c", "tools={}",
+                    "-c", "tools.update_plan.enabled=false", "-c", "tools.experimental_request_user_input.enabled=false",
+                    "-c", 'web_search="disabled"', "-c", 'approval_policy="never"',
+                ]
+                for index, image in enumerate(images):
+                    image_path = f"{empty}/image-{index}.png"
+                    with open(image_path, "wb") as image_file:
+                        image_file.write(image)
+                    command.extend(["--image", image_path])
+                done = subprocess.run(
+                    command + ["-"], input=prompt, capture_output=True, text=True,
+                    timeout=self.timeout_seconds, cwd=empty,
+                )
+            events = [json.loads(line) for line in done.stdout.splitlines() if line.lstrip().startswith("{")]  # skip banners and warnings
+            completed = next((event for event in reversed(events) if event.get("type") == "turn.completed"), None)
+            if completed is None:
+                # an `error` event alone can be a stream retry ("Reconnecting... 1/5"), so it is fatal only with no completed turn
+                failure = next((event for event in reversed(events) if event.get("type") in {"turn.failed", "error"}), None)
+                if failure:
+                    raise RuntimeError(str(failure.get("error") or failure.get("message") or failure))
+                detail = done.stderr.strip() or done.stdout.strip() or f"codex exited {done.returncode} without a completed turn"
+                raise RuntimeError(detail)
+            if done.returncode or completed.get("is_error") or completed.get("status") == "failed":
+                raise RuntimeError(str(completed.get("error") or completed.get("status") or done.stderr.strip()))
+            output = "\n".join(
+                event.get("item", {}).get("text", event.get("item", {}).get("content", ""))
+                for event in events if event.get("type") == "item.completed"
+                and event.get("item", {}).get("type") == "agent_message"
+            )
+        except Exception as error:  # logged, not raised: a failed call is a data point
+            return ModelCall(
+                self.model_id, loggable(messages), "", None, None, None,
+                time.perf_counter() - started, error=f"{type(error).__name__}: {error}",
+            )
+        for s in stop:
+            output = output.lstrip("\n").split(s)[0] if s == "\n" else output.split(s)[0]
+        usage = completed.get("usage") or {}
+        model = completed.get("model") or completed.get("model_id") or usage.get("model") or self.model_id
+        return ModelCall(
+            model=model,
+            messages=loggable(messages),
+            output=output,
+            thinking=None,
+            prompt_tokens=usage.get("input_tokens"),
+            completion_tokens=_codex_output_tokens(usage),
+            latency_seconds=time.perf_counter() - started,
+        )
+
+
+def _codex_output_tokens(usage: dict[str, Any]) -> int | None:
+    """Answer plus reasoning tokens: Codex reports `reasoning_output_tokens` apart from `output_tokens`."""
+    if usage.get("output_tokens") is None:
+        return None
+    return usage["output_tokens"] + (usage.get("reasoning_output_tokens") or 0)
+
+
+@dataclass
 class ScriptedModel:
     """A stand-in model for tests: replies come from a function of the messages."""
 
