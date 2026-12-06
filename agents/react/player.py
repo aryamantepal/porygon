@@ -18,6 +18,11 @@ Differences from the paper, because the setting differs:
   action is not a legal one, and it names the legal actions.
 - The model's hidden thinking is off: the Thought line is the reasoning, and it
   is logged verbatim.
+- `reasoning_label` (default "Thought", the paper's word): the name the prompts
+  give the Thought line, in the system prompt, the reply form, the history, the
+  examples, and the prefill. Some providers' safety filters refuse prompts that
+  prefill "Thought n:"; another label ("Plan") avoids that. The default leaves
+  the prompts unchanged, so earlier runs stay comparable.
 
 Two switches change the action interface (both off by default; with them off
 the prompts are exactly the buttons-only ones above):
@@ -59,7 +64,7 @@ from agents.harness.specialists import Handled, Specialists
 from agents.knowledge import Knowledge, Shown
 from agents.models import ChatModel, Message, ModelCall
 from agents.protocol import Decision, Review, TrialOutcome
-from agents.react.prompts import EXAMPLES, EXAMPLES_TOOLS, SYSTEM, SYSTEM_TOOLS
+from agents.react.prompts import EXAMPLES, EXAMPLES_TOOLS, SYSTEM, SYSTEM_TOOLS, relabel
 from environments.protocol import Action, Observation, Press
 
 _ACTION = re.compile(r"^\s*Action\s*\d*\s*:\s*(.*)", re.IGNORECASE | re.MULTILINE)  # a line of its own, not "the best action: ..." mid-thought
@@ -100,8 +105,12 @@ class ReAct:
         specialists: bool = False,
         goal_status: bool = False,
         knowledge: Knowledge | None = None,
+        reasoning_label: str = "Thought",
     ) -> None:
+        if not re.fullmatch(r"[A-Za-z]+", reasoning_label) or reasoning_label.lower() == "action":
+            raise ValueError(f"reasoning_label must be one word other than Action, got {reasoning_label!r}")
         self.model = model
+        self.label = reasoning_label
         self.goal_status = goal_status
         self.knowledge = knowledge
         self._shown: Shown | None = None  # the knowledge section in the newest prompt
@@ -110,7 +119,7 @@ class ReAct:
         self.tools = check_interface(action_interface, specialists)
         self.specialists = specialists
         self._specialists = Specialists(model)
-        self._examples = examples.trajectories_text() if examples else ""
+        self._examples = examples.trajectories_text(reasoning_label) if examples else ""
         self._goal = ""
         self._turns: list[Turn] = []
         self._reset_tools()
@@ -158,7 +167,7 @@ class ReAct:
             [
                 *self._goal_lines(),
                 f"Legal actions: {describe_actions(legal_actions)}",
-                f"Reply in exactly this form:\nThought {n}: <your reasoning>\nAction {n}: <one legal action>",
+                f"Reply in exactly this form:\n{self.label} {n}: <your reasoning>\nAction {n}: <one legal action>",
                 "",
             ],
             lambda text: parse_action(text, legal_actions, require_label=False),
@@ -186,12 +195,12 @@ class ReAct:
         n = len(self._turns)
         prompt = self._prompt(snapshot, header)
         call = self.model.chat(
-            [Message("system", self._system()), Message("user", prompt + f"Thought {n}:", images)],
+            [Message("system", self._system()), Message("user", prompt + f"{self.label} {n}:", images)],
             think=False,
             stop=[f"\nObservation {n}:", f"\nObservation {n + 1}:"],
         )
         calls = [call]
-        thought, action_text = _split(call.output)
+        thought, action_text = _split(call.output, self.label)
         action = parse(action_text) if action_text is not None else None
 
         if action is None and (action_text is None or self.retry_illegal_action):
@@ -201,9 +210,9 @@ class ReAct:
             # naming the legal ones.
             if action_text is None:
                 thought = call.output.strip().split("\n")[0]
-                ask = f"Thought {n}: {thought}\nAction {n}:"
+                ask = f"{self.label} {n}: {thought}\nAction {n}:"
             else:
-                ask = f"Thought {n}: {thought}\n{illegal_hint(action_text)}\nAction {n}:"
+                ask = f"{self.label} {n}: {thought}\n{illegal_hint(action_text)}\nAction {n}:"
             retry = self.model.chat(
                 [Message("system", self._system()), Message("user", prompt + ask, images)],
                 think=False,
@@ -218,9 +227,9 @@ class ReAct:
         return Review()
 
     def _system(self) -> str:
-        if self.tools:
-            return f"{SYSTEM_TOOLS}\n\n{EXAMPLES_TOOLS}\n\n{self._examples}" if self._examples else SYSTEM_TOOLS
-        return f"{SYSTEM}\n\n{EXAMPLES}\n\n{self._examples}" if self._examples else SYSTEM
+        system, examples = (SYSTEM_TOOLS, EXAMPLES_TOOLS) if self.tools else (SYSTEM, EXAMPLES)
+        system = relabel(system, self.label)
+        return f"{system}\n\n{examples}\n\n{self._examples}" if self._examples else system
 
     def _prompt(self, snapshot: str, header: list[str]) -> str:
         n = len(self._turns)
@@ -235,7 +244,7 @@ class ReAct:
             turn = self._turns[index]
             lines += [
                 f"Observation {index + 1}: {turn.observation}",
-                f"Thought {index + 1}: {turn.thought}",
+                f"{self.label} {index + 1}: {turn.thought}",
                 f"Action {index + 1}: {turn.action}",
             ]
         lines.append(f"Observation {n}: {snapshot}")
@@ -378,7 +387,7 @@ class ReAct:
             lines.append(f"Places you can name: {offer.places}")
         lines += [
             f"Buttons for press: {offer.keys}",
-            f"Reply in exactly this form:\nThought {n}: <your reasoning>\nAction {n}: <one tool call, for example: {example}>",
+            f"Reply in exactly this form:\n{self.label} {n}: <your reasoning>\nAction {n}: <one tool call, for example: {example}>",
             "",
         ]
         return lines
@@ -412,13 +421,13 @@ def _result_line(call: ToolCall, end: tools.ToolEnd) -> str:
     return f"{call.text()} {end.outcome}: {end.result}"
 
 
-def _split(output: str) -> tuple[str, str | None]:
+def _split(output: str, label: str = "Thought") -> tuple[str, str | None]:
     """Split a reply into (thought, action text); action text is None if absent."""
     match = _ACTION.search(output)
     if not match:
         return output.strip(), None
     thought = output[: match.start()].strip()
-    thought = re.sub(r"^Thought\s*\d*\s*:\s*", "", thought, flags=re.IGNORECASE)
+    thought = re.sub(rf"^{label}\s*\d*\s*:\s*", "", thought, flags=re.IGNORECASE)
     return thought, match.group(1).strip().split("\n")[0]
 
 

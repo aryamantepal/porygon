@@ -90,8 +90,9 @@ class Reflexion(ReAct):
         trajectories_kept: int = 10,
         goal_status: bool = False,
         knowledge: Knowledge | None = None,
+        reasoning_label: str = "Thought",
     ) -> None:
-        super().__init__(model, history_turns, retry_illegal_action, examples, action_interface, specialists, goal_status, knowledge)
+        super().__init__(model, history_turns, retry_illegal_action, examples, action_interface, specialists, goal_status, knowledge, reasoning_label)
         self._example_reflections = examples.reflections_text() if examples else ""
         self.reflections = reflections
         self.memory_size = memory_size
@@ -189,7 +190,7 @@ class Reflexion(ReAct):
         self._retrieved = self.store.rank(self._goal, first_observation, self.retrieve_k)
         if self._retrieved:
             examples = [as_example(t, self.retrieved_turns, self.tools) for t, _ in self._retrieved]
-            self._retrieved_text = render_trajectories(examples, self.retrieved_turns)
+            self._retrieved_text = render_trajectories(examples, self.retrieved_turns, label=self.label)
 
     # Insights
 
@@ -247,7 +248,7 @@ class Reflexion(ReAct):
         first = len(all_turns) - len(turns)
         lines = [f"({first} earlier turns omitted)"] if first else []
         for index, turn in enumerate(turns, start=first + 1):
-            lines += [f"Observation {index}: {turn.observation}", f"Thought {index}: {turn.thought}", f"Action {index}: {turn.action}"]
+            lines += [f"Observation {index}: {turn.observation}", f"{self.label} {index}: {turn.thought}", f"Action {index}: {turn.action}"]
             lines += self._turn_tail(index, turn, last=index == len(all_turns))
         return lines
 

@@ -114,9 +114,9 @@ class Examples:
                 blocks.append(f"Goal: {trajectory.goal}\n{_observation(turn.observation)}\nReply: {turn.action}")
         return "\n\n".join(blocks[:MAX_PAIRS])
 
-    def trajectories_text(self) -> str:
-        """ReAct: whole trajectories in the Thought / Action / Observation form of the live loop."""
-        return render_trajectories(self.trajectories[:MAX_TRAJECTORIES])
+    def trajectories_text(self, label: str = "Thought") -> str:
+        """ReAct: whole trajectories in the Thought / Action / Observation form of the live loop (`label` names the Thought line)."""
+        return render_trajectories(self.trajectories[:MAX_TRAJECTORIES], label=label)
 
     def reflections_text(self) -> str:
         """Reflexion: a past attempt, then the plan written after it."""
@@ -133,15 +133,15 @@ class Examples:
         return "\n\n".join(blocks)
 
 
-def render_trajectories(trajectories: Sequence[ExampleTrajectory], max_turns: int = MAX_TURNS) -> str:
+def render_trajectories(trajectories: Sequence[ExampleTrajectory], max_turns: int = MAX_TURNS, label: str = "Thought") -> str:
     """Whole trajectories in the Thought / Action / Observation form of the live loop, showing at most `max_turns` turns of each."""
-    return "\n\n".join(_trajectory(t, max_turns) for t in trajectories)
+    return "\n\n".join(_trajectory(t, max_turns, label) for t in trajectories)
 
 
-def _trajectory(trajectory: ExampleTrajectory, max_turns: int = MAX_TURNS) -> str:
+def _trajectory(trajectory: ExampleTrajectory, max_turns: int = MAX_TURNS, label: str = "Thought") -> str:
     lines = [f"Goal: {trajectory.goal}"]
     for index, turn in enumerate(trajectory.turns[:max_turns], start=1):
-        lines += [f"Observation {index}: {_observation(turn.observation)}", f"Thought {index}: {turn.thought}", f"Action {index}: {turn.action}"]
+        lines += [f"Observation {index}: {_observation(turn.observation)}", f"{label} {index}: {turn.thought}", f"Action {index}: {turn.action}"]
     omitted = len(trajectory.turns) - max_turns
     if omitted > 0:
         lines.append(f"({omitted} later turns omitted)")
