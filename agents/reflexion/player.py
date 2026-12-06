@@ -52,6 +52,7 @@ from agents.models import ChatModel, Message, ModelCall
 from agents.protocol import Decision, Review, TrialOutcome
 from agents.react import ReAct
 from agents.react.player import Turn, history_text
+from agents.react.prompts import relabel
 from agents.reflexion import prompts
 from agents.reflexion.insights import Insight, InsightSet, parse_ops
 from agents.reflexion.prompts import EXAMPLES, REFLECTION_PROMPT
@@ -217,10 +218,10 @@ class Reflexion(ReAct):
         if mode == "compare":
             success, failure = pair
             instruction = prompts.INSIGHT_INSTRUCTION_COMPARE.format(reason=failure.reason)
-            body = prompts.INSIGHT_COMPARE.format(task=failure.goal, success=self._render_trial(success), failure=self._render_trial(failure), rules=rules)
+            body = relabel(prompts.INSIGHT_COMPARE, self.label).format(task=failure.goal, success=self._render_trial(success), failure=self._render_trial(failure), rules=rules)
         else:
             instruction = prompts.INSIGHT_INSTRUCTION_SUCCESS
-            body = prompts.INSIGHT_SUCCESS.format(success="\n\n".join(f"{t.goal}\n{self._render_trial(t)}" for t in pair), rules=rules)
+            body = relabel(prompts.INSIGHT_SUCCESS, self.label).format(success="\n\n".join(f"{t.goal}\n{self._render_trial(t)}" for t in pair), rules=rules)
         suffix = prompts.INSIGHT_SUFFIX_FULL if self.insight_set.full else prompts.INSIGHT_SUFFIX_NOT_FULL
         system = prompts.INSIGHT_SYSTEM.format(ai_name=prompts.INSIGHT_AI_NAME, instruction=instruction)
         return [Message("system", system), Message("user", body + prompts.INSIGHT_FORMAT.format(max_ops=self.insight_set.max_ops) + suffix)]

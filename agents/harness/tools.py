@@ -30,6 +30,7 @@ MAX_TOOL_PRESSES = 150
 MAX_PRESS_TIMES = 20
 MAX_DIALOGUE_PRESSES = 20  # cancel presses to close one dialogue a walk bumped into
 MAX_DIALOGUES_CLOSED = 3  # dialogues one walk may close before it counts as interrupted
+# Cancel presses are on top of MAX_TOOL_PRESSES: at most MAX_DIALOGUES_CLOSED * MAX_DIALOGUE_PRESSES more, each counted and logged.
 
 
 class ToolError(Exception):
@@ -175,7 +176,8 @@ def go_to(
             raise ToolError(f"no path from {list(position)} to {list(target)}")
         nxt = path[1]
         heading = _direction(position, nxt)
-        bumped = nxt
+        # only a press that walks (already facing that way) can read the tile ahead; a turn that meets a dialogue says nothing about it
+        bumped = nxt if (state.get("facing") or "").lower() == heading else None
         state = (yield Press(keys[heading])).state
         if state.get("map") == start_map and tuple(state["position"]) == position:
             misses += 1

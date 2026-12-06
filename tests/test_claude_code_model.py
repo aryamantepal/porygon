@@ -17,6 +17,9 @@ def _stub(monkeypatch, stdout):
 
     def run(command, *, input, **kwargs):
         seen["command"], seen["input"] = command, json.loads(input)
+        if "--system-prompt-file" in command:
+            with open(command[command.index("--system-prompt-file") + 1], encoding="utf-8") as handle:
+                seen["system"] = handle.read()
         return subprocess.CompletedProcess(command, 0, stdout, "")
 
     monkeypatch.setattr(subprocess, "run", run)
@@ -27,7 +30,7 @@ def test_sends_system_prompt_images_and_no_tools(monkeypatch):
     seen = _stub(monkeypatch, _result("UP"))
     call = ClaudeCodeChat().chat([Message("system", "SYS"), Message("user", "go", (b"png",))], think=False)
     command = seen["command"]
-    assert command[command.index("--system-prompt") + 1] == "SYS"
+    assert seen["system"] == "SYS" and "--system-prompt" not in command
     assert command[command.index("--tools") + 1] == ""
     assert command[command.index("--effort") + 1] == "low"
     content = seen["input"]["message"]["content"]
@@ -57,3 +60,18 @@ def test_errors_are_logged_not_raised(monkeypatch):
     _stub(monkeypatch, _result("usage limit reached", is_error=True))
     call = ClaudeCodeChat().chat([Message("user", "u")], think=False)
     assert call.output == "" and "usage limit" in call.error
+
+
+def test_no_result_line_reports_stderr(monkeypatch):
+    def run(command, **kwargs):
+        return subprocess.CompletedProcess(command, 1, "", "Not logged in")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    call = ClaudeCodeChat().chat([Message("user", "u")], think=False)
+    assert call.output == "" and "Not logged in" in call.error
+
+
+def test_the_model_that_answered_is_the_one_that_wrote_most(monkeypatch):
+    usage = {"claude-haiku-5-5": {"outputTokens": 3}, "claude-opus-5-5": {"outputTokens": 90}}
+    _stub(monkeypatch, _result("UP", modelUsage=usage))
+    assert ClaudeCodeChat().chat([Message("user", "u")], think=False).model == "claude-opus-5-5"

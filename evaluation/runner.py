@@ -38,6 +38,10 @@ class Budgets:
     # e.g. a plan's usage limit: the trial measures nothing while the model can't answer. None: never.
     max_error_streak: int | None = None
 
+    def __post_init__(self) -> None:
+        if self.max_error_streak is not None and self.max_error_streak < 1:
+            raise ValueError(f"max_error_streak must be at least 1 or None, got {self.max_error_streak}")
+
     @property
     def decisions(self) -> int:
         return self.max_decisions if self.max_decisions is not None else 2 * self.max_steps
@@ -198,7 +202,8 @@ def _run_trial(
             decision_seconds = time.perf_counter() - decision_started
             result.decisions += 1
             _count_calls(result, decision.calls)
-            error_streak = error_streak + 1 if decision.calls and all(call.error for call in decision.calls) else 0
+            if decision.calls:  # a decision with no model call (a tool or skill still pressing) leaves the streak as it was
+                error_streak = error_streak + 1 if all(call.error for call in decision.calls) else 0
             record: dict[str, Any] = {
                 "kind": "decision",
                 "step": result.steps,

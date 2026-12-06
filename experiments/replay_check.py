@@ -88,12 +88,16 @@ def main() -> None:
 
     state = args.state
     run_config = args.trajectory.parent.parent.parent / "config.json"  # runs/<run>/trials/NNN/steps.jsonl
+    environment = json.loads(run_config.read_text())["environment"] if run_config.is_file() else {}  # the run's own options, so `state` matches what the player saw
     if state is None:
-        state = Path(json.loads(run_config.read_text())["environment"]["state"]) if run_config.is_file() else Path("saves/start.state")
+        state = Path(environment.get("state", "saves/start.state"))
     exporting = args.frames_dir is not None or args.pairs is not None
     mode = ObservationMode.BOTH if exporting else ObservationMode.STRUCTURED
     saves = {int(step): Path(path) for step, path in (item.split("=", 1) for item in args.save_at)}
-    env = FireRedEnv(FireRedConfig(args.rom, state, mode, hold_frames=args.hold_frames, release_frames=args.release_frames))
+    env = FireRedEnv(FireRedConfig(
+        args.rom, state, mode, hold_frames=args.hold_frames, release_frames=args.release_frames,
+        door_kinds=environment.get("door_kinds", False), wait_for_input=environment.get("wait_for_input", False),
+    ))
     if args.frames_dir is not None:
         args.frames_dir.mkdir(parents=True, exist_ok=True)
     pairs = args.pairs.open("w") if args.pairs is not None else None

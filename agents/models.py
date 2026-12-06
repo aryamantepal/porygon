@@ -147,17 +147,22 @@ class ClaudeCodeChat:
         command = [
             "claude", "-p", "--model", self.model_id, "--effort", self.effort if think else self.fast_effort,
             "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-            "--system-prompt", system, "--tools", "", "--setting-sources", "", "--strict-mcp-config",
+            "--tools", "", "--setting-sources", "", "--strict-mcp-config",
             "--no-session-persistence",
         ]
         started = time.perf_counter()
         try:
             with tempfile.TemporaryDirectory() as empty:
+                system_file = f"{empty}/system-prompt.md"  # a file, not an argument: a long prompt passes the OS's argument cap
+                with open(system_file, "w", encoding="utf-8") as handle:
+                    handle.write(system)
                 done = subprocess.run(
-                    command, input=line + "\n", capture_output=True, text=True,
+                    [*command, "--system-prompt-file", system_file], input=line + "\n", capture_output=True, text=True,
                     timeout=self.timeout_seconds, cwd=self.workdir or empty,
                 )
-            result = next(json.loads(l) for l in reversed(done.stdout.splitlines()) if '"type":"result"' in l.replace(" ", ""))
+            result = next((json.loads(l) for l in reversed(done.stdout.splitlines()) if '"type":"result"' in l.replace(" ", "")), None)
+            if result is None:
+                raise RuntimeError(f"claude exited {done.returncode} with no result: {done.stderr.strip()[:300]}")
             if result.get("is_error"):
                 raise RuntimeError(str(result.get("result") or result.get("subtype")))
         except Exception as error:  # logged, not raised: a failed call is a data point
@@ -170,7 +175,8 @@ class ClaudeCodeChat:
             output = output.lstrip("\n").split(s)[0] if s == "\n" else output.split(s)[0]
         usage = result.get("usage") or {}
         prompt_tokens = sum(usage.get(k, 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
-        model = next(iter(result.get("modelUsage") or {}), self.model_id)
+        by_model = result.get("modelUsage") or {}  # a helper model may be listed too: the answer came from the one that wrote the most
+        model = max(by_model, key=lambda name: (by_model[name] or {}).get("outputTokens", 0), default=self.model_id)
         return ModelCall(
             model=model,
             messages=loggable(messages),
