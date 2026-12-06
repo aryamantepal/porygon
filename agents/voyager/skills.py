@@ -30,7 +30,9 @@ decision, and every press counts against MAX_PRESSES:
 
 A tool that fails (no such place, no path, no conversation) is a SkillError
 with the tool's own message. A tool that is interrupted because the game
-changed context (a battle started) is a `SkillInterrupted`. In buttons mode
+changed context (a battle started) is a `SkillInterrupted`. A dialogue that a
+`go_to` walks into (a sign read by bumping it) does not interrupt it: the walk
+closes it with the cancel key, counting each press, and goes on. In buttons mode
 these statements do not parse.
 
 With parameters (`parse(..., parameters=True)`, a player's `skill_parameters`
@@ -458,7 +460,9 @@ def _navigate(statement: Navigate, box, run: Run, legal, frame):
     if not navigator.navigable(observation.state):
         raise SkillError(f"`{label}` needs a snapshot with a grid and position, which this observation does not have")
     try:
-        steps = navigator.tool_steps(statement.tool, args, observation, navigator.controls(observation.state, legal), legal)
+        steps = navigator.tool_steps(
+            statement.tool, args, observation, navigator.controls(observation.state, legal), legal, close_dialogue=True
+        )
     except navigator.ToolError as failure:
         raise SkillError(f"`{label}` failed: {failure}") from None
     run.current = label

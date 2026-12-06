@@ -311,3 +311,30 @@ def test_go_to_a_person_stops_next_to_them_and_a_blocked_goal_fails():
         action = next(blocked)
         for _ in range(40):
             action = blocked.send(env.step(action).observation)
+
+
+def _walk(close_dialogue):
+    """go_to [1, 0] from [1, 2] on an open grid; arriving opens a sign's text that two B presses close."""
+    from agents.harness.tools import Interrupted, go_to
+    from environments.protocol import Observation
+
+    def obs(position, context="overworld"):
+        state = {"map": "m", "grid": ["...", "...", "..."], "position": list(position), "facing": "up", "context": context}
+        return Observation(ObservationMode.STRUCTURED, 0, None, state)
+
+    keys = {"up": "UP", "down": "DOWN", "left": "LEFT", "right": "RIGHT", "confirm": "A", "cancel": "B"}
+    walk = go_to(obs((1, 2)), (1, 0), keys, close_dialogue=close_dialogue)
+    pressed = [next(walk)]
+    replies = iter([obs((1, 1)), obs((1, 0), "dialogue"), obs((1, 0), "dialogue"), obs((1, 0))])
+    try:
+        while True:
+            pressed.append(walk.send(next(replies)))
+    except StopIteration as done:
+        return [p.key for p in pressed], done.value
+    except Interrupted as interruption:
+        return [p.key for p in pressed], f"interrupted: {interruption}"
+
+
+def test_go_to_closes_a_dialogue_it_walks_into_only_when_asked():
+    assert _walk(close_dialogue=True) == (["UP", "UP", "B", "B"], "arrived at [1, 0]")
+    assert _walk(close_dialogue=False) == (["UP", "UP"], "interrupted: the game switched to dialogue")
