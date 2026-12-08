@@ -5,7 +5,11 @@ description = "A framework for comparing autonomous players on long-horizon game
 requires-python = ">=3.12"
 # cffi and cached-property: runtime deps of the mGBA Python bindings, which are built from source and
 # put on the path by a .pth file; listed here so `uv sync` does not remove them.
-dependencies = ["cffi>=1.17", "cached-property>=2.0"]
+dependencies = [
+    "cffi>=1.17",
+    "cached-property>=2.0",
+    "pillow>=11.0",
+]
 
 [dependency-groups]
 dev = [
