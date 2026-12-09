@@ -9,7 +9,7 @@ Each `--splits` entry is `name=path/to/save.state`. For every (harness,
 split) the runner loads the state, lets the player act for up to `--steps`
 presses, extracts the deterministic RAM state after every step
 (`FireRedEnv.ram_state`), and grades the ordered milestone chain
-(evaluation/milestones.py) plus repeated-tile stall detection. The comparison
+(evaluation/ram_milestones.py) plus repeated-tile stall detection. The comparison
 across harnesses is written to `<out>/comparison.json` and
 `<out>/comparison.md`. Runs and states stay out of git; only the code does.
 """
@@ -24,8 +24,10 @@ from typing import Any, Callable, Mapping, Sequence
 
 from agents.protocol import Player, TrialOutcome
 from environments.protocol import Environment, ObservationMode
-from evaluation.milestones import FIRERED_MILESTONES, Milestone, OrderedMilestoneGrader, StallDetector
+from environments.pokemon_firered.milestones import FIRERED_MILESTONES as _FIRERED_CHAIN
+from evaluation.ram_milestones import Milestone, OrderedMilestoneGrader, StallDetector
 
+FIRERED_MILESTONES = tuple(Milestone(name, check) for name, check in _FIRERED_CHAIN)
 GOAL_TEXT = "Progress as far as you can; milestones are graded from the game state, in order."
 
 

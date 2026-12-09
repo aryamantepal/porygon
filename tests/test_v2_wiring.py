@@ -17,7 +17,7 @@ from agents.protocol import Decision, Review
 from environments.lineworld import LineWorld
 from environments.protocol import Press
 from evaluation.goals import Goal
-from evaluation.milestones import Milestone
+from evaluation.ram_milestones import Milestone
 from evaluation.runner import Budgets, run
 
 REACH_END = Goal("reach-end", "Walk to the far right.", {"x": 9})

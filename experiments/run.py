@@ -20,7 +20,6 @@ from agents.models import ChatModel, OllamaChat
 from agents.retrieval import MemoryParams
 from environments.protocol import Environment, ObservationMode
 from evaluation.goals import goal_from_dict
-from evaluation.milestones import FIRERED_MILESTONES
 from evaluation.runner import Budgets, run
 
 
@@ -329,7 +328,11 @@ def main() -> None:
     env = make_environment(spec["environment"])
     goal = goal_from_dict(spec["goal"])
     run_dir = args.run_dir or Path("runs") / f"{time.strftime('%Y%m%d-%H%M%S')}-{goal.task_id}-{player.name}"
-    milestones = FIRERED_MILESTONES if spec["environment"]["name"] == "firered" else None
+    milestones = None
+    if spec["environment"]["name"] == "firered":
+        from experiments.ram_milestones import FIRERED_MILESTONES  # lazy: pulls in the FireRed adapter
+
+        milestones = FIRERED_MILESTONES
     results = run(
         run_dir=run_dir,
         env=env,

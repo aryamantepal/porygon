@@ -12,8 +12,9 @@ from environments.pokemon_firered import FireRedConfig, FireRedEnv
 from environments.pokemon_firered import ram_state, symbols as sym
 from environments.pokemon_firered.emulator import Emulator
 from environments.protocol import ObservationMode, Press
-from evaluation.milestones import FIRERED_MILESTONES, MT_MOON_MAPS, OrderedMilestoneGrader, StallDetector
-from experiments.ram_milestones import main, render_markdown, run_split, write_comparison
+from environments.pokemon_firered.milestones import MT_MOON_MAPS
+from evaluation.ram_milestones import OrderedMilestoneGrader, StallDetector
+from experiments.ram_milestones import FIRERED_MILESTONES, main, render_markdown, run_split, write_comparison
 from tests.fake_gba import FakeGBA
 
 SYMBOLS = sym.TABLES[("BPRE", 0)]

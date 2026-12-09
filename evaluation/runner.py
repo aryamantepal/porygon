@@ -25,7 +25,7 @@ from agents.models import ModelCall
 from agents.protocol import Decision, Player, TrialOutcome
 from environments.protocol import Environment, Observation
 from evaluation.goals import Chain, Goal, Level
-from evaluation.milestones import Milestone, OrderedMilestoneGrader
+from evaluation.ram_milestones import Milestone, OrderedMilestoneGrader
 
 
 @dataclass(frozen=True)
@@ -58,7 +58,7 @@ class TrialResult:
     # Chains only; None (and left out of the logs) for a plain goal.
     levels_reached: int | None = None  # levels met, in order
     levels: list[dict[str, Any]] | None = None  # per level: task_id, met, steps, decisions, model_calls, tokens, reason
-    # RAM-milestone grading (evaluation/milestones.py), when the caller passes milestones and the
+    # RAM-milestone grading (evaluation/ram_milestones.py), when the caller passes milestones and the
     # environment exposes `ram_state`; None (and left out of the logs) otherwise.
     milestones: dict[str, Any] | None = None
 
@@ -85,7 +85,7 @@ def run(
     level whose step budget runs out. Budgets other than a level's own are the
     trial's. A trial succeeds when every level is met.
 
-    `milestones` (evaluation/milestones.py) are graded in order from the adapter's
+    `milestones` (evaluation/ram_milestones.py) are graded in order from the adapter's
     `ram_state()` after every step, when the environment exposes one; the report lands
     in the trial's outcome and the met milestones in its logs. None grades nothing.
     """

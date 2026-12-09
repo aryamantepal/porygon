@@ -1,4 +1,6 @@
-"""Ordered milestone grading over RAM-state snapshots, plus repeated-tile stall detection.
+"""Ordered, online milestone grading over ram_state snapshots, plus repeated-tile stall detection.
+
+Unlike evaluation/ladder.py (order-free, post-hoc), the frontier here advances in order as snapshots arrive.
 
 A milestone chain is graded in order: the frontier advances only when the
 current milestone's predicate holds at an observed snapshot, so a later
@@ -102,18 +104,3 @@ class StallDetector:
         self._step += 1
         return self.stalled
 
-
-# The FireRed chain, Starter -> Oak's Parcel -> Brock -> Mt. Moon -> Misty -> Surge.
-# Badge bit i is badge i in the adapter's badge list (Brock 0, Misty 1, Surge 2).
-# Mt. Moon is map group 1, maps 1-3 (1F/B1F/B2F; 1.0 is Viridian Forest) in
-# pret/pokefirered's map groups — the same numbering experiments/saves.md records.
-MT_MOON_MAPS = frozenset({(1, 1), (1, 2), (1, 3)})
-
-FIRERED_MILESTONES: tuple[Milestone, ...] = (
-    Milestone("starter", lambda s: bool(s["events"]["got_starter"]) or len(s["party"]) > 0),
-    Milestone("oaks_parcel", lambda s: bool(s["events"]["got_pokedex"])),
-    Milestone("brock", lambda s: bool(s["badges"] & 0b001)),
-    Milestone("mt_moon", lambda s: (s["map"][0], s["map"][1]) in MT_MOON_MAPS),
-    Milestone("misty", lambda s: bool(s["badges"] & 0b010)),
-    Milestone("surge", lambda s: bool(s["badges"] & 0b100)),
-)
