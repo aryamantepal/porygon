@@ -1,9 +1,8 @@
 """Deterministic tile-grid navigation over the role snapshot's collision grid.
 
 The grid a planner walks on is `state["grid"]` from the role snapshot
-(environments/roles.py). For FireRed that grid is the map's RAM collision cells
-read by the adapter (backup_map_layout's collision bits), so the routes here are
-planned over the game's own collision map -- but this module never touches the
+(environments/roles.py). An adapter may fill that grid from the game's own
+collision data, so the routes here are planned over the real map -- but this module never touches the
 emulator, game memory, or a save; it reads only the snapshot, like every agent.
 
 Two interchangeable planners, both deterministic (same grid, start, goal, and

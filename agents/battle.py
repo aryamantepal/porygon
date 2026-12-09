@@ -14,12 +14,10 @@ from collections.abc import Mapping
 from typing import Any
 
 HEAL_BELOW_PCT = 25.0  # use a healing item when the active Pokémon is below this HP%
-HEAL_PREFERENCE = ("full_restore", "max_potion", "hyper_potion", "super_potion", "potion")
-STATUS_HEALS = ("full_heal", "antidote", "burn_heal", "ice_heal", "awakening", "parlyz_heal")
 
 
 def _items(inventory: Mapping[str, Any] | None) -> list[dict[str, Any]]:
-    """The bag as a flat list of {"pocket", "id", "name", "count"}."""
+    """The bag as a flat list of {"pocket", "id", "name", "count", "role"?, "strength"?}."""
     out = []
     if not isinstance(inventory, Mapping):
         return out
@@ -33,6 +31,11 @@ def _items(inventory: Mapping[str, Any] | None) -> list[dict[str, Any]]:
             if isinstance(slot, Mapping) and slot.get("name"):
                 out.append({"pocket": pocket, **slot})
     return out
+
+
+def _of_role(items: list[dict[str, Any]], role: str) -> list[dict[str, Any]]:
+    """Items tagged with `role` by the adapter, strongest first (ties keep bag order)."""
+    return sorted((i for i in items if i.get("role") == role), key=lambda i: -(i.get("strength") or 0))
 
 
 def _usable(options: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
@@ -57,28 +60,26 @@ def best_move(battle: Mapping[str, Any]) -> Mapping[str, Any] | None:
 
 
 def plan_item(battle: Mapping[str, Any], inventory: Mapping[str, Any] | None, goal: str = "defeat") -> dict[str, Any] | None:
-    """The bag item worth using now: a ball when catching, a status heal when afflicted, a heal when badly hurt."""
+    """The bag item worth using now: a catch item when catching, a status cure when afflicted, an HP heal when badly hurt."""
     items = [i for i in _items(inventory) if i.get("count", 0) > 0]
     if not items:
         return None
     opponent = battle.get("opponent", {})
     if goal == "catch" and opponent.get("catchable", True):
-        balls = [i for i in items if i["name"].endswith("_ball")]
+        balls = _of_role(items, "catch")
         if balls:
-            return min(balls, key=lambda i: i["id"])  # the lower id is the stronger ball
+            return balls[0]
     active = battle.get("active", {})
     status = active.get("status") or []
     if status:
-        for name in STATUS_HEALS:
-            found = next((i for i in items if i["name"] == name), None)
-            if found:
-                return found
+        cures = _of_role(items, "cure_status")
+        if cures:
+            return cures[0]
     hp_pct = active.get("hp_pct")
     if hp_pct is not None and hp_pct <= HEAL_BELOW_PCT:
-        for name in HEAL_PREFERENCE:
-            found = next((i for i in items if i["name"] == name), None)
-            if found:
-                return found
+        heals = _of_role(items, "heal_hp")
+        if heals:
+            return heals[0]
     return None
 
 

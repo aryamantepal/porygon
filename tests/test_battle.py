@@ -180,8 +180,8 @@ def test_decoder_reads_the_bag_pockets(memory, symbols):
     memory.poke(block + 0x0310 + 4, struct.pack("<HH", 0, 0))  # empty slot: skipped
     memory.poke(block + 0x0430, struct.pack("<HH", POKE_BALL, 5))  # poke_balls pocket, slot 0
     pockets = BattleDecoder(memory.read, symbols).inventory(block)
-    assert pockets["items"] == [{"id": POTION, "name": "potion", "count": 3}]
-    assert pockets["poke_balls"] == [{"id": POKE_BALL, "name": "poke_ball", "count": 5}]
+    assert pockets["items"] == [{"id": POTION, "name": "potion", "role": "heal_hp", "strength": 20, "count": 3}]
+    assert pockets["poke_balls"] == [{"id": POKE_BALL, "name": "poke_ball", "role": "catch", "strength": 9, "count": 5}]
     assert pockets["key_items"] == [] and pockets["berries"] == []
 
 
@@ -272,8 +272,8 @@ def test_trainer_battles_offer_no_run_and_no_catch(tmp_path):
 def test_adapter_state_exposes_the_inventory(tmp_path):
     env, _ = make_battle_env(tmp_path)
     inventory = env.observe().state["inventory"]
-    assert inventory["items"] == [{"id": POTION, "name": "potion", "count": 2}]
-    assert inventory["poke_balls"] == [{"id": POKE_BALL, "name": "poke_ball", "count": 5}]
+    assert inventory["items"] == [{"id": POTION, "name": "potion", "role": "heal_hp", "strength": 20, "count": 2}]
+    assert inventory["poke_balls"] == [{"id": POKE_BALL, "name": "poke_ball", "role": "catch", "strength": 9, "count": 5}]
 
 
 # The deterministic helpers over plain snapshots
@@ -317,7 +317,7 @@ def test_choose_option_defaults_to_the_grounded_move_with_its_keys():
 
 
 def test_choose_option_catch_uses_a_ball_from_the_bag():
-    inventory = {"pockets": {"poke_balls": [{"id": POKE_BALL, "name": "poke_ball", "count": 5}], "items": [{"id": POTION, "name": "potion", "count": 1}]}}
+    inventory = {"pockets": {"poke_balls": [{"id": POKE_BALL, "name": "poke_ball", "role": "catch", "strength": 9, "count": 5}], "items": [{"id": POTION, "name": "potion", "role": "heal_hp", "strength": 20, "count": 1}]}}
     state = snapshot([
         {"id": "tackle", "kind": "attack", "power": 35, "uses_left": 35, "effectiveness": 1.0},
         {"id": "bag", "kind": "item", "keys": ["RIGHT", "A"]},
@@ -337,7 +337,7 @@ def test_choose_option_catch_never_picks_a_knockout_move():
 
 
 def test_choose_option_heals_when_badly_hurt_and_a_potion_is_in_the_bag():
-    inventory = {"pockets": {"items": [{"id": POTION, "name": "potion", "count": 2}]}}
+    inventory = {"pockets": {"items": [{"id": POTION, "name": "potion", "role": "heal_hp", "strength": 20, "count": 2}]}}
     state = snapshot(
         [{"id": "tackle", "kind": "attack", "power": 35, "uses_left": 35, "effectiveness": 1.0},
          {"id": "bag", "kind": "item", "keys": ["RIGHT", "A"]}],
@@ -350,7 +350,7 @@ def test_choose_option_heals_when_badly_hurt_and_a_potion_is_in_the_bag():
 
 
 def test_choose_option_uses_a_status_heal_when_afflicted():
-    inventory = {"pockets": {"items": [{"id": PARLYZ_HEAL, "name": "parlyz_heal", "count": 1}]}}
+    inventory = {"pockets": {"items": [{"id": PARLYZ_HEAL, "name": "parlyz_heal", "role": "cure_status", "strength": 1, "count": 1}]}}
     state = snapshot(
         [{"id": "tackle", "kind": "attack", "power": 35, "uses_left": 35, "effectiveness": 1.0},
          {"id": "bag", "kind": "item", "keys": ["RIGHT", "A"]}],
@@ -370,7 +370,7 @@ def test_choose_option_without_options_or_uses_confirms():
 
 
 def test_choose_option_is_deterministic():
-    inventory = {"pockets": {"poke_balls": [{"id": POKE_BALL, "name": "poke_ball", "count": 1}]}}
+    inventory = {"pockets": {"poke_balls": [{"id": POKE_BALL, "name": "poke_ball", "role": "catch", "strength": 9, "count": 1}]}}
     state = snapshot([
         {"id": "tackle", "kind": "attack", "power": 35, "uses_left": 35, "effectiveness": 1.0},
         {"id": "watergun", "kind": "attack", "power": 40, "uses_left": 15, "effectiveness": 2.0},

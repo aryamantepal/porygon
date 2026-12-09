@@ -38,7 +38,9 @@ them missing.
                with one the adapter cannot describe further
     inventory  {pocket name: [{"id", "name", "count"}, ...]} the bag's pockets, each slot
                that holds something (an adapter may use other shapes; the fields a
-               harness needs are the item's name and how many it has)
+               harness needs are the item's name and how many it has); a slot may
+               also carry "role" ("catch" | "heal_hp" | "cure_status") and "strength"
+               (an int; higher is the better pick within a role)
     battle     while context is "battle":
                  {"options": [{"id", "kind", "uses_left"?, "power"?, "keys"?}], "cursor": int,
                   "opponent": {"hp", "max_hp", "catchable"?}}

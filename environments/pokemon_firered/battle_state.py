@@ -77,6 +77,20 @@ ITEM_NAMES = {
     22: "super_potion", 23: "full_heal", 24: "revive", 25: "max_revive",
 }
 
+# Game-agnostic bag roles: name -> (role, strength); a higher strength is the better pick.
+# "catch" strength ranks balls (master first); "heal_hp" is roughly the HP restored;
+# "cure_status" ranks all-purpose cures above single-status ones.
+ITEM_ROLES = {
+    "master_ball": ("catch", 12), "ultra_ball": ("catch", 11), "great_ball": ("catch", 10),
+    "poke_ball": ("catch", 9), "safari_ball": ("catch", 8), "net_ball": ("catch", 7),
+    "dive_ball": ("catch", 6), "nest_ball": ("catch", 5), "repeat_ball": ("catch", 4),
+    "timer_ball": ("catch", 3), "luxury_ball": ("catch", 2), "premier_ball": ("catch", 1),
+    "potion": ("heal_hp", 20), "super_potion": ("heal_hp", 50), "hyper_potion": ("heal_hp", 200),
+    "max_potion": ("heal_hp", 999), "full_restore": ("heal_hp", 1000),
+    "antidote": ("cure_status", 1), "burn_heal": ("cure_status", 1), "ice_heal": ("cure_status", 1),
+    "awakening": ("cure_status", 1), "parlyz_heal": ("cure_status", 1), "full_heal": ("cure_status", 2),
+}
+
 
 def species_name(species: int) -> str:
     return SPECIES_NAMES[species] if 0 <= species < len(SPECIES_NAMES) else f"#{species}"
@@ -179,7 +193,7 @@ class BattleDecoder:
         return {"active": active, "opponent": opponent}
 
     def inventory(self, save_block1: int) -> dict[str, list[dict[str, Any]]]:
-        """The bag's pockets: each a list of {"id", "name", "count"} for the slots that hold something."""
+        """The bag's pockets: each a list of {"id", "name", "count", "role"?, "strength"?} for the slots that hold something."""
         pockets: dict[str, list[dict[str, Any]]] = {}
         for name, (offset, count) in sym.SB1_BAG_POCKETS.items():
             base = save_block1 + offset
@@ -187,7 +201,11 @@ class BattleDecoder:
             for slot in range(count):
                 item_id, quantity = struct.unpack_from("<HH", self._read(base + slot * sym.ITEM_SLOT_SIZE, sym.ITEM_SLOT_SIZE))
                 if item_id:
-                    slots.append({"id": item_id, "name": item_name(item_id), "count": quantity})
+                    item = item_name(item_id)
+                    entry = {"id": item_id, "name": item, "count": quantity}
+                    if item in ITEM_ROLES:
+                        entry["role"], entry["strength"] = ITEM_ROLES[item]
+                    slots.append(entry)
             pockets[name] = slots
         return pockets
 
