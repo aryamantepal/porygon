@@ -1,0 +1,81 @@
+{
+  "environment": {
+    "name": "firered",
+    "rom": "roms/firered.gba",
+    "state": "saves/start.state",
+    "mode": "structured",
+    "door_kinds": true
+  },
+  "agent": {
+    "name": "reflexion",
+    "reasoning_label": "Plan",
+    "history_turns": 10,
+    "reflections": true,
+    "memory_size": 3,
+    "insights": true,
+    "action_interface": "tools",
+    "specialists": true
+  },
+  "model": {
+    "provider": "claude_code",
+    "id": "opus",
+    "effort": "medium",
+    "fast_effort": "low"
+  },
+  "goal": {
+    "task_id": "firered-starter-chain",
+    "chain": [
+      {
+        "task_id": "firered-downstairs",
+        "text": "Leave your bedroom by going down the stairs.",
+        "success": {
+          "map": [
+            4,
+            0
+          ]
+        },
+        "max_steps": 60
+      },
+      {
+        "task_id": "firered-leave-house",
+        "text": "Leave the house and step outside.",
+        "success": {
+          "map": [
+            3,
+            0
+          ]
+        },
+        "max_steps": 60,
+        "note": "Pallet Town; read from get_progress() two steps south of saves/route1.state."
+      },
+      {
+        "task_id": "firered-starter",
+        "text": "Get your first Pok\u00e9mon.",
+        "success": {
+          "party_count": 1
+        },
+        "max_steps": 400,
+        "note": "party_count from get_progress(): 0 on saves/start.state, 1 on saves/battle.state (Oak's lab)."
+      },
+      {
+        "task_id": "firered-reach-route-1",
+        "text": "Follow the road north out of town to the first route.",
+        "success": {
+          "map": [
+            3,
+            19
+          ]
+        },
+        "max_steps": 600,
+        "note": "Route 1; read from get_progress() on saves/route1.state. Budget 600: Claude's own play took 413 steps from the starter to Route 1, rival battle included; 120 was too short."
+      }
+    ]
+  },
+  "budgets": {
+    "max_steps": 1200,
+    "max_decisions": 2400,
+    "max_model_calls": 1500,
+    "max_error_streak": 5
+  },
+  "trials": 2
+}

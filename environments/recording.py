@@ -46,6 +46,7 @@ class RecordingEnvironment:
                 "action": asdict(action),
                 "frames_advanced": result.frames_advanced,
                 "wall_seconds": result.wall_seconds,
+                **({"info": dict(result.info)} if result.info else {}),
                 **self._observation(result.observation),
             }
         )

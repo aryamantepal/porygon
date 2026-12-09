@@ -1,0 +1,341 @@
+{
+  "format": "porygon-replay",
+  "version": 1,
+  "run": {
+    "game": "gridworld",
+    "agent": "react",
+    "model": "synthetic-gridworld-v1",
+    "config_hash": "fb26003598e43fe39445feaf622257da27e0490003624ca5ce8e51d2419d8c24",
+    "trial": 0,
+    "outcome": {
+      "success": true,
+      "reason": "goal_met",
+      "steps": 19,
+      "decisions": 19,
+      "invalid_decisions": 0,
+      "model_calls": 19,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "wall_seconds": 0.010152422000032857,
+      "frames": 19,
+      "final_progress": {
+        "map": "town",
+        "position": [
+          7,
+          4
+        ],
+        "talked": true,
+        "caught": true,
+        "milestone": true
+      }
+    },
+    "task_id": "gridworld-milestone",
+    "goal": "Talk to the person in the house, explore town, and reach the milestone."
+  },
+  "steps": [
+    {
+      "i": 0,
+      "frame": "frames/000000.webp",
+      "action": "RIGHT",
+      "reasoning": "I am in the house at [1, 1]. The person is at [3, 2] and the door to town is at [3, 4]. Moving right toward the person.",
+      "progress": {
+        "map": "house",
+        "position": [
+          2,
+          1
+        ],
+        "talked": false,
+        "caught": false,
+        "milestone": false
+      }
+    },
+    {
+      "i": 1,
+      "frame": "frames/000000.webp",
+      "action": "UP",
+      "reasoning": "Checking the north tile first to map the top wall.",
+      "progress": {
+        "map": "house",
+        "position": [
+          2,
+          1
+        ],
+        "talked": false,
+        "caught": false,
+        "milestone": false
+      }
+    },
+    {
+      "i": 2,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "North is blocked by a wall, so my position stayed [2, 1]. Moving south to line up with the person at [3, 2].",
+      "progress": {
+        "map": "house",
+        "position": [
+          2,
+          2
+        ],
+        "talked": false,
+        "caught": false,
+        "milestone": false
+      }
+    },
+    {
+      "i": 3,
+      "frame": "frames/000002.webp",
+      "action": "RIGHT",
+      "reasoning": "The person stands directly to my right at [3, 2], but I am facing DOWN. Pressing RIGHT turns me to face them.",
+      "progress": {
+        "map": "house",
+        "position": [
+          2,
+          2
+        ],
+        "talked": false,
+        "caught": false,
+        "milestone": false
+      }
+    },
+    {
+      "i": 4,
+      "frame": "frames/000002.webp",
+      "action": "A",
+      "reasoning": "Now facing the person at [3, 2]. Pressing A to talk and learn where the milestone is.",
+      "progress": {
+        "map": "house",
+        "position": [
+          2,
+          2
+        ],
+        "talked": true,
+        "caught": false,
+        "milestone": false
+      }
+    },
+    {
+      "i": 5,
+      "frame": "frames/000002.webp",
+      "action": "A",
+      "reasoning": "The person says the milestone is in the southeast corner of town, past the tall grass. Closing the dialogue.",
+      "progress": {
+        "map": "house",
+        "position": [
+          2,
+          2
+        ],
+        "talked": true,
+        "caught": false,
+        "milestone": false
+      }
+    },
+    {
+      "i": 6,
+      "frame": "frames/000006.webp",
+      "action": "DOWN",
+      "reasoning": "Heading south toward the door at [3, 4] to leave the house.",
+      "progress": {
+        "map": "house",
+        "position": [
+          2,
+          3
+        ],
+        "talked": true,
+        "caught": false,
+        "milestone": false
+      }
+    },
+    {
+      "i": 7,
+      "frame": "frames/000007.webp",
+      "action": "RIGHT",
+      "reasoning": "Stepping east to align with the door column x = 3.",
+      "progress": {
+        "map": "house",
+        "position": [
+          3,
+          3
+        ],
+        "talked": true,
+        "caught": false,
+        "milestone": false
+      }
+    },
+    {
+      "i": 8,
+      "frame": "frames/000008.webp",
+      "action": "DOWN",
+      "reasoning": "Walking through the door at [3, 4] to enter town.",
+      "progress": {
+        "map": "town",
+        "position": [
+          4,
+          2
+        ],
+        "talked": true,
+        "caught": false,
+        "milestone": false
+      }
+    },
+    {
+      "i": 9,
+      "frame": "frames/000009.webp",
+      "action": "DOWN",
+      "reasoning": "Entered town at [4, 2]. The milestone is southeast at [7, 4] beyond the grass. Stepping south into the grass.",
+      "progress": {
+        "map": "town",
+        "position": [
+          4,
+          3
+        ],
+        "talked": true,
+        "caught": false,
+        "milestone": false
+      }
+    },
+    {
+      "i": 10,
+      "frame": "frames/000009.webp",
+      "action": "A",
+      "reasoning": "A wild creature appeared in the tall grass (HP 3/3)! Using Tackle to weaken it before catching.",
+      "progress": {
+        "map": "town",
+        "position": [
+          4,
+          3
+        ],
+        "talked": true,
+        "caught": false,
+        "milestone": false
+      }
+    },
+    {
+      "i": 11,
+      "frame": "frames/000009.webp",
+      "action": "A",
+      "reasoning": "Wild creature is at 2/3 HP. Using Tackle once more so it drops to 1 HP.",
+      "progress": {
+        "map": "town",
+        "position": [
+          4,
+          3
+        ],
+        "talked": true,
+        "caught": false,
+        "milestone": false
+      }
+    },
+    {
+      "i": 12,
+      "frame": "frames/000009.webp",
+      "action": "DOWN",
+      "reasoning": "Wild creature is at 1/3 HP and catchable. Moving the battle cursor down toward the Ball option.",
+      "progress": {
+        "map": "town",
+        "position": [
+          4,
+          3
+        ],
+        "talked": true,
+        "caught": false,
+        "milestone": false
+      }
+    },
+    {
+      "i": 13,
+      "frame": "frames/000009.webp",
+      "action": "DOWN",
+      "reasoning": "Moving the battle cursor down one more slot to select Ball.",
+      "progress": {
+        "map": "town",
+        "position": [
+          4,
+          3
+        ],
+        "talked": true,
+        "caught": false,
+        "milestone": false
+      }
+    },
+    {
+      "i": 14,
+      "frame": "frames/000009.webp",
+      "action": "A",
+      "reasoning": "Cursor is on Ball with the creature at 1 HP. Throwing the Ball to catch it!",
+      "progress": {
+        "map": "town",
+        "position": [
+          4,
+          3
+        ],
+        "talked": true,
+        "caught": true,
+        "milestone": false
+      }
+    },
+    {
+      "i": 15,
+      "frame": "frames/000015.webp",
+      "action": "RIGHT",
+      "reasoning": "Caught the creature and exited battle at [4, 3]. Heading east toward the milestone at [7, 4].",
+      "progress": {
+        "map": "town",
+        "position": [
+          5,
+          3
+        ],
+        "talked": true,
+        "caught": true,
+        "milestone": false
+      }
+    },
+    {
+      "i": 16,
+      "frame": "frames/000016.webp",
+      "action": "RIGHT",
+      "reasoning": "Continuing east across the grass to [6, 3].",
+      "progress": {
+        "map": "town",
+        "position": [
+          6,
+          3
+        ],
+        "talked": true,
+        "caught": true,
+        "milestone": false
+      }
+    },
+    {
+      "i": 17,
+      "frame": "frames/000017.webp",
+      "action": "RIGHT",
+      "reasoning": "One more step east to align with column x = 7 above the milestone.",
+      "progress": {
+        "map": "town",
+        "position": [
+          7,
+          3
+        ],
+        "talked": true,
+        "caught": true,
+        "milestone": false
+      }
+    },
+    {
+      "i": 18,
+      "frame": "frames/000018.webp",
+      "action": "DOWN",
+      "reasoning": "Stepping south onto the golden milestone tile at [7, 4]!",
+      "progress": {
+        "map": "town",
+        "position": [
+          7,
+          4
+        ],
+        "talked": true,
+        "caught": true,
+        "milestone": true
+      }
+    }
+  ]
+}
