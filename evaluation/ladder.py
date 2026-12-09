@@ -1,7 +1,7 @@
 """Milestone ladders: how far each trial got, scored after the fact from the progress the runner logged.
 
     uv run python -m evaluation.ladder runs/a6-* --ladder experiments/ladders/firered.json
-    uv run python -m evaluation.ladder runs/a6-* --ladder experiments/ladders/firered.json --markdown
+    uv run python -m evaluation.ladder runs/a6-* --ladder experiments/ladders/firered.json --markdown --svg calls.svg --x calls
 
 A ladder is an ordered list of milestones. Each is a `Goal` whose success condition is matched against
 `get_progress()` exactly as a goal is (`Goal.is_met`). A trial reaches a milestone at the first logged progress
@@ -15,7 +15,9 @@ ROM and no model, works on a trial that has no `outcome.json`, and knows nothing
 from __future__ import annotations
 
 import argparse
+import html
 import json
+import math
 import statistics
 import sys
 from collections.abc import Iterable, Iterator, Mapping, Sequence
@@ -292,6 +294,151 @@ def table(rows: Sequence[Mapping[str, Any]], ladder: Ladder, *, markdown: bool =
     return "\n".join([*lines, "", *notes])
 
 
+# SVG: stdlib only
+
+# Categorical colors in a fixed, colorblind-checked order (light, then dark surface). They are never cycled:
+# past eight runs the chart splits into panels of eight that share both axes.
+_LIGHT = ("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647")
+_DARK = ("#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263")
+_CHROME = {  # name: (light, dark)
+    "surface": ("#ffffff", "#191919"), "ink": ("#191919", "#efefef"), "ink-2": ("#666666", "#9c9c9c"),
+    "grid": ("#e7e7e7", "#303030"), "axis": ("#c2c2c2", "#474747"),
+}
+_X_TITLES = {"presses": "presses (environment steps)", "calls": "model calls", "tokens": "tokens (prompt + completion)"}
+_W, _LEFT, _RIGHT, _TOP, _PLOT_H, _ROW = 760, 64, 24, 64, 240, 18
+
+
+def _style() -> str:
+    def block(mode: int) -> str:
+        names = {**{name: pair[mode] for name, pair in _CHROME.items()}, **{f"s{i}": pair[mode] for i, pair in enumerate(zip(_LIGHT, _DARK))}}
+        return "svg { " + " ".join(f"--{name}: {color};" for name, color in names.items()) + " }"
+
+    # Each rule names the light color first, so a renderer without CSS variables still draws the light chart.
+    rules = [
+        block(0), "@media (prefers-color-scheme: dark) { " + block(1) + " }",
+        ".bg { fill: #ffffff; fill: var(--surface); }",
+        "text { fill: #666666; fill: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }",
+        ".title { fill: #191919; fill: var(--ink); font-size: 14px; font-weight: 600; }",
+        ".grid { stroke: #e7e7e7; stroke: var(--grid); stroke-width: 1; }",
+        ".axis { stroke: #c2c2c2; stroke: var(--axis); stroke-width: 1; }",
+        ".line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }",
+        ".band { stroke: none; fill-opacity: 0.12; }",
+        ".dot { stroke: #ffffff; stroke: var(--surface); stroke-width: 2; }",
+    ]
+    for i, color in enumerate(_LIGHT):
+        rules += [f".s{i} {{ stroke: {color}; stroke: var(--s{i}); }}", f".f{i} {{ fill: {color}; fill: var(--s{i}); }}"]
+    return "\n".join(rules)
+
+
+def _ticks(top: float, count: int = 5) -> list[float]:
+    if top <= 0:
+        return [0]
+    raw = top / count
+    magnitude = 10 ** math.floor(math.log10(raw))
+    step = max(1, next(m * magnitude for m in (1, 2, 5, 10) if m * magnitude >= raw))  # presses, calls, tokens are counts
+    return [i * step for i in range(int(top / step + 1e-9) + 1)]
+
+
+def _tick_label(value: float) -> str:
+    for size, suffix in ((1e6, "M"), (1e4, "K")):
+        if abs(value) >= size:
+            return f"{value / (1e3 if suffix == 'K' else size):g}{suffix}"
+    return f"{value:,g}"
+
+
+def curve(row: Mapping[str, Any], total: int, axis: str) -> tuple[float, list[tuple[float, float, float, float]]]:
+    """A `summarize` row as a curve: its x extent (the run's budget on `axis`, or the most any trial spent if that is
+    more or there is no budget) and, at 0 and at every first reach, (x, mean, min, max) of the fraction of the
+    ladder reached across trials. Each value holds until the next x."""
+    trials = row["trials"]
+    extent = max([row["budget"][axis] or 0, *(t["spent"][axis] for t in trials)])
+    xs = sorted({0, extent, *(hit[axis] for t in trials for hit in t["reached"].values() if hit)})
+    points = []
+    for x in xs:
+        values = [sum(1 for hit in t["reached"].values() if hit and hit[axis] <= x) / total for t in trials]
+        points.append((x, statistics.mean(values), min(values), max(values)))
+    return extent, points
+
+
+def svg(rows: Sequence[Mapping[str, Any]], ladder: Ladder, axis: str = "presses") -> str:
+    """Mean fraction of the ladder reached vs `axis` (line), min to max across trials (band), one line per run."""
+    total = len(ladder.ids)
+    curves = [(row, *curve(row, total, axis)) for row in rows if row["trials"]]
+    x_top = max([1, *(extent for _, extent, _ in curves)])
+    plot_w = _W - _LEFT - _RIGHT
+    panels = [curves[i : i + len(_LIGHT)] for i in range(0, len(curves), len(_LIGHT))] or [[]]
+    y_ticks = list(range(total + 1)) if total <= 10 else [t for t in _ticks(total) if t <= total]
+    captions = [
+        "Line: mean over trials. Band: lowest to highest trial.",
+        "Dot: the run's budget, or the most any trial spent when that is more or there is no budget.",
+    ]
+    if curves and not any(extent for _, extent, _ in curves):
+        captions.append(f"No run here used any {_X_TITLES[axis].split(' (')[0]}, so every line is a single point at 0.")
+    parts, top = [], 0
+    for number, panel in enumerate(panels, 1):
+        plot_top = top + _TOP + 16 * (len(captions) - 1)  # room for every caption line
+        legend_top = plot_top + _PLOT_H + 64
+
+        def sx(x: float) -> float:
+            return _LEFT + x / x_top * plot_w
+
+        def sy(fraction: float) -> float:
+            return plot_top + (1 - fraction) * _PLOT_H
+
+        of = f" ({number} of {len(panels)})" if len(panels) > 1 else ""
+        parts.append(f'<text class="title" x="{_LEFT}" y="{top + 24}">{html.escape(ladder.name)} ladder: fraction reached vs {axis}{of}</text>')
+        parts += [f'<text x="{_LEFT}" y="{top + 44 + 16 * i}">{html.escape(caption)}</text>' for i, caption in enumerate(captions)]
+        for tick in y_ticks:
+            y = sy(tick / total)
+            label = f"{tick / total:.2f}".rstrip("0").rstrip(".")
+            parts += [f'<line class="grid" x1="{_LEFT}" x2="{_W - _RIGHT}" y1="{y:.1f}" y2="{y:.1f}"/>', f'<text x="{_LEFT - 8}" y="{y + 4:.1f}" text-anchor="end">{label}</text>']
+        for tick in _ticks(x_top):
+            parts.append(f'<text x="{sx(tick):.1f}" y="{plot_top + _PLOT_H + 18}" text-anchor="middle">{_tick_label(tick)}</text>')
+        parts += [
+            f'<line class="axis" x1="{_LEFT}" x2="{_W - _RIGHT}" y1="{plot_top + _PLOT_H}" y2="{plot_top + _PLOT_H}"/>',
+            f'<text x="{_LEFT + plot_w / 2:.1f}" y="{plot_top + _PLOT_H + 38}" text-anchor="middle">{_X_TITLES[axis]}</text>',
+            f'<text x="16" y="{plot_top + _PLOT_H / 2:.1f}" text-anchor="middle" transform="rotate(-90 16 {plot_top + _PLOT_H / 2:.1f})">fraction of the {total} milestones reached</text>',
+        ]
+        bands, lines, dots, legend = [], [], [], []  # drawn in that order, so no band covers another run's line
+        for slot, (row, extent, points) in enumerate(panel):
+
+            def steps(column: int) -> list[str]:
+                coords = []
+                for i, point in enumerate(points):
+                    end = points[i + 1][0] if i + 1 < len(points) else extent
+                    coords += [f"{sx(point[0]):.1f},{sy(point[column]):.1f}", f"{sx(end):.1f},{sy(point[column]):.1f}"]
+                return coords
+
+            last = points[-1]
+            label = html.escape(
+                f"{row['run']}: {len(row['trials'])} trials, {last[1] * total:.2f} of {total} milestones on average "
+                f"({last[2] * total:g} to {last[3] * total:g}), score {row['score']:.2f}, auc {row['auc']:.2f}"
+            )
+            bands.append(f'<path class="band f{slot}" d="M{" L".join(steps(3) + steps(2)[::-1])} Z"><title>{label}</title></path>')
+            lines.append(f'<path class="line s{slot}" d="M{" L".join(steps(1))}"><title>{label}</title></path>')
+            dots.append(f'<circle class="dot f{slot}" cx="{sx(extent):.1f}" cy="{sy(last[1]):.1f}" r="4"><title>{label}</title></circle>')
+            y = legend_top + slot * _ROW
+            legend += [
+                f'<line class="line s{slot}" x1="{_LEFT}" x2="{_LEFT + 20}" y1="{y}" y2="{y}"/>',
+                f'<text x="{_LEFT + 28}" y="{y + 4}">{html.escape(row["run"])} ({len(row["trials"])} trials)</text>',
+            ]
+        parts += bands + lines + dots + legend
+        top = legend_top + max(1, len(panel)) * _ROW + 8
+    names = ", ".join(row["run"] for row, _, _ in curves) or "no trials"
+    return "\n".join(
+        [
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="{_W}" height="{top}" viewBox="0 0 {_W} {top}" role="img" '
+            "font-family=\"system-ui, -apple-system, 'Segoe UI', sans-serif\">",
+            f"<title>{html.escape(ladder.name)} ladder: fraction reached vs {axis}</title>",
+            f"<desc>{html.escape(names)}</desc>",
+            f"<style>\n{_style()}\n</style>",
+            f'<rect class="bg" width="{_W}" height="{top}"/>',
+            *parts,
+            "</svg>",
+        ]
+    ) + "\n"
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m evaluation.ladder", description=__doc__.split("\n\n")[0])
     parser.add_argument("runs", nargs="+", type=Path, help="run directories, e.g. runs/a6-*; other paths are skipped")
@@ -299,6 +446,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     form = parser.add_mutually_exclusive_group()
     form.add_argument("--json", action="store_true", help="every run with each trial's first reaches and score")
     form.add_argument("--markdown", action="store_true", help="a Markdown table instead of aligned text")
+    parser.add_argument("--svg", type=Path, help="write the fraction of the ladder reached vs --x to this file, one line per run")
+    parser.add_argument("--x", choices=AXES, default="presses", help="the SVG's x axis (default presses); the table and the score always use presses")
     args = parser.parse_args(argv)
     ladder = Ladder.load(args.ladder)
     paths = sorted(set(args.runs), key=lambda path: path.name)
@@ -309,6 +458,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         print(f"skipped {len(paths) - len(runs)} paths that are not run directories", file=sys.stderr)
     rows = [summarize(load_run(path), ladder) for path in runs]
     print(json.dumps(rows, indent=2) if args.json else table(rows, ladder, markdown=args.markdown))
+    if args.svg:
+        args.svg.write_text(svg(rows, ladder, args.x))
+        print(f"wrote {args.svg}", file=sys.stderr)
 
 
 if __name__ == "__main__":

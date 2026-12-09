@@ -4,10 +4,10 @@ When every trial of every run fails its goal, success cannot tell the architectu
 
 ```sh
 uv run python -m evaluation.ladder runs/a6-* --ladder experiments/ladders/firered.json
-uv run python -m evaluation.ladder runs/a6-* --ladder experiments/ladders/firered.json --markdown
+uv run python -m evaluation.ladder runs/a6-* --ladder experiments/ladders/firered.json --markdown --svg calls.svg --x calls
 ```
 
-The table has one row per run: milestones reached in each trial, the median press of each milestone's first reach, the score, and `auc`. `--json` prints every trial's first reaches, in presses, model calls and tokens, and its score instead. The table, the score, and `auc` use presses.
+The table has one row per run: milestones reached in each trial, the median press of each milestone's first reach, the score, and `auc`. `--json` prints every trial's first reaches, in presses, model calls and tokens, and its score instead. `--svg` draws the curves, and `--x` sets their x axis: presses (the default), model calls, or tokens. The table, the score, and `auc` always use presses.
 
 ## What is scored
 
@@ -17,6 +17,7 @@ A ladder file (`experiments/ladders/*.json`) is `{"ladder": name, "milestones": 
 - **Any order, and it stays reached.** Each milestone is checked on its own, whatever the ladder's order. Losing the condition later, by walking back indoors for example, does not un-reach it, and reaching it again does not move its first reach.
 - **Score.** Milestones reached divided by milestones in the ladder, for each trial. A run's score is the mean over its trials.
 - **`auc`.** The area under the curve of the fraction reached against presses, from 0 to the trial's press budget `B` (`budgets.max_steps`), divided by `B`. A milestone first reached after `p` presses adds `(B - p) / (B * M)` for a ladder of `M` milestones. It is 0 when nothing is reached, never more than the score, and 1 only when every milestone holds at reset. It separates equal scores by how early the milestones came. A trial that stops before its budget (a chain level's budget ran out, say) holds its last value until `B`.
+- **Curves** (`--svg`). For each run, the fraction of the ladder reached (0 to 1) against presses, calls, or tokens. The line is the mean over trials, and the band runs from the lowest trial to the highest. A run's line ends at a dot: its budget on that axis, or the most any of its trials spent when that is more or there is no budget. Calls and tokens usually have no budget, and a call or token budget can be overshot, because the runner checks it before each decision. A run that used none of the axis, such as a PPO policy against calls, is a single point at 0, and the chart says so. Past eight runs the chart splits into panels that share both axes, so no two lines in a panel share a color.
 
 ## Where it comes from
 
