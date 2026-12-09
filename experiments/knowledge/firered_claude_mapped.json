@@ -1,0 +1,223 @@
+{
+  "nodes": {
+    "goal": {
+      "role": "goal",
+      "about": "become a trainer: get your first creature, then travel the roads north to other towns and win the first badge"
+    },
+    "home": {
+      "role": "place",
+      "about": "your house; bedroom upstairs, stairs at the bedroom's top right, front door mat downstairs at the bottom"
+    },
+    "home_town": {
+      "role": "place",
+      "about": "a quiet town with a few houses and the professor's research lab; a road leaves it to the north"
+    },
+    "lab": {
+      "role": "place",
+      "about": "the professor's research lab, a building in town entered from the street below it"
+    },
+    "professor": {
+      "role": "person",
+      "about": "studies creatures; not in his lab at the start; gives new trainers their first creature"
+    },
+    "rival": {
+      "role": "person",
+      "about": "the professor's grandson; waits in the lab, takes a creature after you, and battles you before you leave"
+    },
+    "starter_balls": {
+      "role": "item",
+      "about": "three balls on the lab table, each holding a creature; the left one holds a grass creature"
+    },
+    "grass_creature": {
+      "role": "item",
+      "about": "the creature in the left ball; it learns a grass move that rock creatures are weak to"
+    },
+    "town_north_edge": {
+      "role": "place",
+      "about": "the top row of your home town, where the road north to the first route begins"
+    },
+    "tall_grass": {
+      "role": "place",
+      "about": "wild creatures live here and attack when you walk through"
+    },
+    "first_route": {
+      "role": "place",
+      "about": "the road north from your home town to the second town, through tall grass"
+    },
+    "second_town": {
+      "role": "place",
+      "about": "the town at the north end of the first route, with a healing center and a shop"
+    },
+    "healing_center": {
+      "role": "place",
+      "about": "a building in each town; the person behind the counter restores your creatures' health and move uses"
+    },
+    "shop": {
+      "role": "place",
+      "about": "the second town's shop; its clerk hands you a parcel for the professor"
+    },
+    "parcel": {
+      "role": "item",
+      "about": "the professor's order; delivering it gets you a creature encyclopedia and five balls"
+    },
+    "north_road": {
+      "role": "place",
+      "about": "the road north of the second town; a man blocks it until you deliver the parcel"
+    },
+    "north_road_guard": {
+      "role": "person",
+      "about": "a man who forbids passage north of the second town until the parcel is delivered, then shows how to catch"
+    },
+    "forest_gate": {
+      "role": "place",
+      "about": "a small building on the west side of the north road; walking through it leads into the forest"
+    },
+    "forest": {
+      "role": "place",
+      "about": "a wide wood full of tall grass and trainers; its exit is at the north-west, into another gate"
+    },
+    "third_town": {
+      "role": "place",
+      "about": "the town north of the forest, with a healing center and the first gym"
+    },
+    "gym": {
+      "role": "place",
+      "about": "the third town's gym: a guide at the door, one trainer halfway up, the leader at the top"
+    },
+    "leader": {
+      "role": "person",
+      "about": "the gym leader; uses two rock creatures; beating both gives the first badge"
+    },
+    "badge": {
+      "role": "milestone",
+      "about": "the first badge, given by the gym leader along with a technique disk"
+    }
+  },
+  "edges": [
+    ["home", "located_in", "home_town"],
+    ["lab", "located_in", "home_town"],
+    ["rival", "waits_in", "lab"],
+    ["starter_balls", "located_in", "lab"],
+    ["professor", "appears_at", "town_north_edge"],
+    ["professor", "works_in", "lab"],
+    ["goal", "requires", "professor"],
+    ["starter_balls", "holds", "grass_creature"],
+    ["first_route", "leads_from", "town_north_edge"],
+    ["first_route", "passes", "tall_grass"],
+    ["first_route", "leads_to", "second_town"],
+    ["healing_center", "located_in", "second_town"],
+    ["shop", "located_in", "second_town"],
+    ["parcel", "given_by", "shop"],
+    ["parcel", "delivered_to", "professor"],
+    ["north_road", "leads_from", "second_town"],
+    ["north_road_guard", "blocks", "north_road"],
+    ["north_road", "requires", "parcel"],
+    ["forest_gate", "located_on", "north_road"],
+    ["forest", "entered_through", "forest_gate"],
+    ["third_town", "reached_through", "forest"],
+    ["healing_center", "located_in", "third_town"],
+    ["gym", "located_in", "third_town"],
+    ["leader", "works_in", "gym"],
+    ["badge", "given_by", "leader"],
+    ["leader", "weak_to", "grass_creature"]
+  ],
+  "recipes": {
+    "walking": "A press in a new direction only turns you to face it; the next press walks one tile.",
+    "stairs": "To take the stairs, stand on the stair tile and press toward the wall beside it. Walking onto the stairs, or pressing up, down, or away from the wall, does nothing.",
+    "leave_house": "Walk down onto the front door mat from inside and press down again. Of the mat's two tiles, one did nothing when pressed; if a mat does not take you out, step onto the other tile and press down.",
+    "buildings": "Enter a building by walking up into its door from the street below it. Leave by walking onto the mat inside and pressing down.",
+    "first_creature": "The professor is not in his lab at the start: entering it does nothing, and the rival there only says the professor is not around. Walk to the top row of town and step north toward the road; the professor stops you and walks you to the lab. Press A through the talk, then stand below one of the three balls on the table, face up, press A, and press A again to say yes.",
+    "rival_battle": "After you choose, the rival takes another creature. Walking toward the lab exit, the rival challenges you. This first battle is a tutorial: keep pressing A; it took about forty presses before the first attack landed.",
+    "dialogue": "Text prints slowly, so a long message needs many A presses. After the last message the situation can still read as dialogue; walking shows whether it closed. Pressing A in front of a person starts their talk again.",
+    "signs": "A sign's text can appear when you just walk into it.",
+    "nearby_only": "People and items far away may be missing from what you see; walk closer and look again.",
+    "heal": "In a healing center, stand two tiles below the person behind the counter, face up, press A, and press A through the talk. It restores health and move uses.",
+    "parcel_errand": "In the second town, the shop clerk hands you a parcel for the professor as soon as you walk in. Until you deliver it, a man blocks the road north of that town. Take it back to the lab and talk to the professor: you get a creature encyclopedia and five balls, and the road north opens.",
+    "to_the_forest": "On the road north of the second town, the east side is blocked by two things that never move. Take the west side to a small gate building; walk through it into the forest. The forest's exit is at its north-west, into another gate, then a short road north to the third town.",
+    "battle_menus": "In battle the menus are two by two: on the action menu, fight is top-left and run is bottom-right; moves sit top-left, top-right, bottom-left, bottom-right. Put a WAIT between presses in a battle menu, or presses are dropped. Pressing only A uses the first move every turn.",
+    "no_uses_left": "A move with no uses left cannot be used: pressing A on it repeats a message and the battle never moves on. Switch to another move, or heal first.",
+    "run_away": "To run from a wild battle, pick run, bottom-right of the action menu.",
+    "matchups": "A grass move did little against the forest trainers' creatures (3 of 26 health) but knocked out each of the gym leader's rock creatures in one hit.",
+    "gym": "In the third town's gym a guide at the door gives advice, a trainer halfway up stops you and battles, and the leader stands at the top and waits: walk up, face the leader, and press A. Beating both of the leader's creatures gives the first badge."
+  },
+  "source": {
+    "level": "mapped",
+    "method": "played by Claude through experiments/play.py (structured snapshot and legal actions only), mapped by play: every edge and recipe is something the snapshot or get_progress() confirmed, cited below by trajectory step",
+    "based_on": "experiments/knowledge/firered_manual.json",
+    "config": "experiments/firered_7b_chain2_crystal_harness_doorkinds_manual.json",
+    "trajectory": "runs/claude-play/main/trajectory.jsonl (gitignored; steps 0-9794)",
+    "reached": "first badge: badge_count 1 at step 9711; party_count 1 at step 351; route 1 (map 3.19) at step 764",
+    "ids": {
+      "home": "bedroom 4.1, downstairs 4.0",
+      "home_town": "3.0",
+      "lab": "4.3",
+      "town_north_edge": "3.0 row y=1 (stepping to x=12, y=1)",
+      "first_route": "3.19",
+      "second_town": "3.1",
+      "healing_center": "5.4 (second town), 6.5 (third town)",
+      "shop": "5.3",
+      "north_road": "3.20",
+      "north_road_guard": "3.1 at x=22, y=11 before delivery; moved after",
+      "forest_gate": "15.0 (south gate), 15.3 (north gate)",
+      "forest": "1.0",
+      "third_town": "3.2",
+      "gym": "6.2",
+      "starter_balls": "4.3 items at x=8,9,10, y=4; the left one (x=8) is the grass creature",
+      "east_side_blockers": "3.20 objects at x=15, y=69 and x=16, y=62"
+    },
+    "evidence": {
+      "edges": {
+        "home located_in home_town": [73],
+        "lab located_in home_town": [100, 142],
+        "rival waits_in lab": [112],
+        "starter_balls located_in lab": [107],
+        "professor appears_at town_north_edge": [166, 168],
+        "professor works_in lab": [212, 231],
+        "goal requires professor": [351],
+        "starter_balls holds grass_creature": [320],
+        "first_route leads_from town_north_edge": [764],
+        "first_route passes tall_grass": [816, 968],
+        "first_route leads_to second_town": [1074],
+        "healing_center located_in second_town": [1108, 1139],
+        "shop located_in second_town": [1197],
+        "parcel given_by shop": [1217],
+        "parcel delivered_to professor": [1924, 2001, 2030],
+        "north_road leads_from second_town": [2745],
+        "north_road_guard blocks north_road": [1274],
+        "north_road requires parcel": [1274, 2550, 2745],
+        "forest_gate located_on north_road": [2824],
+        "forest entered_through forest_gate": [2839],
+        "third_town reached_through forest": [8203, 8334],
+        "healing_center located_in third_town": [8358, 8398],
+        "gym located_in third_town": [8484, 8492],
+        "leader works_in gym": [9079],
+        "badge given_by leader": [9711, 9716],
+        "leader weak_to grass_creature": [9229, 9424]
+      },
+      "recipes": {
+        "walking": {"steps": [0, 1, 5, 6], "seen": "0 and 5 turned in place, 1 and 6 moved"},
+        "stairs": {"steps": [9, 10, 14, 19, 23, 30, 33, 34], "seen": "on the stair tile 9-32 nothing happened; pressing left into the wall at 33 started the warp, 34 arrived downstairs (4.0)"},
+        "leave_house": {"steps": [50, 51, 54, 57, 72, 73], "seen": "walking down onto the mat at x=5 (50) then down (51, 54, 57) did nothing; onto x=4 (72) then down (73) went outside"},
+        "buildings": {"steps": [97, 100, 131, 135, 137], "seen": "up into the lab door at 97, inside at 100; onto the mat at 131, down at 135, outside at 137"},
+        "first_creature": {"steps": [100, 107, 112, 122, 166, 168, 212, 283, 319, 320, 343, 351], "seen": "lab entered at 100 with no professor among the people; rival at 112 says he is not around; leaving and stepping to the top row at 166 brought the professor's call at 168; walked into the lab by 212; ball faced at 319, chosen at 320, party_count 1 at 351"},
+        "rival_battle": {"steps": [397, 437, 458, 553, 620, 684], "seen": "rival takes another at 397; challenge on the way out at 437; battle from 458, first damage at 553; rival's creature at 0 at 620; rival leaves at 684"},
+        "dialogue": {"steps": [113, 120, 122, 283, 297, 298], "seen": "context stayed dialogue 113-120 and cleared only when walking at 121-122; A in front of the professor at 297-298 replayed his line"},
+        "signs": {"steps": [142, 8097], "seen": "the sign text appeared while the walker pressed only directions and WAIT"},
+        "nearby_only": {"steps": [100, 107], "seen": "4 places listed on entering the lab, 12 (balls and more people) after walking north"},
+        "heal": {"steps": [1107, 1108, 1139, 8398, 8573], "seen": "health 7/24 to 24/24 by 1139; first move's uses 0 before the third-town heal, 35 at the next battle (8573)"},
+        "parcel_errand": {"steps": [1197, 1217, 1274, 1924, 2001, 2030, 2550, 2745], "seen": "parcel on walking into the shop; north road blocked at 1274; delivered 1924; encyclopedia 2001; five balls 2030; guard moved at 2550; north road map at 2745"},
+        "to_the_forest": {"steps": [2758, 2777, 2824, 2839, 8203, 8217, 8334], "seen": "no path east while two objects stayed put 2758-2777; west gate 15.0 at 2824; forest 1.0 at 2839; north gate 15.3 at 8203; third town 3.2 at 8334"},
+        "battle_menus": {"steps": [2873, 4106, 7638, 7641, 8660, 9224], "seen": "A-only turns spent the first move's uses 35 to 0 (2873-4106); down then right with WAITs used the bottom-right move (7638, 8660, 9224)"},
+        "no_uses_left": {"steps": [4154, 7543], "seen": "with the first move at 0 uses, A presses from 4154 to 7543 left both creatures' health unchanged"},
+        "run_away": {"steps": [8111, 8195, 8236, 8321], "seen": "wild battles at 8111 and 8236 ended in the overworld at 8195 and 8321 with the opponent not knocked out"},
+        "matchups": {"steps": [7641, 9229, 9424], "seen": "26 to 23 against a forest trainer's creature; 31 to 0 and 33 to 0 against the leader's"},
+        "gym": {"steps": [8492, 8556, 8665, 8850, 9079, 9229, 9424, 9711], "seen": "guide 8492; trainer stops you 8556, beaten 8850; leader talked to at 9079; badge_count 1 at 9711"}
+      }
+    },
+    "caveats": [
+      "steps 1274-1578 repeat walking into the north road guard about twenty times (a script loop), and steps 4154-7543 are a battle stuck on a move with no uses left; filter both before using the trajectory as expert data",
+      "the snapshot's battle options were empty for every battle after the rival's, so moves were picked by menu position",
+      "bedroom stairs behavior and the house mat were each confirmed once; the mat tile that failed may have failed for another reason"
+    ]
+  }
+}

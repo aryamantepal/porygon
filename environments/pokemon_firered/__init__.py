@@ -1,3 +1,3 @@
-from environments.pokemon_firered.adapter import FireRedConfig, FireRedEnv
+from environments.pokemon_firered.adapter import ADAPTER_VERSION, FireRedConfig, FireRedEnv
 
-__all__ = ["FireRedConfig", "FireRedEnv"]
+__all__ = ["ADAPTER_VERSION", "FireRedConfig", "FireRedEnv"]

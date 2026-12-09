@@ -1,0 +1,14 @@
+{
+  "replays": [
+    {
+      "name": "gridworld",
+      "title": "GridWorld — ReAct Milestone (Synthetic)",
+      "game": "gridworld",
+      "agent": "react",
+      "model": "synthetic-gridworld-v1",
+      "steps": 19,
+      "success": true,
+      "goal": "Talk to the person in the house, explore town, and reach the milestone."
+    }
+  ]
+}
