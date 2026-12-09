@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -25,6 +26,7 @@ GRIDWORLD_LADDER = ROOT / "experiments" / "ladders" / "gridworld.json"
 FIRERED_LADDER = ROOT / "experiments" / "ladders" / "firered.json"
 LADDER = Ladder.load(GRIDWORLD_LADDER)  # talked, town, caught, milestone
 WANDER = Goal("wander", "Wander.", {"map": "nowhere"})  # never met, so a trial plays its whole script
+SVG = "{http://www.w3.org/2000/svg}"
 
 # From the start tile (1, 1) of the house in environments/gridworld.py. The comments give the press that counts.
 TALK = ["RIGHT", "RIGHT", "DOWN", "A", "B"]  # bump the person, now facing them; A talks (press 4); B closes the dialogue
@@ -324,6 +326,10 @@ def test_the_table_takes_medians_over_reaching_trials_and_means_over_all_and_mar
     out = capsys.readouterr().out
     assert "| differ | 3 | 12 | 2 1 1* | 4 (3/3) | 10 (1/3) | - (0/3) | - (0/3) | 0.33 | 0.15 |" in out
     assert "\n\nTrials marked * have no outcome.json" in out  # a paragraph, not a Markdown list item
+    extent, points = ladders.curve(ladders.summarize(load_run(run_dir), LADDER), 4, "presses")
+    assert extent == 12
+    expected = [(0, 0, 0, 0), (4, 1 / 6, 0, 0.25), (8, 0.25, 0.25, 0.25), (10, 1 / 3, 0.25, 0.5), (12, 1 / 3, 0.25, 0.5)]
+    assert len(points) == len(expected) and all(point == pytest.approx(want) for point, want in zip(points, expected))
 
 
 def test_a_trial_whose_model_never_answered_is_flagged(tmp_path, capsys):
@@ -353,3 +359,25 @@ def test_json_gives_every_trial_and_marks_what_no_trial_could_observe(tmp_path, 
     assert (row["first_reach"]["both"]["observable"], row["first_reach"]["half"]["observable"]) == (True, False)
     ladders.main([str(run_dir), "--ladder", str(ladder)])
     assert "n/a" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("axis", ["presses", "calls", "tokens"])
+def test_x_sets_the_svg_axis_and_the_table_stays_in_presses(tmp_path, capsys, axis):
+    runs = [play(tmp_path, FULL[: 4 + 4 * i], made=calls(1, 3), trials=2, name=f"r{i}") for i in range(3)]
+    out = tmp_path / "ladder.svg"
+    ladders.main([*map(str, runs), "--ladder", str(GRIDWORLD_LADDER), "--markdown", "--svg", str(out), "--x", axis])
+    assert "| r2 | 2 | 12 | 2 2 | 4 (2/2) | 10 (2/2) | - (0/2) | - (0/2) | 0.50 | 0.21 |" in capsys.readouterr().out
+    root = ET.parse(out).getroot()
+    assert sorted(path.get("class").split()[0] for path in root.iter(f"{SVG}path")) == ["band"] * 3 + ["line"] * 3
+    assert root.find(f"{SVG}title").text == f"gridworld ladder: fraction reached vs {axis}"
+    assert ladders._X_TITLES[axis] in [text.text for text in root.iter(f"{SVG}text")]
+
+
+def test_more_runs_than_colors_split_into_panels_without_reusing_a_color_in_one(tmp_path, capsys):
+    runs = [play(tmp_path, ["RIGHT"] * (i + 1), name=f"r{i}") for i in range(10)]
+    out = tmp_path / "many.svg"
+    ladders.main([*map(str, runs), "--ladder", str(GRIDWORLD_LADDER), "--svg", str(out)])
+    text = out.read_text()
+    assert "(1 of 2)" in text and "(2 of 2)" in text
+    lines = [path.get("class") for path in ET.parse(out).getroot().iter(f"{SVG}path") if path.get("class").startswith("line")]
+    assert lines == [f"line s{i}" for i in range(8)] + ["line s0", "line s1"]
