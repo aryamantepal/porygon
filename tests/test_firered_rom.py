@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from environments.pokemon_firered import symbols as sym
 from environments.protocol import ObservationMode, Press
 
 ROM = os.environ.get("PORYGON_ROM")
@@ -64,3 +65,490 @@ def test_progress_survives_save_and_reload(env, tmp_path):
     env.reset()
     env.load(checkpoint)
     assert env.get_progress() == saved
+
+
+def test_role_snapshot_at_the_bedroom_start(env):
+    state = env.reset().state
+    assert state["map"] == "4.1" and state["position"] == [6, 6] and state["facing"] == "UP"
+    assert len(state["grid"]) == 9 and {len(row) for row in state["grid"]} == {13}
+    assert state["grid"][5][6] == "#"  # the console above the start tile blocks the way up
+    assert {"id": "door_0", "role": "door", "position": [10, 2], "leads_to": "4.0", "press": "LEFT"} in state["places"]
+
+
+def test_harness_navigator_takes_the_stairs(env, tmp_path):
+    import json
+
+    from agents.harness import CrystalHarness
+    from agents.models import ScriptedModel
+    from evaluation.goals import Goal
+    from evaluation.runner import Budgets, run
+
+    plan = json.dumps({"why": "stairs", "tool": "go_to", "args": {"place": "door_0"}, "intention": "go downstairs"})
+    result = run(run_dir=tmp_path / "run", env=env, player=CrystalHarness(ScriptedModel(lambda m: plan)), goal=Goal("down", "Go downstairs.", {"map": [4, 0]}), budgets=Budgets(max_steps=40))[0]
+    assert result.success and result.model_calls == 1
+
+
+def test_context_follows_dialogue_and_locked_input(env):
+    assert env.reset().state["context"] == "overworld"
+    state = env.step(Press("A")).observation.state  # the console above the start tile
+    assert state["context"] == "dialogue"
+    assert state["dialogue"] == {"text": "RED played with the NES.", "more": True}
+    for _ in range(12):
+        if env.step(Press("A")).observation.state["context"] == "overworld":
+            break
+    assert env.observe().state["context"] == "overworld"
+    env.reset()
+    env.step(Press("START"))
+    assert env.observe().state["context"] == "busy"
+
+
+BATTLE_STATE = os.environ.get("PORYGON_BATTLE_STATE")
+
+
+@pytest.mark.skipif(not BATTLE_STATE, reason="needs PORYGON_BATTLE_STATE (a state inside a battle)")
+def test_context_reports_battle_until_it_ends(env):
+    env.load(Path(BATTLE_STATE))
+    assert env.observe().state["context"] == "battle"
+    for _ in range(400):
+        if env.step(Press("A")).observation.state["context"] != "battle":
+            break
+    assert env.observe().state["context"] != "battle"
+
+
+@pytest.mark.skipif(not BATTLE_STATE, reason="needs PORYGON_BATTLE_STATE (a state inside a battle)")
+def test_battle_block_describes_the_rival_fight(env):
+    env.load(Path(BATTLE_STATE))
+    battle = env.observe().state["battle"]
+    assert battle["active"] == {"hp": 20, "max_hp": 20, "level": 5}
+    assert battle["moves"] == [
+        {"id": "tackle", "kind": "attack", "power": 35, "uses_left": 35},
+        {"id": "growl", "kind": "status", "power": 0, "uses_left": 40},
+    ]
+    assert battle["opponent"] == {"hp": 18, "max_hp": 18, "level": 5, "catchable": False}
+
+
+@pytest.mark.skipif(not BATTLE_STATE, reason="needs PORYGON_BATTLE_STATE (a state inside a battle)")
+def test_harness_fights_the_rival_with_adapter_keys(env, tmp_path):
+    from agents.harness import CrystalHarness
+    from agents.models import ScriptedModel
+    from environments.pokemon_firered import FireRedConfig, FireRedEnv
+    from evaluation.goals import Goal
+    from evaluation.runner import Budgets, run
+
+    in_battle = FireRedEnv(FireRedConfig(Path(ROM), Path(BATTLE_STATE), ObservationMode.BOTH))
+    model = ScriptedModel(lambda messages: '{"why": "damage", "option": "tackle"}')
+    result = run(run_dir=tmp_path / "run", env=in_battle, player=CrystalHarness(model), goal=Goal("win", "Win the battle.", {"badge_count": 99}), budgets=Budgets(max_steps=400))[0]
+    import json
+
+    records = [json.loads(line) for line in (tmp_path / "run/trials/000/steps.jsonl").read_text().splitlines()]
+    choices = [e["choice"] for r in records if r["kind"] == "decision" for e in r["decision"]["trace"]["events"] if e["type"] == "battle" and e.get("choice")]
+    contexts = [r["observation"]["state"]["context"] for r in records if "observation" in r]
+    assert choices and set(choices) == {"tackle"}
+    assert "battle" in contexts and contexts[-1] != "battle"  # the fight ended
+
+
+def test_door_kinds_say_which_doors_lead_outdoors():
+    """Downstairs in the player's house: the front door leads outdoors, the stairs indoors."""
+    from environments.pokemon_firered import FireRedConfig, FireRedEnv
+
+    env = FireRedEnv(FireRedConfig(Path(ROM), Path(STATE), ObservationMode.STRUCTURED, door_kinds=True))
+    assert env._map_kind(4, 0) == "indoors" and env._map_kind(3, 0) == "outdoors" and env._map_kind(3, 19) == "outdoors"
+    state = env.reset().state
+    assert all(place["leads_to_kind"] in ("outdoors", "indoors", "other") for place in state["places"] if place["role"] == "door")
+    off = FireRedEnv(FireRedConfig(Path(ROM), Path(STATE), ObservationMode.STRUCTURED)).reset().state
+    assert all("leads_to_kind" not in place for place in off["places"])
+
+
+def test_progress_counts_the_party(env):
+    assert env.reset() and env.get_progress()["party_count"] == len(env.observe().state["party"])
+
+
+# States saved at milestones of a replayed trajectory (experiments/saves.md); gitignored like every state
+MILESTONES = ("starter", "rival_beaten", "second_town", "parcel_delivered", "forest", "third_town", "gym_leader")
+
+
+@pytest.mark.parametrize("name", MILESTONES)
+def test_a_milestone_state_observes_the_same_on_every_load(env, name):
+    from environments.pokemon_firered import FireRedConfig, FireRedEnv
+
+    path = Path(__file__).resolve().parents[1] / "saves" / f"{name}.state"
+    if not path.exists():
+        pytest.skip(f"no {path}; experiments/saves.md says how it is made")
+    env.load(path)
+    first = env.observe()
+    env.step(Press("A"))
+    env.load(path)
+    assert env.observe() == first  # screen, frame count and snapshot
+    fresh = FireRedEnv(FireRedConfig(Path(ROM), Path(STATE), ObservationMode.BOTH))
+    fresh.load(path)
+    assert fresh.observe() == first
+
+
+def _milestone_path(name: str) -> Path:
+    path = Path(__file__).resolve().parents[1] / "saves" / f"{name}.state"
+    if not path.exists():
+        pytest.skip(f"no {path}; experiments/saves.md says how it is made")
+    return path
+
+
+def _menu_accepts_input(env) -> bool:
+    """Whether a battle menu takes input now: some direction moves its cursor. Leaves the game where it was."""
+    symbols, here = env._symbols, env._emulator.save_state()
+    before = (env._read_u8(symbols.action_cursor), env._read_u8(symbols.move_cursor))
+    moved = False
+    for key in ("RIGHT", "LEFT", "UP", "DOWN"):
+        env.step(Press(key))
+        moved = moved or (env._read_u8(symbols.action_cursor), env._read_u8(symbols.move_cursor)) != before
+        env._emulator.load_state(here)
+    return moved
+
+
+# From saves/forest.state to the first wild battle (steps 2848-2871 of the first-badge trajectory)
+FOREST_TO_WILD_BATTLE = ["A", "WAIT", "UP", "UP", "UP", "RIGHT", "RIGHT", "UP", "UP", "RIGHT", "RIGHT", "UP", "UP", "UP", "UP"] + ["RIGHT"] * 7 + ["WAIT"] * 2
+
+
+def _battle_states(env, approach, presses):
+    """The snapshot after each press, from the end of `approach`, as (battle, menu accepts input) while in battle."""
+    for key in approach:
+        env.step(Press(key))
+    seen = []
+    for _ in range(presses):
+        state = env.step(Press("A")).observation.state
+        seen.append((state["context"], state.get("battle"), _menu_accepts_input(env) if state["context"] == "battle" else False))
+    return seen
+
+
+@pytest.mark.parametrize(("name", "approach"), [("gym_leader", ["A"] * 43), ("forest", FOREST_TO_WILD_BATTLE)])
+def test_battle_options_are_filled_whenever_a_menu_accepts_input(env, name, approach):
+    env.load(_milestone_path(name))
+    seen = _battle_states(env, approach, 150)
+    in_battle = [(battle, accepts) for context, battle, accepts in seen if context == "battle"]
+    assert in_battle
+    assert any(accepts for _, accepts in in_battle), "a menu should open within the run"
+    assert [bool(battle["options"]) for battle, _ in in_battle] == [accepts for _, accepts in in_battle]
+
+
+@pytest.mark.parametrize(("name", "approach"), [("gym_leader", ["A"] * 43), ("forest", FOREST_TO_WILD_BATTLE)])
+def test_a_new_battle_never_shows_the_last_opponent(env, name, approach):
+    """The opponent block holds the previous battle's Pokémon (at 0 hp) for a while after the battle starts."""
+    env.load(_milestone_path(name))
+    for key in approach:
+        env.step(Press(key))
+    contexts, opponents = [], []
+    for _ in range(80):
+        state = env.step(Press("A")).observation.state
+        contexts.append(state["context"])
+        if state["context"] == "battle":
+            opponents.append(state["battle"]["opponent"])
+    assert "battle" in contexts
+    assert opponents[0]["hp"] == opponents[0]["max_hp"] > 0  # a fresh opponent, not the last one fainted
+    if name == "gym_leader":
+        assert opponents[0]["level"] == 12  # Brock's Geodude, not the 0 hp level 11 Pokémon from the battle before
+
+
+def _open_the_action_menu(env, name="gym_leader", approach=("A",) * 43):
+    env.load(_milestone_path(name))
+    for key in approach:
+        env.step(Press(key))
+    for _ in range(300):
+        state = env.step(Press("A")).observation.state
+        if state["context"] == "battle" and state["battle"].get("menu") == "action":
+            return state["battle"]
+    raise AssertionError("the action menu never opened")
+
+
+def _poke_u8(env, address, value):
+    env._emulator._core.memory.u8[address] = value  # a test stands in for a move with no uses left
+
+
+def test_the_snapshot_names_the_open_menu_and_its_cursor(env):
+    battle = _open_the_action_menu(env)
+    assert (battle["menu"], battle["cursor"], battle["input_ready"]) == ("action", 0, True)
+    assert battle["message"] == "What will BULBASAUR do?"
+    assert env.step(Press("RIGHT")).observation.state["battle"]["cursor"] == 1
+    env.step(Press("LEFT"))
+    battle = env.step(Press("A")).observation.state["battle"]
+    assert (battle["menu"], battle["cursor"], battle["input_ready"], battle["message"]) == ("move", 0, True, "")
+    assert env.step(Press("DOWN")).observation.state["battle"]["cursor"] == 2
+
+
+def test_a_refused_move_shows_its_message_and_waits_for_a_confirm(env):
+    _open_the_action_menu(env)
+    _poke_u8(env, env._symbols.battle_mons + sym.BM_PP, 0)  # tackle: no uses left
+    env.step(Press("A"))  # FIGHT
+    before = env.observe().state["battle"]
+    after = env.step(Press("A")).observation.state["battle"]  # tackle, which the game refuses
+    assert before["menu"] == "move" and "menu" not in after
+    assert after["message"] == "There's no PP left for this move!" and after["input_ready"] and after["options"] == []
+    assert env.step(Press("DOWN")).observation.state["battle"]["message"] == after["message"]  # a direction is ignored
+    for _ in range(6):  # a confirm dismisses it, back to the move menu
+        battle = env.step(Press("A")).observation.state["battle"]
+        if battle.get("menu"):
+            break
+    assert battle["menu"] == "move"
+
+
+def test_input_ready_is_false_while_a_move_plays_out(env):
+    _open_the_action_menu(env)
+    env.step(Press("A"))
+    played = env.step(Press("A")).observation.state["battle"]  # tackle
+    assert not played["input_ready"] and "menu" not in played and played["message"]
+
+
+def _env_with(**config):
+    from environments.pokemon_firered import FireRedConfig, FireRedEnv
+
+    return FireRedEnv(FireRedConfig(Path(ROM), Path(STATE), ObservationMode.BOTH, **config))
+
+
+def _press_while_a_move_plays_out(env, at_the_menu):
+    env.load(at_the_menu)
+    env.step(Press("A"))
+    env.step(Press("A"))  # tackle: the turn plays out
+    return env.step(Press("DOWN"))
+
+
+@pytest.fixture
+def at_the_action_menu(env, tmp_path):
+    _open_the_action_menu(env)
+    env.save(tmp_path / "menu.state")
+    return tmp_path / "menu.state"
+
+
+def test_waiting_for_input_is_off_by_default(at_the_action_menu):
+    env = _env_with()
+    result = _press_while_a_move_plays_out(env, at_the_action_menu)
+    assert result.info == {} and result.frames_advanced == env.config.hold_frames + env.config.release_frames
+    assert not result.observation.state["battle"]["input_ready"] or result.observation.state["battle"]["cursor"] != 2
+
+
+def test_waiting_for_input_holds_a_press_until_the_menu_takes_it_and_counts_the_frames(at_the_action_menu):
+    env = _env_with(wait_for_input=True)
+    result = _press_while_a_move_plays_out(env, at_the_action_menu)
+    waited = result.info["input_wait_frames"]
+    assert waited > 0 and result.frames_advanced == waited + env.config.hold_frames + env.config.release_frames
+    battle = result.observation.state["battle"]
+    assert (battle["menu"], battle["cursor"]) == ("action", 2)  # the direction landed on the new turn's menu
+    capped = _env_with(wait_for_input=True, max_input_wait_frames=5)
+    assert _press_while_a_move_plays_out(capped, at_the_action_menu).info["input_wait_frames"] == 5
+
+
+# The first 223 steps of the first-badge trajectory, from saves/start.state: down to the town, the rival's
+# talk, the professor's escort to the lab. Steps 196-222 move the player with the text box gone.
+def _press_runs(runs: str) -> list[str]:
+    keys = []
+    for run in runs.split():
+        key, _, count = run.partition("x")
+        keys += [key] * int(count or 1)
+    return keys
+
+
+ESCORT_TO_THE_LAB = _press_runs(
+    "RIGHTx5 UPx5 WAIT RIGHT WAITx2 RIGHT WAITx3 LEFTx2 WAITx2 UPx2 WAITx2 DOWNx2 UPx3 WAITx2 LEFTx2 WAITx2 DOWNx5 LEFTx6 DOWNx4 WAITx2 "
+    "DOWN WAIT LEFT DOWN WAITx2 LEFTx3 DOWNx2 WAITx2 RIGHTx2 UPx2 DOWNx3 WAITx4 RIGHTx7 DOWNx7 RIGHTx5 UPx2 WAITx3 UPx6 LEFTx2 UPx2 Ax5 B WAIT B WAIT "
+    "DOWNx2 RIGHTx2 DOWNx7 WAITx3 DOWN WAITx6 DOWN LEFTx5 RIGHT UPx13 RIGHTx2 UPx3 WAITx2 A WAIT A WAIT A WAIT Ax48"
+)
+
+
+def test_the_context_is_dialogue_only_while_a_text_box_is_on_screen(env):
+    """The game's script flags stay set through a cutscene that walks the player with no box up."""
+    env.reset()
+    moved_during_dialogue, seen, previous = [], set(), None
+    for number, key in enumerate(ESCORT_TO_THE_LAB):
+        state = env.step(Press(key)).observation.state
+        seen.add(state["context"])
+        if previous and previous["context"] == state["context"] == "dialogue" and (previous["map"], previous["position"]) != (state["map"], state["position"]):
+            moved_during_dialogue.append(number)
+        previous = state
+    assert {"dialogue", "busy", "overworld"} <= seen
+    assert moved_during_dialogue == []
+
+
+def test_the_dialogue_is_the_screen_the_box_shows_and_says_when_more_follows(env):
+    env.reset()
+    shown = []
+    for _ in range(12):
+        state = env.step(Press("A")).observation.state  # the console above the start tile
+        if state["context"] != "dialogue":
+            break
+        if not shown or state["dialogue"] != shown[-1]:
+            shown.append(state["dialogue"])
+    assert shown == [{"text": "RED played with the NES.", "more": True}, {"text": "…Okay! It's time to go!", "more": False}]
+
+
+def test_a_box_that_is_closed_is_no_dialogue(env):
+    env.reset()
+    for _ in range(12):
+        state = env.step(Press("A")).observation.state
+        if state["context"] != "dialogue":
+            break
+    assert state["context"] == "overworld" and "dialogue" not in state
+
+
+def test_a_warp_never_pairs_a_map_id_with_another_maps_player(env):
+    """Walking out of the house and into the lab: the map id changes some frames before the player and objects do."""
+    env.reset()
+    maps = set()
+    for number, key in enumerate(ESCORT_TO_THE_LAB[:110]):
+        state = env.step(Press(key)).observation.state
+        progress = env.get_progress()
+        maps.add(state["map"])
+        if state["context"] == "busy":
+            continue
+        assert state["map"] == f"{progress['map'][0]}.{progress['map'][1]}", f"step {number}"
+        assert state["position"] == [progress["x"], progress["y"]], f"step {number}: {state['context']} snapshot with {state['map']} and another map's player"
+    assert {"4.1", "4.0", "3.0", "4.3"} <= maps  # bedroom, house, town, lab
+
+
+def _stand_on(env, x: int, y: int) -> None:
+    """Put the player on tile (x, y) of the current map, as if it had walked there and stopped."""
+    memory, symbols, block = env._emulator._core.memory, env._symbols, env._save_block1()
+    for offset, value in ((0, x), (2, y)):
+        memory.u8[block + offset], memory.u8[block + offset + 1] = value & 255, value >> 8
+    for index in range(sym.OBJECT_EVENT_COUNT):
+        base = symbols.object_events + index * sym.OBJECT_EVENT_SIZE
+        if env._read_u32(base) & 1 and env._read_u8(base + sym.OBJ_LOCAL_ID) == sym.PLAYER_LOCAL_ID:
+            for offset in (sym.OBJ_COORDS, sym.OBJ_COORDS + 4):  # current and previous tile
+                memory.u8[base + offset], memory.u8[base + offset + 1] = (x + sym.MAP_OFFSET) & 255, (x + sym.MAP_OFFSET) >> 8
+                memory.u8[base + offset + 2], memory.u8[base + offset + 3] = (y + sym.MAP_OFFSET) & 255, (y + sym.MAP_OFFSET) >> 8
+    env.step(Press("WAIT"))
+
+
+def _doors(env):
+    return {tuple(place["position"]): place for place in env.observe().state["places"] if place["role"] == "door"}
+
+
+def _map_after(env, key, presses=4):
+    for _ in range(presses):
+        env.step(Press(key))
+    return env.observe().state["map"]
+
+
+def test_only_warp_tiles_are_doors_and_stairs_say_which_key_fires_them(env):
+    """In the player's house three events lead to town but only the one on a door tile fires."""
+    env.reset()
+    assert _doors(env) == {(10, 2): {"id": "door_0", "role": "door", "position": [10, 2], "leads_to": "4.0", "press": "LEFT"}}
+    for key in ("UP", "DOWN", "RIGHT"):  # the stairs warp only to the west, into the wall
+        _stand_on(env, 10, 2)
+        assert _map_after(env, key) == "4.1"
+    _stand_on(env, 10, 2)
+    assert _map_after(env, "LEFT") == "4.0"
+    house = _doors(env)
+    assert set(house) == {(4, 8), (10, 2)}  # (5, 8) and (3, 9) are warp events on plain tiles
+    assert house[(4, 8)]["press"] == "DOWN" and house[(10, 2)]["press"] == "RIGHT"
+    snapshot = env._emulator.save_state()
+    for (x, y), door in house.items():
+        _stand_on(env, x, y)
+        assert _map_after(env, door["press"]) == door["leads_to"]
+        env._emulator.load_state(snapshot)
+    for dead in ((5, 8), (3, 9)):  # the events the old snapshot listed as doors do nothing
+        _stand_on(env, *dead)
+        assert _map_after(env, "DOWN") == "4.0"
+        env._emulator.load_state(snapshot)
+
+
+def _ids(state, role):
+    return {place["id"]: tuple(place["position"]) for place in state["places"] if place["role"] == role}
+
+
+def test_objects_far_from_the_camera_are_listed_from_the_map_header(env):
+    """The lab's balls, PokéDexes and rival stand there from the start; the game loads them as the player comes near."""
+    env.reset()
+    for key in ESCORT_TO_THE_LAB[:102]:
+        state = env.step(Press(key)).observation.state
+    assert state["map"] == "4.3" and state["position"][1] >= 11  # just inside the door, the table far north
+    assert _ids(state, "item") == {"item_5": (8, 4), "item_6": (9, 4), "item_7": (10, 4)}
+    assert _ids(state, "object") == {"object_9": (4, 1), "object_10": (5, 1)}  # the PokéDexes on the table
+    assert {"person_1", "person_2", "person_3", "person_8"} <= set(_ids(state, "person"))  # the people loaded near the door and the rival at the table
+    assert "person_4" not in _ids(state, "person")  # the professor's removal flag is set: he is out
+    for x, y in [*_ids(state, "item").values(), *_ids(state, "object").values()]:
+        assert state["grid"][y][x] == "#"
+
+
+def test_the_navigator_takes_a_ball_off_the_lab_table(env):
+    """An item on a table cannot be stood on: go_to stops beside it, and talk_to there picks the starter."""
+    from agents.harness.tools import tool_steps
+
+    def run(tool, observation):
+        steps = tool_steps(tool, {"place": "item_5"}, observation, KEYS, {"A", "B", "UP", "DOWN", "LEFT", "RIGHT", "WAIT"})
+        action = next(steps)
+        try:
+            while True:
+                observation = env.step(action).observation
+                action = steps.send(observation)
+        except StopIteration as done:
+            return done.value, observation
+
+    env.reset()
+    for key in ESCORT_TO_THE_LAB:
+        observation = env.step(Press(key)).observation
+    for _ in range(80):  # the rest of the professor's speech, until the player has control
+        if observation.state["context"] == "overworld":
+            break
+        observation = env.step(Press("A" if observation.state["context"] == "dialogue" else "WAIT")).observation
+    assert observation.state["map"] == "4.3" and observation.state["context"] == "overworld"
+
+    result, observation = run("go_to", observation)
+    assert result == "standing next to [8, 4], facing it"
+    result, observation = run("talk_to", observation)
+    assert result.endswith("started a conversation") and "BULBASAUR" in observation.state["dialogue"]["text"]
+    for _ in range(40):
+        env.step(Press("A"))
+        if env.get_progress()["party_count"] == 1:
+            break
+    assert env.get_progress()["party_count"] == 1
+
+
+KEYS = {"up": "UP", "down": "DOWN", "left": "LEFT", "right": "RIGHT", "confirm": "A", "wait": "WAIT"}
+
+
+def test_script_triggers_show_as_trigger_tiles_while_armed(env):
+    env.load(_milestone_path("second_town"))
+    state = env.observe().state
+    assert set(_ids(state, "trigger").values()) == {(22, 11), (36, 11)}  # the guard's road north, and the east exit
+    assert state["grid"][11][22] == "."  # a walkable tile: the trigger is why it is no open road
+    # the guard's trigger is armed while variable 0x4051 is 0; the errand sets it to 1
+    block = env._save_block1() + sym.SB1_VARS + (0x4051 - sym.FIRST_VAR) * 2
+    env._emulator._core.memory.u8[block] = 1
+    assert set(_ids(env.observe().state, "trigger").values()) == {(20, 8), (22, 8), (36, 11)}
+
+
+def test_people_and_obstacles_have_their_own_roles(env):
+    env.load(_milestone_path("second_town"))
+    state = env.observe().state
+    assert {"object_2", "object_8"} <= set(_ids(state, "object"))  # cut trees, far to the north
+    assert {"person_1", "person_3", "person_4", "person_5", "person_6", "person_7"} == set(_ids(state, "person"))
+
+
+NICKNAME_PROMPT = _press_runs(
+    "Ax32 DOWNx2 RIGHTx3 UP A WAIT A WAIT Bx3 WAITx7 Ax30 Bx6 DOWNx4 RIGHTx3 UPx2 A WAITx8 A WAITx6 A WAITx6 A WAIT A WAIT A WAIT A WAIT A WAIT A WAIT "
+    "A WAIT A WAIT A WAIT A WAIT A WAIT A WAIT A WAIT A WAITx3 START WAIT"
+)
+
+
+def test_a_yes_no_prompt_is_a_menu_with_its_choices_and_cursor(env):
+    env.reset()
+    for key in [*ESCORT_TO_THE_LAB, *NICKNAME_PROMPT]:
+        state = env.step(Press(key)).observation.state
+    assert state["context"] == "menu" and "dialogue" not in state
+    assert state["menu"] == {"name": "yes_no", "prompt": "Do you want to give a nickname to this BULBASAUR?", "options": ["YES", "NO"], "cursor": 0}
+    assert env.step(Press("DOWN")).observation.state["menu"]["cursor"] == 1
+    assert env.step(Press("UP")).observation.state["menu"]["cursor"] == 0
+    env.step(Press("A"))  # YES: the naming screen
+    for _ in range(4):
+        state = env.step(Press("WAIT")).observation.state
+    assert (state["context"], state["screen"]) == ("busy", "naming screen")
+
+
+def test_the_start_menu_and_the_screens_it_opens_are_named_while_busy(env):
+    env.load(_milestone_path("rival_beaten"))
+    assert env.observe().state["context"] == "overworld"
+    state = env.step(Press("START")).observation.state
+    assert (state["context"], state["screen"]) == ("busy", "start menu")
+    env.step(Press("A"))  # POKéMON
+    for _ in range(6):
+        state = env.step(Press("WAIT")).observation.state
+    assert (state["context"], state["screen"]) == ("busy", "party screen")
+    for _ in range(8):  # back out: the party screen, then the Start menu
+        state = env.step(Press("B")).observation.state
+    assert state["context"] == "overworld" and "screen" not in state

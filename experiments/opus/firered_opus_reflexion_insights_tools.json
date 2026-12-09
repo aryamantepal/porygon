@@ -1,0 +1,38 @@
+{
+  "environment": {
+    "name": "firered",
+    "rom": "roms/firered.gba",
+    "state": "saves/start.state",
+    "mode": "structured"
+  },
+  "agent": {
+    "name": "reflexion",
+    "history_turns": 10,
+    "reflections": true,
+    "memory_size": 3,
+    "insights": true,
+    "action_interface": "tools",
+    "specialists": true
+  },
+  "model": {
+    "provider": "claude_code",
+    "id": "opus",
+    "effort": "medium",
+    "fast_effort": "low"
+  },
+  "goal": {
+    "task_id": "firered-downstairs",
+    "text": "Leave your bedroom by going down the stairs.",
+    "success": {
+      "map": [
+        4,
+        0
+      ]
+    }
+  },
+  "budgets": {
+    "max_steps": 60,
+    "max_decisions": 120
+  },
+  "trials": 2
+}

@@ -3,12 +3,30 @@ name = "porygon"
 version = "0.0.0"
 description = "A framework for comparing autonomous players on long-horizon games."
 requires-python = ">=3.12"
-dependencies = []
+# cffi and cached-property: runtime deps of the mGBA Python bindings, which are built from source and
+# put on the path by a .pth file; listed here so `uv sync` does not remove them.
+dependencies = [
+    "cffi>=1.17",
+    "cached-property>=2.0",
+]
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+    "crosshair-tool>=0.0.115",
+    "hypothesis>=6.170.24",
+    "pytest>=8",
+    "z3-solver>=5.4.1.0",
+]
 # Runtime deps of the locally built mGBA Python bindings (see README).
 emulator = ["cffi>=1.6", "cached-property"]
+# WebP frames for replay bundles; without it, evaluation.replay_export writes PNG.
+replay = ["pillow>=11.0"]
+rl = [
+    "gymnasium>=1.4.0",
+    "numpy>=2.5.5",
+    "torch>=2.15.0",
+    "tqdm>=4.70.1",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,0 +1,36 @@
+{
+  "ladder": "firered",
+  "note": "The chain v2 levels' success conditions (experiments/firered_7b_chain2_*.json), in chain order, with the first badge as the ceiling. Keys are FireRed get_progress() fields. Nothing here is a new map id.",
+  "milestones": [
+    {
+      "id": "firered-downstairs",
+      "text": "Leave your bedroom by going down the stairs.",
+      "success": {"map": [4, 0]},
+      "note": "Chain v2 level firered-downstairs."
+    },
+    {
+      "id": "firered-leave-house",
+      "text": "Leave the house and step outside.",
+      "success": {"map": [3, 0]},
+      "note": "Chain v2 level firered-leave-house: Pallet Town, read from get_progress() two steps south of saves/route1.state."
+    },
+    {
+      "id": "firered-starter",
+      "text": "Get your first Pokémon.",
+      "success": {"party_count": 1},
+      "note": "Chain v2 level firered-starter: party_count is 0 on saves/start.state and 1 on saves/battle.state (Oak's lab)."
+    },
+    {
+      "id": "firered-reach-route-1",
+      "text": "Follow the road north out of town to the first route.",
+      "success": {"map": [3, 19]},
+      "note": "Chain v2 level firered-reach-route-1: Route 1, read from get_progress() on saves/route1.state."
+    },
+    {
+      "id": "firered-first-badge",
+      "text": "Win the first badge.",
+      "success": {"badge_count": 1},
+      "note": "The ceiling. badge_count is get_progress()'s count of badges: 0 in every state in saves/ (experiments/saves.md); chain v3 judges the same level by its badges list."
+    }
+  ]
+}
