@@ -1,0 +1,10 @@
+{
+  "ladder": "gridworld",
+  "note": "GridWorld's get_progress() fields (environments/gridworld.py), for tests and for checking a player before it touches the game.",
+  "milestones": [
+    {"id": "talked", "text": "Talk to the person in the house.", "success": {"talked": true}},
+    {"id": "town", "text": "Go out through the door into town.", "success": {"map": "town"}},
+    {"id": "caught", "text": "Catch the creature in the grass.", "success": {"caught": true}},
+    {"id": "milestone", "text": "Reach the milestone tile.", "success": {"milestone": true}}
+  ]
+}

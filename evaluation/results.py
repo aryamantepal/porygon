@@ -8,7 +8,7 @@ reached out of the total (`2.3/4`), and how many trials met each level (`3/2/0/0
 Success counts come from each trial's outcome. Efficiency is reported over
 successful trials only (presses, frames, model calls, and tokens to the goal),
 so a fast failure never looks efficient. Decision latency is the median over
-every decision in the run.
+every decision in the run. To rank runs that all fail, see docs/ladder.md.
 
 `--scaffolding` adds a column that summarizes the run's `scaffolding` block (state, tools, memory,
 feedback, knowledge, who chooses the presses; see the README), so a table only compares rows that had
