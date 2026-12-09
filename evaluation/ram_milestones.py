@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from collections import deque
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 
@@ -34,6 +34,7 @@ class MilestoneReport:
     reached: int = 0  # length of the met prefix, in order
     first_unmet: str | None = None
     met_at: dict[str, int] = field(default_factory=dict)  # milestone -> step it was first met
+    newly_met: tuple[str, ...] = ()  # met by the snapshot just observed (not in to_dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -59,13 +60,15 @@ class OrderedMilestoneGrader:
 
     def observe(self, snapshot: Mapping[str, Any]) -> MilestoneReport:
         """One snapshot; advances the frontier past every milestone it satisfies, in order."""
+        newly_met: list[str] = []
         while self._frontier < len(self.milestones) and self.milestones[self._frontier].check(snapshot):
             name = self.milestones[self._frontier].name
             self._met[name] = True
             self._met_at[name] = self._step
+            newly_met.append(name)
             self._frontier += 1
         self._step += 1
-        return self.report()
+        return replace(self.report(), newly_met=tuple(newly_met))
 
     def report(self) -> MilestoneReport:
         reached = self._frontier

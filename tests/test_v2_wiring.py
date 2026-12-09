@@ -1,6 +1,6 @@
 """Wiring tests for the v2 integration: the merged modules in the runner loop and the harness tools.
 
-- the runner grades RAM milestones, writes trajectory.jsonl, and audits every trial
+- the runner grades RAM milestones and audits every trial
   (ram_milestones + harness_audit in the step loop)
 - the harness tools plan through the canonical navigator in agents/navigation.py (astar_nav)
 - the FireRed RAM offset tables live only in environments/pokemon_firered/symbols.py
@@ -49,7 +49,7 @@ class RamLineWorld(LineWorld):
         return {"x": self.get_progress()["x"]}
 
 
-def test_runner_grades_milestones_and_writes_trajectory_and_audit(tmp_path):
+def test_runner_grades_milestones_and_audits(tmp_path):
     # milestone "halfway" holds once x >= 5, "end" once x >= 9
     milestones = (
         Milestone("halfway", lambda s: s["x"] >= 5),
@@ -74,10 +74,6 @@ def test_runner_grades_milestones_and_writes_trajectory_and_audit(tmp_path):
     assert [m["name"] for m in met] == ["halfway", "end"]
     assert met[0]["step"] == 5 and met[1]["step"] == 9
 
-    trajectory = [json.loads(line) for line in (trial / "trajectory.jsonl").read_text().splitlines()]
-    assert trajectory[0]["kind"] == "reset"
-    assert {r["kind"] for r in trajectory} >= {"decision", "step", "milestone"}
-
     outcome = json.loads((trial / "outcome.json").read_text())
     assert outcome["milestones"]["reached"] == 2
 
@@ -97,7 +93,6 @@ def test_runner_without_milestones_keeps_the_old_log_shape(tmp_path):
     assert "milestones" not in outcome
     config = json.loads((run_dir / "config.json").read_text())
     assert "milestones" not in config
-    assert (run_dir / "trials" / "000" / "trajectory.jsonl").exists()
     assert (run_dir / "audit.json").exists()
 
 

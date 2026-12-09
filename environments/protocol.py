@@ -111,3 +111,12 @@ class Environment(Protocol):
     def legal_actions(self) -> Sequence[Action]:
         """The actions `step` accepts."""
         ...
+
+
+@runtime_checkable
+class RamStateSource(Protocol):
+    """Optional capability: an adapter that can describe its game's memory as a plain snapshot."""
+
+    def ram_state(self) -> Mapping[str, Any]:
+        """A deterministic snapshot of game state, for milestone grading."""
+        ...

@@ -23,7 +23,7 @@ from typing import Any
 
 from agents.models import ModelCall
 from agents.protocol import Decision, Player, TrialOutcome
-from environments.protocol import Environment, Observation
+from environments.protocol import Environment, Observation, RamStateSource
 from evaluation.goals import Chain, Goal, Level
 from evaluation.ram_milestones import Milestone, OrderedMilestoneGrader
 
@@ -150,14 +150,11 @@ def _run_trial(
     budgets: Budgets,
     milestones: Sequence[Milestone] | None = None,
 ) -> TrialResult:
-    from evaluation.audit import TrajectoryRecorder  # lazy: audit imports Budgets from here
-
     (trial_dir / "frames").mkdir(parents=True)
     chain = goal if isinstance(goal, Chain) else None
     levels = chain.levels if chain else (Level(goal),)
     result = TrialResult(trial=index, success=False, reason="", levels_reached=0 if chain else None, levels=[] if chain else None)
-    grader = OrderedMilestoneGrader(milestones) if milestones and hasattr(env, "ram_state") else None
-    recorder = TrajectoryRecorder(trial_dir / "trajectory.jsonl")
+    grader = OrderedMilestoneGrader(milestones) if milestones and isinstance(env, RamStateSource) else None
     started = time.perf_counter()
     with (trial_dir / "steps.jsonl").open("w") as log:
 
@@ -169,16 +166,12 @@ def _run_trial(
             """Feed the RAM-state grader, if any, and log each milestone as it is first met."""
             if grader is None:
                 return
-            report = grader.observe(env.ram_state())  # type: ignore[attr-defined]
-            for name, met_at in report.met_at.items():
-                if met_at == grader._step - 1 and report.met.get(name):
-                    write({"kind": "milestone", "event": "met", "name": name, "step": result.steps})
-                    recorder.milestone(name, event="met", step=result.steps)
+            for name in grader.observe(env.ram_state()).newly_met:  # type: ignore[attr-defined]
+                write({"kind": "milestone", "event": "met", "name": name, "step": result.steps})
 
         observation = env.reset()
         player.start_trial(levels[0].goal.text)
         progress = env.get_progress()
-        recorder.reset(observation.state, dict(progress))
         write({"kind": "reset", "step": 0, "observation": _observation(trial_dir, 0, observation), "progress": dict(progress)})
         grade()
 
@@ -235,7 +228,6 @@ def _run_trial(
                 result.invalid_decisions += 1
                 record["invalid"] = True
                 write(record)
-                recorder.decision(result.steps, decision, dict(progress))
                 continue
             step = env.step(decision.action)
             result.steps += 1
@@ -243,8 +235,6 @@ def _run_trial(
             observation = step.observation
             progress = env.get_progress()
             grade()
-            recorder.decision(result.steps, decision, dict(progress))
-            recorder.step(result.steps, decision.action.key, dict(progress), step.frames_advanced)
             record.update(
                 {
                     "step": result.steps,
@@ -267,8 +257,6 @@ def _run_trial(
         review = player.end_trial(TrialOutcome(result.success, reason, result.steps))
         _count_calls(result, review.calls)
         result.wall_seconds = time.perf_counter() - started
-        recorder.milestone("trial_end", success=result.success, reason=reason, step=result.steps)
-        recorder.close()
         write(
             {
                 "kind": "trial_end",
