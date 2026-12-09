@@ -16,8 +16,6 @@
   --warn-soft: rgba(251, 191, 36, 0.15);
   --danger: #f87171;
   --danger-soft: rgba(248, 113, 113, 0.15);
-  --phase: #c084fc;
-  --phase-soft: rgba(192, 132, 252, 0.15);
   --radius: 12px;
   --radius-sm: 8px;
   --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -162,12 +160,6 @@ input:focus-visible {
   color: var(--accent);
   background: var(--accent-soft);
   border-color: rgba(56, 189, 248, 0.35);
-}
-
-.pill-phase {
-  color: var(--phase);
-  background: var(--phase-soft);
-  border-color: rgba(192, 132, 252, 0.35);
 }
 
 .copy-btn {
@@ -444,12 +436,6 @@ input:focus-visible {
   pointer-events: none;
 }
 
-.tick-phase {
-  background: var(--phase);
-  height: 6px;
-  top: 2px;
-}
-
 .transport-row {
   display: flex;
   flex-wrap: wrap;
@@ -513,16 +499,6 @@ input:focus-visible {
 .ctrl-btn-skip:hover:not(:disabled) {
   background: var(--success-soft);
   border-color: var(--success);
-}
-
-.ctrl-btn-phase {
-  border-color: rgba(192, 132, 252, 0.35);
-  color: var(--phase);
-}
-
-.ctrl-btn-phase:hover:not(:disabled) {
-  background: var(--phase-soft);
-  border-color: var(--phase);
 }
 
 .speed-group {

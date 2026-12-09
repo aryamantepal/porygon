@@ -9,7 +9,7 @@ or save state.
 <bundle>/
   replay.json
   frames/
-    000000.webp   # or .png when Pillow/WebP is unavailable
+    000000.webp   # or .png without Pillow (the `replay` dependency group) or its WebP support
     000001.webp
     ...
 ```
@@ -17,7 +17,7 @@ or save state.
 Export a bundle from any run directory:
 
 ```sh
-uv run python -m evaluation.replay_export runs/<run> --trial 0 --out replay/<name>/ --scale 2
+uv run --group replay python -m evaluation.replay_export runs/<run> --trial 0 --out replay/<name>/
 ```
 
 ## Top-level fields (`replay.json`)
@@ -38,7 +38,7 @@ uv run python -m evaluation.replay_export runs/<run> --trial 0 --out replay/<nam
 | `model` | `string \| null` | yes | Model identifier from `config.json`, or `null` if none was recorded. |
 | `config_hash` | `string` | yes | SHA-256 hex digest of the trial's `config.json`. |
 | `trial` | `integer` | yes | Zero-based trial index exported from `trials/NNN/`. |
-| `outcome` | `object` | yes | Compact summary from `outcome.json` (`success`, `reason`, `steps`, `decisions`, token/call totals, `final_progress`, and chain fields when present). |
+| `outcome` | `object` | yes | A fixed subset of `outcome.json`: `success`, `reason`, `steps`, `decisions`, `invalid_decisions`, `model_calls`, `prompt_tokens`, `completion_tokens`, `wall_seconds`, `frames`, `final_progress`, and for a chain `levels_reached` and `levels` (each level keeps `task_id`, `met`, `steps`, `decisions`, `model_calls`, `reason`). Other keys are dropped. |
 | `task_id` | `string` | no | Task identifier from `config.json`, when present. |
 | `goal` | `string` | no | Human-readable goal description from `config.json`, when present. |
 
@@ -47,20 +47,22 @@ uv run python -m evaluation.replay_export runs/<run> --trial 0 --out replay/<nam
 One entry is emitted per `"decision"` record in `trials/NNN/steps.jsonl`.
 Prompts, message histories, and raw `calls` arrays are omitted.
 
+Frames are post-press: step `i` shows the screen after its action. The reset
+frame (before the first press) is not a step, so the viewer opens on the screen
+after step 0.
+
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `i` | `integer` | yes | Zero-based decision index (`0, 1, ..., N - 1`). |
 | `frame` | `string \| null` | yes | Relative path to the post-step frame under the bundle directory (e.g. `"frames/000000.webp"`), or `null` when the trial recorded no visual frames. Consecutive identical frames point to the same file. |
 | `action` | `string \| null` | yes | Action label chosen by the agent (e.g. `"RIGHT"`, `"A"`), or `null` for an invalid decision. |
-| `reasoning` | `string` | yes | The agent's verbatim reasoning string produced by `evaluation.trace.reasoning` (never raw prompts). |
+| `reasoning` | `string` | yes | The reasoning the agent recorded: `decision.trace.thought`, else the text of `decision.trace.events`, else `""`. Never a prompt or the raw model reply. |
 | `progress` | `object` | yes | Environment `get_progress()` snapshot immediately after the step (or the previous progress on an invalid decision). |
-| `legal_actions` | `array<string>` | no | Legal action labels for this step when recorded per step. |
-| `phase` | `string` | no | Optional reasoning/planning phase label from `decision.trace.phase`, used by viewer phase-skip controls when present. |
 
 ## Frames
 
 - Stored under `frames/` with zero-padded 6-digit indices matching the first step `i` where that frame appeared (`frames/NNNNNN.webp`, or `frames/NNNNNN.png` when Pillow or WebP support is unavailable).
-- Downscaled by an integer factor `--scale` (default `2`) using nearest-neighbour resampling so pixel art remains sharp when scaled up with CSS `image-rendering: pixelated`.
+- Downscaled by an integer factor `--scale` (default `1`, full size; FireRed's 240x160 dialogue is unreadable at `2`) using nearest-neighbour resampling, so pixel art stays sharp when scaled up with CSS `image-rendering: pixelated`.
 - Consecutive identical frames are deduplicated by SHA-256 content hash; subsequent steps with the same frame reference the earlier relative path.
 
 ## Versioning rule

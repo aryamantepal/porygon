@@ -30,8 +30,6 @@ export interface ReplayStep {
   action: string | null;
   reasoning: string;
   progress: Record<string, unknown>;
-  legal_actions?: string[];
-  phase?: string;
 }
 
 export interface ReplayBundle {
@@ -81,30 +79,10 @@ export function hasProgressChangedAt(steps: readonly ReplayStep[], index: number
   return !stableEqual(steps[index].progress, steps[index - 1].progress);
 }
 
-export function hasPhaseMetadata(steps: readonly ReplayStep[]): boolean {
-  return steps.some((step) => typeof step.phase === "string" && step.phase.length > 0);
-}
-
-export function hasPhaseChangedAt(steps: readonly ReplayStep[], index: number): boolean {
-  if (index <= 0 || index >= steps.length) return false;
-  return (steps[index].phase ?? "") !== (steps[index - 1].phase ?? "");
-}
-
 export function computeProgressChangeIndices(steps: readonly ReplayStep[]): number[] {
   const indices: number[] = [];
   for (let i = 1; i < steps.length; i += 1) {
     if (hasProgressChangedAt(steps, i)) {
-      indices.push(i);
-    }
-  }
-  return indices;
-}
-
-export function computePhaseChangeIndices(steps: readonly ReplayStep[]): number[] {
-  if (!hasPhaseMetadata(steps)) return [];
-  const indices: number[] = [];
-  for (let i = 1; i < steps.length; i += 1) {
-    if (hasPhaseChangedAt(steps, i)) {
       indices.push(i);
     }
   }
@@ -123,26 +101,6 @@ export function findNextProgressChange(steps: readonly ReplayStep[], current: nu
 export function findPrevProgressChange(steps: readonly ReplayStep[], current: number): number {
   for (let i = current - 1; i >= 0; i -= 1) {
     if (i === 0 || hasProgressChangedAt(steps, i)) {
-      return i;
-    }
-  }
-  return current;
-}
-
-export function findNextPhaseChange(steps: readonly ReplayStep[], current: number): number {
-  if (!hasPhaseMetadata(steps)) return current;
-  for (let i = current + 1; i < steps.length; i += 1) {
-    if (hasPhaseChangedAt(steps, i)) {
-      return i;
-    }
-  }
-  return current;
-}
-
-export function findPrevPhaseChange(steps: readonly ReplayStep[], current: number): number {
-  if (!hasPhaseMetadata(steps)) return current;
-  for (let i = current - 1; i >= 0; i -= 1) {
-    if (i === 0 || hasPhaseChangedAt(steps, i)) {
       return i;
     }
   }

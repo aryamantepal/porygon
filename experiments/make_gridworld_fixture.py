@@ -4,7 +4,10 @@ Used to build the sample replay bundle at `viewer-fixtures/gridworld/` without
 requiring an external model server or ROM. The intermediate run directory uses
 the exact format written by `evaluation/runner.py`.
 
-    uv run python -m experiments.make_gridworld_fixture --out viewer-fixtures/gridworld
+    uv run --group replay python -m experiments.make_gridworld_fixture --out viewer-fixtures/gridworld
+    rm -rf viewer/public/replays/gridworld && cp -R viewer-fixtures/gridworld viewer/public/replays/gridworld
+
+The two copies must stay identical (tests/test_replay_bundle.py checks).
 """
 
 from __future__ import annotations

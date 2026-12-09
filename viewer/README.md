@@ -15,7 +15,6 @@ button presses, and post-step progress.
 - `Space` — Play / Pause (`1x`, `4x`, `16x` speeds)
 - `←` / `→` — Step backward / forward
 - `[` / `]` — Skip to previous / next step where `progress` changed
-- `Shift+[` / `Shift+]` — Skip to previous / next reasoning `phase` change (when the bundle carries `phase` metadata)
 - `Home` / `End` — Jump to first / last step
 
 ## Local Development
@@ -41,7 +40,7 @@ Static output is written to `viewer/dist/`.
 ```sh
 cd viewer
 npm run build
-npm run e2e
+npm run e2e   # PLAYWRIGHT_CHROME_PATH=/path/to/chrome to use an installed Chrome
 ```
 
 ## Adding a Replay Bundle
@@ -49,7 +48,7 @@ npm run e2e
 Export a recorded trial from the repo root using `evaluation.replay_export`:
 
 ```sh
-uv run python -m evaluation.replay_export runs/<run> --trial 0 --out viewer/public/replays/<name>/
+uv run --group replay python -m evaluation.replay_export runs/<run> --trial 0 --out viewer/public/replays/<name>/
 ```
 
 Then add an entry for `<name>` in `viewer/public/replays/index.json`.

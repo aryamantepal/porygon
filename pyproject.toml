@@ -8,7 +8,6 @@ requires-python = ">=3.12"
 dependencies = [
     "cffi>=1.17",
     "cached-property>=2.0",
-    "pillow>=11.0",
 ]
 
 [dependency-groups]
@@ -20,6 +19,8 @@ dev = [
 ]
 # Runtime deps of the locally built mGBA Python bindings (see README).
 emulator = ["cffi>=1.6", "cached-property"]
+# WebP frames for replay bundles; without it, evaluation.replay_export writes PNG.
+replay = ["pillow>=11.0"]
 rl = [
     "gymnasium>=1.4.0",
     "numpy>=2.5.5",

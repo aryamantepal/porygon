@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import filecmp
 import json
 import struct
 import subprocess
 import sys
+import zlib
 from pathlib import Path
 
 import pytest
@@ -19,15 +21,14 @@ from evaluation import replay_export
 from evaluation.goals import Goal
 from evaluation.replay_export import FORMAT, VERSION, export_replay
 from evaluation.runner import Budgets, run
-from evaluation.trace import reasoning as trace_reasoning
 
 
 class ScriptedPlayer:
-    """Deterministic player emitting actions, thoughts, prompts, and optional phases."""
+    """Deterministic player emitting actions, thoughts, and prompts; a None thought records no trace."""
 
     name = "scripted"
 
-    def __init__(self, script: list[tuple[str | None, str, str | None]]) -> None:
+    def __init__(self, script: list[tuple[str | None, str | None]]) -> None:
         self._script = script
         self._idx = 0
 
@@ -38,21 +39,19 @@ class ScriptedPlayer:
         self._idx = 0
 
     def decide(self, observation, legal_actions):
-        key, thought, phase = self._script[min(self._idx, len(self._script) - 1)]
+        key, thought = self._script[min(self._idx, len(self._script) - 1)]
         self._idx += 1
         prompt_sentinel = f"SECRET_PROMPT_SYSTEM_MESSAGE_STEP_{self._idx}"
         call = ModelCall(
             model="test-model",
             messages=[{"role": "system", "content": prompt_sentinel}, {"role": "user", "content": "SECRET_USER_PROMPT"}],
-            output=f"Thought: {thought}\nAction: {key or 'INVALID'}",
+            output=f"RAW_MODEL_REPLY_{self._idx} Thought: {thought}\nAction: {key or 'INVALID'}",
             thinking=None,
             prompt_tokens=42,
             completion_tokens=11,
             latency_seconds=0.01,
         )
-        trace: dict[str, object] = {"thought": thought}
-        if phase is not None:
-            trace["phase"] = phase
+        trace = {"thought": thought} if thought is not None else None
         return Decision(action=Press(key) if key else None, trace=trace, calls=[call])
 
     def end_trial(self, outcome):
@@ -65,17 +64,19 @@ def _png_size(path: Path) -> tuple[int, int]:
     return struct.unpack(">II", data[16:24])
 
 
-def _make_gridworld_run(run_dir: Path) -> Path:
+GRIDWORLD_SCRIPT: list[tuple[str | None, str | None]] = [
+    ("RIGHT", "Move right toward the person."),
+    ("UP", "Try moving north into the wall."),  # wall bump: identical frame & progress
+    ("UP", "Bump the wall a second time."),  # identical consecutive frame again
+    (None, "Produced an invalid action."),  # invalid decision: reuses previous frame & progress
+    ("DOWN", "Move down to line up with the person."),
+    ("RIGHT", "Face the person at [3, 2]."),
+    ("A", "Talk to the person."),
+]
+
+
+def _make_gridworld_run(run_dir: Path, script: list[tuple[str | None, str | None]] = GRIDWORLD_SCRIPT) -> Path:
     env = GridWorld(GridWorldConfig(mode=ObservationMode.BOTH))
-    script: list[tuple[str | None, str, str | None]] = [
-        ("RIGHT", "Move right toward the person.", "explore"),
-        ("UP", "Try moving north into the wall.", "explore"),  # wall bump: identical frame & progress
-        ("UP", "Bump the wall a second time.", "explore"),  # identical consecutive frame again
-        (None, "Produced an invalid action.", "recover"),  # invalid decision: reuses previous frame & progress
-        ("DOWN", "Move down to line up with the person.", "approach"),
-        ("RIGHT", "Face the person at [3, 2].", "approach"),
-        ("A", "Talk to the person.", "interact"),
-    ]
     player = ScriptedPlayer(script)
     goal = Goal("talk-to-person", "Talk to the person in the house.", {"talked": True})
     run(
@@ -117,13 +118,13 @@ def test_export_replay_bundle_contract(tmp_path):
     assert len(data["steps"]) == len(decisions) == 7
     assert [s["i"] for s in data["steps"]] == list(range(len(decisions)))
 
-    # Reasoning matches evaluation.trace.reasoning and prompts are excluded
+    # Reasoning is the recorded thought; prompts and raw replies are excluded
     for step, record in zip(data["steps"], decisions):
-        assert step["reasoning"] == trace_reasoning(record["decision"])
-        assert "calls" not in step
-        assert "messages" not in step
+        assert step["reasoning"] == record["decision"]["trace"]["thought"]
+        assert set(step) == {"i", "frame", "action", "reasoning", "progress"}
     assert "SECRET_PROMPT_SYSTEM_MESSAGE" not in raw_json
     assert "SECRET_USER_PROMPT" not in raw_json
+    assert "RAW_MODEL_REPLY" not in raw_json
 
     # All frame paths exist on disk and identical consecutive frames share one file
     for step in data["steps"]:
@@ -137,10 +138,6 @@ def test_export_replay_bundle_contract(tmp_path):
     # Invalid decision keeps null action and previous progress
     assert data["steps"][3]["action"] is None
     assert data["steps"][3]["progress"] == data["steps"][2]["progress"]
-    # Optional phase preserved
-    assert data["steps"][0]["phase"] == "explore"
-    assert data["steps"][3]["phase"] == "recover"
-    assert data["steps"][6]["phase"] == "interact"
     assert data["steps"][6]["progress"]["talked"] is True
 
     # Fewer files written on disk than total steps because consecutive duplicates share a file
@@ -148,7 +145,94 @@ def test_export_replay_bundle_contract(tmp_path):
     assert len(written_frames) < len(data["steps"])
 
 
-def test_png_fallback_and_nearest_neighbour_downscale(tmp_path, monkeypatch):
+def test_decision_without_trace_exports_no_reasoning(tmp_path):
+    # Every decision lacks a trace; the raw reply in calls[-1].output must not stand in for reasoning.
+    script = [(key, None) for key, _ in GRIDWORLD_SCRIPT]
+    run_dir = _make_gridworld_run(tmp_path / "run", script)
+    out_dir = tmp_path / "bundle"
+    data = export_replay(run_dir, trial=0, out_dir=out_dir)
+
+    assert len(data["steps"]) == len(script)
+    assert all(step["reasoning"] == "" for step in data["steps"])
+    assert "RAW_MODEL_REPLY" not in (out_dir / "replay.json").read_text()
+
+
+def test_outcome_keeps_only_whitelisted_keys(tmp_path):
+    run_dir = _make_gridworld_run(tmp_path / "run")
+    outcome_path = run_dir / "trials/000/outcome.json"
+    outcome = json.loads(outcome_path.read_text())
+    outcome["private_note"] = "SECRET_OUTCOME_FIELD"
+    outcome["levels"] = [{"task_id": "a", "met": True, "steps": 3, "notes": "SECRET_LEVEL_FIELD"}]
+    outcome_path.write_text(json.dumps(outcome))
+
+    data = export_replay(run_dir, trial=0, out_dir=tmp_path / "bundle")
+    assert set(data["run"]["outcome"]) <= set(replay_export.OUTCOME_KEYS)
+    assert "trial" not in data["run"]["outcome"]
+    assert data["run"]["outcome"]["levels"] == [{"task_id": "a", "met": True, "steps": 3}]
+    assert "SECRET" not in json.dumps(data)
+
+
+def _png_chunk(kind: bytes, body: bytes) -> bytes:
+    full = kind + body
+    return struct.pack(">I", len(body)) + full + struct.pack(">I", zlib.crc32(full) & 0xFFFFFFFF)
+
+
+def _encode_png(pixels: list[list[tuple[int, int, int]]], filters: list[int]) -> bytes:
+    """Encode an RGB image, filtering row y with `filters[y]` (PNG filter types 0-4)."""
+    bpp, width = 3, len(pixels[0])
+    stride = width * bpp
+    raw_rows = [bytes(c for px in row for c in px) for row in pixels]
+    prev = bytes(stride)
+    body = bytearray()
+    for raw, filt in zip(raw_rows, filters):
+        out = bytearray()
+        for i in range(stride):
+            left = raw[i - bpp] if i >= bpp else 0
+            up = prev[i]
+            up_left = prev[i - bpp] if i >= bpp else 0
+            predictor = [0, left, up, (left + up) >> 1, replay_export._paeth(left, up, up_left)][filt]
+            out.append((raw[i] - predictor) & 0xFF)
+        body.append(filt)
+        body.extend(out)
+        prev = raw
+    header = struct.pack(">IIBBBBB", width, len(pixels), 8, 2, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + _png_chunk(b"IHDR", header)
+        + _png_chunk(b"IDAT", zlib.compress(bytes(body)))
+        + _png_chunk(b"IEND", b"")
+    )
+
+
+def _pixel(x: int, y: int) -> tuple[int, int, int]:
+    # Values that vary along both axes and wrap, so every predictor and the & 0xFF path matter.
+    return ((x * 53 + y * 17) % 256, (x * 7 + y * 91 + 200) % 256, (x * y * 29 + 13) % 256)
+
+
+def test_png_fallback_decodes_every_filter_type_and_downscales_pixels():
+    width, height = 6, 10
+    pixels = [[_pixel(x, y) for x in range(width)] for y in range(height)]
+    filters = [0, 1, 2, 3, 4, 4, 3, 2, 1, 0]
+    png = _encode_png(pixels, filters)
+
+    decoded = replay_export._decode_png(png)
+    assert decoded is not None
+    dec_width, color_type, bpp, rows = decoded
+    assert (dec_width, color_type, bpp, len(rows)) == (width, 2, 3, height)
+    for y, row in enumerate(rows):
+        assert bytes(row) == bytes(c for px in pixels[y] for c in px), f"row {y} (filter {filters[y]})"
+
+    small = replay_export._downscale_png_bytes(png, 2)
+    small_decoded = replay_export._decode_png(small)
+    assert small_decoded is not None
+    small_width, _, _, small_rows = small_decoded
+    assert (small_width, len(small_rows)) == (3, 5)
+    for ny, row in enumerate(small_rows):
+        expected = bytes(c for nx in range(3) for c in _pixel(nx * 2, ny * 2))
+        assert bytes(row) == expected
+
+
+def test_png_fallback_export_sizes(tmp_path, monkeypatch):
     run_dir = _make_gridworld_run(tmp_path / "run")
     monkeypatch.setattr(replay_export, "_has_pillow", lambda: (None, False))
 
@@ -159,8 +243,9 @@ def test_png_fallback_and_nearest_neighbour_downscale(tmp_path, monkeypatch):
     # GridWorld house map is 7*8 x 5*8 = 56x40; scale=2 -> 28x20
     assert _png_size(first_frame) == (28, 20)
 
+    # The default scale keeps frames at full size (FireRed's 240x160 dialogue stays readable)
     out_dir_1x = tmp_path / "bundle_png_1x"
-    data_1x = export_replay(run_dir, trial=0, out_dir=out_dir_1x, scale=1)
+    data_1x = export_replay(run_dir, trial=0, out_dir=out_dir_1x)
     assert _png_size(out_dir_1x / data_1x["steps"][0]["frame"]) == (56, 40)
 
 
@@ -195,8 +280,7 @@ def test_cli_invocation_and_react_player(tmp_path):
     assert data["format"] == "porygon-replay"
     assert len(data["steps"]) == 4
     assert all((out_dir / s["frame"]).is_file() for s in data["steps"])
-    # No phase key when agent did not set one
-    assert all("phase" not in s for s in data["steps"])
+    assert data["steps"][0]["reasoning"] == "Step right toward the person."
 
 
 def test_invalid_scale_raises(tmp_path):
@@ -219,3 +303,13 @@ def test_committed_gridworld_fixture_is_valid_and_compact():
     total_bytes = sum(p.stat().st_size for p in fixture_dir.rglob("*") if p.is_file())
     assert total_bytes < 1024 * 1024
 
+
+def test_viewer_copy_of_gridworld_fixture_matches():
+    root = Path(__file__).resolve().parents[1]
+    fixture = root / "viewer-fixtures" / "gridworld"
+    served = root / "viewer" / "public" / "replays" / "gridworld"
+    fixture_files = sorted(p.relative_to(fixture) for p in fixture.rglob("*") if p.is_file())
+    served_files = sorted(p.relative_to(served) for p in served.rglob("*") if p.is_file())
+    assert fixture_files == served_files
+    _, mismatch, errors = filecmp.cmpfiles(fixture, served, [str(p) for p in fixture_files], shallow=False)
+    assert mismatch == [] and errors == []

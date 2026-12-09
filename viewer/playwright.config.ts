@@ -1,8 +1,7 @@
-import fs from "node:fs";
 import { defineConfig } from "@playwright/test";
 
-const systemChrome = "/usr/local/bin/google-chrome";
-const useSystemChrome = fs.existsSync(systemChrome);
+// Set PLAYWRIGHT_CHROME_PATH to use an installed Chrome instead of Playwright's bundled Chromium.
+const chromePath = process.env.PLAYWRIGHT_CHROME_PATH;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -11,7 +10,7 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:4173",
     headless: true,
-    launchOptions: useSystemChrome ? { executablePath: systemChrome } : undefined,
+    launchOptions: chromePath ? { executablePath: chromePath } : undefined,
     viewport: { width: 1120, height: 860 },
   },
   webServer: {

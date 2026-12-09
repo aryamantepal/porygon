@@ -1,14 +1,10 @@
 import "./styles.css";
 import {
-  computePhaseChangeIndices,
   computeProgressChangeIndices,
   diffProgressKeys,
-  findNextPhaseChange,
   findNextProgressChange,
-  findPrevPhaseChange,
   findPrevProgressChange,
   formatValue,
-  hasPhaseMetadata,
   hasProgressChangedAt,
   parseBundle,
   parseIndex,
@@ -257,8 +253,6 @@ async function renderReplayView(name: string): Promise<void> {
   // Controls & scrubber
   const maxIndex = bundle.steps.length - 1;
   const progressChangeIndices = computeProgressChangeIndices(bundle.steps);
-  const phaseAvailable = hasPhaseMetadata(bundle.steps);
-  const phaseChangeIndices = computePhaseChangeIndices(bundle.steps);
 
   const stepReadout = el("span", { class: "step-readout", "data-testid": "step-readout" });
   const changeHint = el("span", { class: "step-readout-muted", "data-testid": "change-hint" });
@@ -279,10 +273,6 @@ async function renderReplayView(name: string): Promise<void> {
     for (const idx of progressChangeIndices) {
       const pct = (idx / maxIndex) * 100;
       tickTrack.append(el("span", { class: "tick", style: `left: ${pct}%` }));
-    }
-    for (const idx of phaseChangeIndices) {
-      const pct = (idx / maxIndex) * 100;
-      tickTrack.append(el("span", { class: "tick tick-phase", style: `left: ${pct}%` }));
     }
   }
 
@@ -306,17 +296,6 @@ async function renderReplayView(name: string): Promise<void> {
   );
   const btnLast = el("button", { type: "button", class: "ctrl-btn", title: "Last step (End)", "aria-label": "Last step" }, ["▶|"]);
 
-  const btnPhaseBack = el(
-    "button",
-    { type: "button", class: "ctrl-btn ctrl-btn-phase", title: "Previous phase change (Shift+[)", "data-testid": "btn-phase-back" },
-    ["⟪ Phase"],
-  );
-  const btnPhaseFwd = el(
-    "button",
-    { type: "button", class: "ctrl-btn ctrl-btn-phase", title: "Next phase change (Shift+])", "data-testid": "btn-phase-forward" },
-    ["Phase ⟫"],
-  );
-
   const transportButtons = el("div", { class: "btn-group" }, [
     btnFirst,
     btnSkipBack,
@@ -325,7 +304,6 @@ async function renderReplayView(name: string): Promise<void> {
     btnNext,
     btnSkipFwd,
     btnLast,
-    ...(phaseAvailable ? [btnPhaseBack, btnPhaseFwd] : []),
   ]);
 
   const speedGroup = el("div", { class: "speed-group", role: "group", "aria-label": "Playback speed" });
@@ -348,13 +326,12 @@ async function renderReplayView(name: string): Promise<void> {
 
   // Step inspector: reasoning + action (left), progress key/value table (right)
   const actionEl = el("span", { class: "action-key", "data-testid": "step-action" });
-  const phaseBadge = el("span", { class: "pill pill-phase hidden", "data-testid": "step-phase" });
   const diffBadge = el("span", { class: "pill pill-success hidden", "data-testid": "progress-changed-badge" });
   const reasoningEl = el("p", { class: "reasoning-text", "data-testid": "step-reasoning" });
 
   const reasoningPanel = el("section", { class: "panel", "aria-label": "Agent decision" }, [
     el("div", { class: "panel-head" }, [el("h2", { class: "panel-title" }, ["Action & Reasoning"])]),
-    el("div", { class: "action-row" }, [actionEl, phaseBadge, diffBadge]),
+    el("div", { class: "action-row" }, [actionEl, diffBadge]),
     reasoningEl,
   ]);
 
@@ -370,7 +347,6 @@ async function renderReplayView(name: string): Promise<void> {
     el("span", {}, [el("kbd", {}, ["Space"]), "Play / Pause"]),
     el("span", {}, [el("kbd", {}, ["←"]), el("kbd", {}, ["→"]), "Step"]),
     el("span", {}, [el("kbd", {}, ["["]), el("kbd", {}, ["]"]), "Skip progress"]),
-    ...(phaseAvailable ? [el("span", {}, [el("kbd", {}, ["Shift+["]), el("kbd", {}, ["Shift+]"]), "Skip phase"])] : []),
     el("span", {}, [el("kbd", {}, ["Home"]), el("kbd", {}, ["End"]), "Start / End"]),
   ]);
 
@@ -539,20 +515,13 @@ async function renderReplayView(name: string): Promise<void> {
 
     stageHud.textContent = step.frame ? `${step.frame}` : "no frame";
 
-    // Action & phase & diff pills
+    // Action & diff pills
     if (step.action) {
       actionEl.textContent = step.action;
       actionEl.classList.remove("action-key-invalid");
     } else {
       actionEl.textContent = "INVALID";
       actionEl.classList.add("action-key-invalid");
-    }
-
-    if (step.phase) {
-      phaseBadge.textContent = `phase: ${step.phase}`;
-      phaseBadge.classList.remove("hidden");
-    } else {
-      phaseBadge.classList.add("hidden");
     }
 
     const changedKeys = diffProgressKeys(prevStep ? prevStep.progress : null, step.progress);
@@ -601,10 +570,6 @@ async function renderReplayView(name: string): Promise<void> {
     btnLast.disabled = currentIndex === maxIndex;
     btnSkipBack.disabled = prevProgress === currentIndex;
     btnSkipFwd.disabled = nextProgress === currentIndex;
-    if (phaseAvailable) {
-      btnPhaseBack.disabled = findPrevPhaseChange(bundle.steps, currentIndex) === currentIndex;
-      btnPhaseFwd.disabled = findNextPhaseChange(bundle.steps, currentIndex) === currentIndex;
-    }
 
     updateFrame(currentIndex);
     preloadAhead(currentIndex);
@@ -685,14 +650,6 @@ async function renderReplayView(name: string): Promise<void> {
     stopPlayback();
     renderStep(findNextProgressChange(bundle.steps, currentIndex));
   });
-  btnPhaseBack.addEventListener("click", () => {
-    stopPlayback();
-    renderStep(findPrevPhaseChange(bundle.steps, currentIndex));
-  });
-  btnPhaseFwd.addEventListener("click", () => {
-    stopPlayback();
-    renderStep(findNextPhaseChange(bundle.steps, currentIndex));
-  });
   btnPlay.addEventListener("click", () => {
     togglePlayback();
   });
@@ -732,20 +689,6 @@ async function renderReplayView(name: string): Promise<void> {
         event.preventDefault();
         stopPlayback();
         renderStep(findPrevProgressChange(bundle.steps, currentIndex));
-        break;
-      case "}":
-        if (phaseAvailable) {
-          event.preventDefault();
-          stopPlayback();
-          renderStep(findNextPhaseChange(bundle.steps, currentIndex));
-        }
-        break;
-      case "{":
-        if (phaseAvailable) {
-          event.preventDefault();
-          stopPlayback();
-          renderStep(findPrevPhaseChange(bundle.steps, currentIndex));
-        }
         break;
       case "Home":
         event.preventDefault();

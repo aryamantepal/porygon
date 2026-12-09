@@ -128,29 +128,3 @@ test("bundle with one deleted frame still renders previous frame and shows marke
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
-
-test("phase skip jumps to next reasoning phase when phase metadata is present", async ({ page }) => {
-  const tempName = "_e2e-phase-skip";
-  const tempDir = path.join(DIST_REPLAYS, tempName);
-  fs.rmSync(tempDir, { recursive: true, force: true });
-  fs.cpSync(path.join(VIEWER_ROOT, "public", "replays", "gridworld"), tempDir, { recursive: true });
-
-  const phased = structuredClone(GRIDWORLD_REPLAY);
-  phased.steps.forEach((step: Record<string, unknown>, idx: number) => {
-    step.phase = idx < 6 ? "house" : idx < 15 ? "battle" : "milestone";
-  });
-  fs.writeFileSync(path.join(tempDir, "replay.json"), JSON.stringify(phased, null, 2));
-
-  try {
-    await page.goto(`/r/${tempName}`);
-    await expect(page.getByTestId("step-phase")).toHaveText("phase: house");
-    await page.getByTestId("btn-phase-forward").click();
-    await expect(page.getByTestId("step-readout")).toHaveText(`Step 6 / ${phased.steps.length - 1}`);
-    await expect(page.getByTestId("step-phase")).toHaveText("phase: battle");
-    await page.getByTestId("btn-phase-forward").click();
-    await expect(page.getByTestId("step-readout")).toHaveText(`Step 15 / ${phased.steps.length - 1}`);
-    await expect(page.getByTestId("step-phase")).toHaveText("phase: milestone");
-  } finally {
-    fs.rmSync(tempDir, { recursive: true, force: true });
-  }
-});

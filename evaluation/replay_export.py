@@ -2,11 +2,11 @@
 
     uv run python -m evaluation.replay_export runs/<run> --trial 0 --out replay/<name>/
 
-Writes `<out>/replay.json` (`porygon-replay` v1) plus deduplicated, downscaled
-frames under `<out>/frames/NNNNNN.webp` (falling back to `.png` if Pillow or
-WebP support is unavailable). Prompts and raw model calls are stripped; each
-step keeps only the frame path, action, `evaluation.trace.reasoning` text, and
-post-step `get_progress()`.
+Writes `<out>/replay.json` (`porygon-replay` v1) plus deduplicated frames under
+`<out>/frames/NNNNNN.webp` (`.png` when Pillow, in the `replay` dependency group,
+or its WebP support is unavailable). Prompts and raw model calls are stripped;
+each step keeps only the post-press frame path, action, the agent's recorded
+reasoning, and post-step `get_progress()`. The outcome keeps a fixed set of keys.
 """
 
 from __future__ import annotations
@@ -21,10 +21,50 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from evaluation.trace import reasoning as trace_reasoning
-
 FORMAT = "porygon-replay"
 VERSION = 1
+
+# The outcome fields a bundle may carry; anything else in outcome.json stays out.
+OUTCOME_KEYS = (
+    "success",
+    "reason",
+    "steps",
+    "decisions",
+    "invalid_decisions",
+    "model_calls",
+    "prompt_tokens",
+    "completion_tokens",
+    "wall_seconds",
+    "frames",
+    "final_progress",
+    "levels_reached",
+    "levels",
+)
+LEVEL_KEYS = ("task_id", "met", "steps", "decisions", "model_calls", "reason")
+EVENT_KEYS = ("why", "task", "explain", "error", "reason", "result")
+
+
+def _reasoning(decision: Mapping[str, Any]) -> str:
+    """What the agent recorded as its reasoning: `trace.thought`, else the `trace.events` text.
+
+    Unlike `evaluation.trace.reasoning`, this never falls back to the raw model reply,
+    which can carry prompt echoes or hidden reasoning the bundle must not publish.
+    """
+    trace = decision.get("trace")
+    if not isinstance(trace, Mapping):
+        return ""
+    thought = trace.get("thought")
+    if isinstance(thought, str) and thought:
+        return thought
+    said = []
+    for event in trace.get("events") or []:
+        if not isinstance(event, Mapping):
+            continue
+        for key in EVENT_KEYS:
+            if event.get(key):
+                said.append(f"[{event.get('type', 'event')}] {event[key]}")
+                break
+    return " / ".join(said)
 
 
 def _has_pillow() -> tuple[Any, bool]:
@@ -44,10 +84,10 @@ def _paeth(a: int, b: int, c: int) -> int:
     return b if pb <= pc else c
 
 
-def _downscale_png_bytes(data: bytes, scale: int) -> bytes:
-    """Nearest-neighbour downscale for standard 8-bit RGB/RGBA PNGs without Pillow."""
-    if scale <= 1 or not data.startswith(b"\x89PNG\r\n\x1a\n"):
-        return data
+def _decode_png(data: bytes) -> tuple[int, int, int, list[bytearray]] | None:
+    """`(width, color_type, bpp, rows)` for an 8-bit, non-interlaced RGB/RGBA PNG, else None."""
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return None
     pos = 8
     width = height = bit_depth = color_type = interlace = 0
     idat = bytearray()
@@ -64,16 +104,16 @@ def _downscale_png_bytes(data: bytes, scale: int) -> bytes:
             break
 
     if bit_depth != 8 or interlace != 0 or color_type not in (2, 6) or width == 0 or height == 0:
-        return data
+        return None
 
     bpp = 3 if color_type == 2 else 4
     stride = width * bpp
     try:
         raw = zlib.decompress(bytes(idat))
     except zlib.error:
-        return data
+        return None
     if len(raw) < height * (stride + 1):
-        return data
+        return None
 
     rows: list[bytearray] = []
     prev = bytearray(stride)
@@ -100,10 +140,21 @@ def _downscale_png_bytes(data: bytes, scale: int) -> bytes:
                 up_left = prev[i - bpp] if i >= bpp else 0
                 scan[i] = (scan[i] + _paeth(left, up, up_left)) & 0xFF
         elif filt != 0:
-            return data
+            return None
         rows.append(scan)
         prev = scan
+    return width, color_type, bpp, rows
 
+
+def _downscale_png_bytes(data: bytes, scale: int) -> bytes:
+    """Nearest-neighbour downscale for standard 8-bit RGB/RGBA PNGs without Pillow."""
+    if scale <= 1:
+        return data
+    decoded = _decode_png(data)
+    if decoded is None:
+        return data
+    width, color_type, bpp, rows = decoded
+    height = len(rows)
     new_w = max(1, width // scale)
     new_h = max(1, height // scale)
     out_scanlines = bytearray()
@@ -193,21 +244,19 @@ def _action_label(action: Any) -> str | None:
     return str(action)
 
 
-def _normalize_legal_actions(raw: Any) -> list[str]:
-    result: list[str] = []
-    for item in raw:
-        label = _action_label(item)
-        if label is not None:
-            result.append(label)
-    return result
-
-
 def _load_outcome(trial_dir: Path, records: list[dict[str, Any]], step_count: int) -> dict[str, Any]:
     outcome_path = trial_dir / "outcome.json"
     if outcome_path.is_file():
         data = json.loads(outcome_path.read_text())
         if isinstance(data, dict):
-            return {k: v for k, v in data.items() if k != "trial"}
+            outcome = {k: data[k] for k in OUTCOME_KEYS if k in data}
+            if isinstance(outcome.get("levels"), list):
+                outcome["levels"] = [
+                    {k: level[k] for k in LEVEL_KEYS if k in level}
+                    for level in outcome["levels"]
+                    if isinstance(level, Mapping)
+                ]
+            return outcome
     for record in reversed(records):
         if record.get("kind") == "trial_end":
             return {
@@ -223,9 +272,14 @@ def export_replay(
     *,
     trial: int = 0,
     out_dir: Path,
-    scale: int = 2,
+    scale: int = 1,
 ) -> dict[str, Any]:
-    """Export one recorded trial into `<out_dir>/replay.json` and `<out_dir>/frames/`."""
+    """Export one recorded trial into `<out_dir>/replay.json` and `<out_dir>/frames/`.
+
+    One step per decision; each step's frame is the screen after that press. The reset
+    frame is not a step: the viewer opens on the screen after the first press.
+    `scale` 1 keeps 240x160 FireRed frames at full size so dialogue stays readable.
+    """
     if scale < 1:
         raise ValueError(f"scale must be an integer >= 1, got {scale}")
 
@@ -269,7 +323,7 @@ def export_replay(
         step_index = len(steps)
         decision = record.get("decision") or {}
         action = _action_label(decision.get("action"))
-        reasoning = trace_reasoning(decision)
+        reasoning = _reasoning(decision)
 
         if isinstance(record.get("progress"), Mapping):
             progress = dict(record["progress"])
@@ -309,12 +363,6 @@ def export_replay(
             "reasoning": reasoning,
             "progress": progress,
         }
-        if record.get("legal_actions") is not None:
-            entry["legal_actions"] = _normalize_legal_actions(record["legal_actions"])
-        trace = decision.get("trace")
-        if isinstance(trace, Mapping) and isinstance(trace.get("phase"), str) and trace["phase"]:
-            entry["phase"] = trace["phase"]
-
         steps.append(entry)
 
     outcome = _load_outcome(trial_dir, records, step_count=len(steps))
@@ -347,7 +395,12 @@ def main() -> None:
     parser.add_argument("run_dir", type=Path, help="Run directory created by evaluation.runner")
     parser.add_argument("--trial", type=int, default=0, help="Trial index to export (default: 0)")
     parser.add_argument("--out", type=Path, required=True, help="Output directory for replay.json and frames/")
-    parser.add_argument("--scale", type=int, default=2, help="Integer nearest-neighbour downscale factor (default: 2)")
+    parser.add_argument(
+        "--scale",
+        type=int,
+        default=1,
+        help="Integer nearest-neighbour downscale factor (default: 1, which keeps 240x160 FireRed dialogue readable)",
+    )
     args = parser.parse_args()
 
     payload = export_replay(args.run_dir, trial=args.trial, out_dir=args.out, scale=args.scale)

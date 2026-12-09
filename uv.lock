@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12"
 
 [[package]]
@@ -883,7 +883,6 @@ source = { virtual = "." }
 dependencies = [
     { name = "cached-property" },
     { name = "cffi" },
-    { name = "pillow" },
 ]
 
 [package.dev-dependencies]
@@ -897,6 +896,9 @@ emulator = [
     { name = "cached-property" },
     { name = "cffi" },
 ]
+replay = [
+    { name = "pillow" },
+]
 rl = [
     { name = "gymnasium" },
     { name = "numpy" },
@@ -908,7 +910,6 @@ rl = [
 requires-dist = [
     { name = "cached-property", specifier = ">=2.0" },
     { name = "cffi", specifier = ">=1.17" },
-    { name = "pillow", specifier = ">=11.0" },
 ]
 
 [package.metadata.requires-dev]
@@ -922,6 +923,7 @@ emulator = [
     { name = "cached-property" },
     { name = "cffi", specifier = ">=1.6" },
 ]
+replay = [{ name = "pillow", specifier = ">=11.0" }]
 rl = [
     { name = "gymnasium", specifier = ">=1.4.0" },
     { name = "numpy", specifier = ">=2.5.5" },
