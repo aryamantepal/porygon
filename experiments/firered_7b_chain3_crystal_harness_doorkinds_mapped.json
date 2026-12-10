@@ -62,8 +62,8 @@
             19
           ]
         },
-        "max_steps": 120,
-        "note": "Route 1; read from get_progress() on saves/route1.state."
+        "max_steps": 1200,
+        "note": "Route 1; read from get_progress() on saves/route1.state. Budget 1200, about 3x the 413 steps the play run took for this level (steps 351-764 of runs/claude-play/main/trajectory.jsonl, 226 of them in the rival battle). From saves/start.state this level starts right after the starter, so it covers the cutscene and the rival battle. The earlier 120 came from saves/route1.state, which starts after that battle; both Opus trials of 2026-12-09 ran out of it 59 steps into the battle."
       },
       {
         "task_id": "firered-deliver-parcel",
@@ -110,8 +110,8 @@
     ]
   },
   "budgets": {
-    "max_steps": 16540,
-    "max_decisions": 33080
+    "max_steps": 17620,
+    "max_decisions": 35240
   },
   "trials": 3
 }
