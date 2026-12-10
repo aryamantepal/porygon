@@ -33,9 +33,14 @@ them missing.
                ids are stable within a run so a planner can name them
     dialogue   {"text", "more"?} while context is "dialogue": the text the box shows now, and
                whether more screens of the same message follow (a press pages it)
-    menu       {"prompt", "options": [str], "cursor": int, "name"?} while context is "menu"
+    menu       {"prompt", "options": [str], "cursor": int, "name"?, "exit"?} while context is "menu";
+               "exit", when the adapter knows it, is the index of the option that leaves the menu
+               without choosing anything (NO, quit)
     screen     name of the menu open (in the adapter's words) while context is "busy"
                with one the adapter cannot describe further
+    events     {id: bool} progress the game itself records (its event flags, read from memory),
+               under the adapter's own ids ("parcel_delivered"); a harness may show them and
+               notice one turning true, but must not branch on an id
     inventory  {pocket name: [{"id", "name", "count"}, ...]} the bag's pockets, each slot
                that holds something (an adapter may use other shapes; the fields a
                harness needs are the item's name and how many it has); a slot may

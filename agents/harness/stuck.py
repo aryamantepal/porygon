@@ -12,6 +12,11 @@ Rungs (from the write-up; thresholds are ours, the write-up gives none):
     3  deep think: the planner call runs with the model's thinking on
     4  ask for help: a help request is logged for the operator; the ladder
        then resets so the run continues
+
+The ladder only sees planner decisions, so code handlers (dialogue, busy, menu,
+battle) that go in circles with no planner turn between would never climb it.
+`HandlerCycles` watches their presses; when it finds a cycle the harness hands
+the next decision to the planner and counts it here with `handler_cycle`.
 """
 
 from __future__ import annotations
@@ -69,7 +74,57 @@ class StuckLadder:
         self.failures.append(Attempt(signature(state), tool, dict(args), result))
         self.failures = self.failures[-50:]
 
+    def handler_cycle(self, state: Mapping[str, Any] | None) -> None:
+        """Code handlers went in circles here: count it as one more visit, so the planner turn it hands to climbs a rung."""
+        self.seen[signature(state)] += 1
+
     def help_requested(self, state) -> None:
         """After asking for help, start counting this spot again from zero."""
         self.seen[signature(state)] = 0
         self.rung = 0
+
+
+def screen_signature(state: Mapping[str, Any] | None) -> str:
+    """What a code handler acts on: the situation plus the text, menu, screen, or fight on show, and where everything stands."""
+    if not state:
+        return ""
+    keys = ("context", "map", "position", "dialogue", "menu", "screen", "battle")
+    places = sorted((place.get("id", ""), tuple(place.get("position") or ())) for place in state.get("places", []))
+    return json.dumps([state.get(key) for key in keys] + [places], sort_keys=True, default=str)
+
+
+@dataclass
+class HandlerCycles:
+    """Notice code handlers repeating a cycle of presses with no planner turn between.
+
+    Each handler press is a (screen signature, key) pair. A pair that comes back after
+    a different pair is a revisit; a run of the same pair is not (a message still
+    printing, a cutscene playing out). `threshold` revisits of one pair since the
+    planner last acted is a cycle. Replayed over the first-badge Opus run's logs (shop
+    clerk: A on "anything else?", wait, cancel, 16 presses a lap, about 1,340 laps a
+    trial), a threshold of 3 trips 15 presses after the first "anything else?" box, and nowhere else in
+    either 5,678-step trial: not in cutscenes, battles, or long messages.
+    """
+
+    threshold: int = 3
+    _last: tuple[str, str] | None = None
+    _seen: dict[tuple[str, str], None] = field(default_factory=dict)  # ordered set
+    _revisits: Counter = field(default_factory=Counter)
+
+    def press(self, state: Mapping[str, Any] | None, key: str) -> bool:
+        """Record a handler press; True when it completes a cycle."""
+        pair = (screen_signature(state), key)
+        if pair != self._last and pair in self._seen:
+            self._revisits[pair] += 1
+        self._seen.setdefault(pair, None)
+        self._last = pair
+        return self._revisits[pair] >= self.threshold
+
+    def keys(self) -> list[str]:
+        """The keys pressed in the cycle, in first-pressed order."""
+        return list(dict.fromkeys(key for _, key in self._seen))
+
+    def clear(self) -> None:
+        self._last = None
+        self._seen.clear()
+        self._revisits.clear()

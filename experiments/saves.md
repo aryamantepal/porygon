@@ -38,7 +38,17 @@ Every state is in `context: overworld`, so a player has control from the first s
 | third_town | [3, 2] | 23, 39 | 1 |
 | gym_leader | [6, 2] | 6, 4 | 1 |
 
-`get_progress()` doesn't change when the parcel is delivered. `parcel_delivered` differs from `starter` and `rival_beaten` only in position. The game's own record of the errand is in the state, but not in progress.
+`get_progress()` doesn't change when the parcel is delivered. `parcel_delivered` differs from `starter` and `rival_beaten` only in position. The game's own record of the errand is in the state, but not in progress. Since adapter 9 the snapshot's `events.parcel_delivered` reads it (flag `FLAG_SYS_POKEDEX_GET`): false through `second_town`, true from `parcel_delivered` on.
+
+## The mart clerk
+
+`saves/mart_clerk.state` is the second town's mart (map 5.3, (2, 5), facing UP), one `A` from the clerk's "May I help you?". It comes from step 2027 of trial 0 of the first-badge Opus run (`opus-chain3-crystal_harness`, the run with the shop loop), the step before that trial first talked to the clerk:
+
+```
+python -m experiments.replay_check runs/opus-chain3-crystal_harness/trials/000/steps.jsonl --limit 2028 --save-at 2027=saves/mart_clerk.state
+```
+
+The shop-menu tests in `tests/test_firered_rom.py` use it and skip without it.
 
 ## Checks
 

@@ -22,7 +22,7 @@ WAIT = "WAIT"  # no button: let the game run for one tap's worth of frames
 
 # Which snapshot the adapter produces. Bump it with every change to what `observe()` reports or
 # to what a step does, and record it with each run, so results from before and after can be told apart.
-ADAPTER_VERSION = 7
+ADAPTER_VERSION = 9
 
 
 @dataclass(frozen=True)
@@ -149,7 +149,11 @@ class FireRedEnv:
         return Button[action.key].mask
 
     def _state(self) -> dict[str, Any]:
-        return {**self._location(), "badges": self._badges(), "party": self._party(), "inventory": self._inventory(), **self._roles()}
+        return {**self._location(), "badges": self._badges(), "party": self._party(), "inventory": self._inventory(), "events": self._events(), **self._roles()}
+
+    def _events(self) -> dict[str, bool]:
+        """Progress the game records in its own flags (symbols.SNAPSHOT_EVENTS), read from SaveBlock1."""
+        return {name: self._flag(flag) for name, flag in sym.SNAPSHOT_EVENTS.items()}
 
     def _inventory(self) -> dict[str, Any]:
         """The bag's pockets from SaveBlock1: each a list of {"id", "name", "count"}."""
@@ -208,7 +212,7 @@ class FireRedEnv:
         if context == "dialogue":
             roles["dialogue"] = self._dialogue()
         elif context == "menu":
-            roles["menu"] = self._yes_no_menu()
+            roles["menu"] = self._menu()
         elif context == "busy" and (screen := self._screen()):
             roles["screen"] = screen
         return {
@@ -302,7 +306,7 @@ class FireRedEnv:
         if self._read_u32(self._symbols.main_callback1) != sym.CB1_OVERWORLD:
             return "busy"  # a warp is loading the new map: its id is read, its player and objects are not
         if self._text_box_drawn():
-            return "menu" if self._task_running(sym.TASK_YES_NO) else "dialogue"
+            return "menu" if self._task_running(sym.TASK_YES_NO) or self._shop_menu_open() else "dialogue"
         if self._read_u8(self._symbols.input_locked) == sym.INPUT_LOCKED:
             return "busy"
         return "overworld"
@@ -314,9 +318,16 @@ class FireRedEnv:
             for index in range(sym.TASK_COUNT)
         )
 
-    def _yes_no_menu(self) -> dict[str, Any]:
-        """The yes/no prompt under the question the text box shows."""
-        return {"name": "yes_no", "prompt": self._dialogue()["text"], "options": ["YES", "NO"], "cursor": self._read_u8(self._symbols.yes_no_cursor)}
+    def _shop_menu_open(self) -> bool:
+        """The mart clerk's menu takes input: its task runs and sMenu holds its three slots."""
+        return self._task_running(sym.TASK_SHOP_MENU) and self._read_u8(self._symbols.yes_no_cursor + sym.MENU_LAST_SLOT) == len(sym.SHOP_OPTIONS) - 1
+
+    def _menu(self) -> dict[str, Any]:
+        """The menu under the question the text box shows; `exit` is the option that leaves without choosing anything."""
+        cursor = self._read_u8(self._symbols.yes_no_cursor)
+        if self._task_running(sym.TASK_YES_NO):
+            return {"name": "yes_no", "prompt": self._dialogue()["text"], "options": ["YES", "NO"], "cursor": cursor, "exit": 1}
+        return {"name": "shop", "prompt": self._dialogue()["text"], "options": list(sym.SHOP_OPTIONS), "cursor": cursor, "exit": len(sym.SHOP_OPTIONS) - 1}
 
     def _screen(self) -> str | None:
         """Which menu is open while the game is busy with one: the Start menu or a full-screen menu."""

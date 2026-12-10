@@ -71,6 +71,11 @@ FLAG_BADGE01_GET = 0x820
 NUM_BADGES = 8
 FLAG_SYS_POKEMON_GET = 0x828  # set when Oak hands over the starter (the Start menu's POKéMON option appears)
 FLAG_SYS_POKEDEX_GET = 0x829  # set when Oak takes the parcel and hands over the Pokédex
+# The snapshot's `events` (environments/roles.py): progress the game records in its flags, by our ids. Both flags
+# from pret/pokefirered include/constants/flags.h:1374-1375 (SYS_FLAGS 0x800 + 0x28, + 0x29). The Pokédex flag is
+# set in PalletTown_ProfessorOaksLab_EventScript_ReceiveDexScene (data/maps/PalletTown_ProfessorOaksLab/scripts.inc:656),
+# the same script that takes the parcel at line 606, so it marks the parcel delivered (pret master ce6406d).
+SNAPSHOT_EVENTS = {"got_starter": FLAG_SYS_POKEMON_GET, "parcel_delivered": FLAG_SYS_POKEDEX_GET}
 
 # struct Pokemon is 100 bytes; these fields sit outside the encrypted part.
 PARTY_SIZE = 6
@@ -208,10 +213,16 @@ OBSTACLE_GRAPHICS = frozenset({94, 95})
 # The game's menus and prompts each run a task in gTasks. Found by diffing the task list with and without them:
 TASK_SIZE, TASK_COUNT, TASK_ACTIVE = 0x28, 16, 0x4
 TASK_YES_NO = 0x0809CE55  # a yes/no prompt waiting on a choice
+# The mart clerk's BUY / SELL / SEE YA! menu, under both "May I help you?" and "Is there anything else I can do?"
+# (the Viridian mart, replayed from the first-badge Opus run). Its cursor is sMenu's, the yes/no cursor's byte;
+# the byte two after it is the last slot (2). SEE YA! and cancel both leave.
+TASK_SHOP_MENU = 0x0809AC11
+SHOP_OPTIONS = ("BUY", "SELL", "SEE YA!")
+MENU_LAST_SLOT = 2  # bytes after yes_no_cursor: sMenu.maxCursorPos
 TASK_START_MENU = 0x0806F1F1
 # gMain.callback2 while a full-screen menu is open (the overworld's is 0x080565B5); the trainer card's two are its
 # opening and its steady state
-CB2_SCREENS = {0x0809FB71: "naming screen", 0x0811EBA1: "party screen", 0x08107EE1: "bag", 0x08089071: "trainer card", 0x080895B9: "trainer card", 0x0808835D: "options"}
+CB2_SCREENS = {0x0809ADE5: "shop buy list", 0x0809FB71: "naming screen", 0x0811EBA1: "party screen", 0x08107EE1: "bag", 0x08089071: "trainer card", 0x080895B9: "trainer card", 0x0808835D: "options"}
 # struct MapLayout: width s32, height s32, border ptr, map ptr, primaryTileset ptr at 0x10, secondaryTileset ptr
 # at 0x14. struct Tileset: metatileAttributes ptr at 0x14, one u32 per metatile; bits 0-8 are the metatile's
 # behaviour. The primary tileset holds metatile ids 0 to 0x27F, the secondary the rest.

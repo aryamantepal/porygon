@@ -166,6 +166,7 @@ def make_player(spec: dict[str, Any], model: ChatModel):
             plan=spec.get("plan", False),
             explain_replan=spec.get("explain_replan", False),
             max_replans=spec.get("max_replans", 2),
+            handler_cycle_limit=spec.get("handler_cycle_limit", 3),
             **memory(spec),
         )
     if name == "continual":
