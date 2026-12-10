@@ -4,7 +4,8 @@ One decision at a time. Each `decide` call routes on the snapshot's context:
 
     battle    -> battle specialist (code rules out illegal options, model picks)
     dialogue  -> read it into the journal as leads, then dismiss it
-    menu      -> model picks an option; code moves the cursor
+    menu      -> model picks an option; code moves the cursor (a menu that comes
+                 back after a choice here takes its exit option, no model call)
     busy      -> wait (no model call); back out with cancel if it lasts
     otherwise -> planner picks a tool; code runs it press by press
 
@@ -168,6 +169,7 @@ class CrystalHarness:
         self._cycles = HandlerCycles(self.handler_cycle_limit)
         self._handback: dict[str, Any] | None = None  # a handler cycle waiting for the planner to act
         self._cycle_screen = ""  # the last text, menu, or screen a handler pressed on since the planner acted
+        self._menu_choices: set[tuple] = set()  # menus answered with a non-exit option since the planner acted
         self._running: tools.ToolRun | None = None
         self._intention = ""
         self._intention_age = 0
@@ -255,6 +257,7 @@ class CrystalHarness:
             self._cycles.clear()
             self._handback = None
             self._cycle_screen = ""
+            self._menu_choices.clear()
 
     def _watch_handler(self, state, handler: str, key: str, turn: _Turn) -> None:
         """Count a code handler's press; on a cycle, the next decision goes to the planner."""
@@ -331,6 +334,16 @@ class CrystalHarness:
     def _pick_menu(self, state, keys, turn: _Turn) -> None:
         menu = state["menu"]
         options = menu.get("options", [])
+        exit_ = menu.get("exit")
+        if not (isinstance(exit_, int) and not isinstance(exit_, bool) and 0 <= exit_ < len(options)):
+            exit_ = None
+        asked = (state.get("map"), json.dumps(state.get("position")), tuple(options))
+        if exit_ is not None and asked in self._menu_choices:
+            # The same menu came back at the same spot after a choice from it ("Is there anything else I can do?").
+            # Choosing again is how the shop loop went round, so leave; the planner decides whether to come back.
+            turn.events.append({"type": "menu", "prompt": menu.get("prompt", ""), "choice": exit_, "why": "this menu came back here after a choice from it; took its exit option"})
+            self._start("menu", "choose", {"option": exit_}, tools.pick_option(menu.get("cursor", 0), exit_, keys), state)
+            return
         call = self.model.chat(
             [Message("user", prompts.MENU.format(prompt=menu.get("prompt", ""), options=json.dumps(options), intention=self._intention or self._goal))],
             think=False,
@@ -340,6 +353,8 @@ class CrystalHarness:
         option = reply.get("option")
         index = option if isinstance(option, int) and not isinstance(option, bool) and 0 <= option < len(options) else 0
         turn.events.append({"type": "menu", "prompt": menu.get("prompt", ""), "choice": index, "why": reply.get("why", "reply was not usable; took the first option")})
+        if exit_ is not None and index != exit_:
+            self._menu_choices.add(asked)
         self._start("menu", "choose", {"option": index}, tools.pick_option(menu.get("cursor", 0), index, keys), state)
 
     # Planner

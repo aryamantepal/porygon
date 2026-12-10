@@ -120,3 +120,51 @@ def test_a_run_of_one_press_on_one_screen_is_not_a_cycle():
     # the first lap only meets `other`; each lap after it revisits both pairs
     laps = [cycles.press(state, "A") or cycles.press(other, "A") for _ in range(4)]
     assert laps == [False, False, False, True]
+
+
+class DescribedShop(ShopLoop):
+    """The same shop once the adapter describes the clerk's menu (adapter 8): BUY / SELL / SEE YA!, exit 2."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.screen, self.cursor = "menu", 0
+
+    def observe(self) -> Observation:
+        if self.screen != "menu":
+            return super().observe()
+        prompt = "Hi, there! May I help you?" if self.confirms == 0 else ANYTHING_ELSE
+        menu = {"name": "shop", "prompt": prompt, "options": ["BUY", "SELL", "SEE YA!"], "cursor": self.cursor, "exit": 2}
+        return Observation(ObservationMode.STRUCTURED, 0, None, {**ROOM, "context": "menu", "menu": menu})
+
+    def step(self, key: str) -> None:
+        if self.screen == "menu":
+            if key in ("UP", "DOWN"):
+                self.cursor = max(0, min(2, self.cursor + (1 if key == "DOWN" else -1)))
+            elif key == "B" or (key == "A" and self.cursor == 2):
+                self.screen = "left"
+            elif key == "A":
+                self.screen, self.confirms = "buy_list", self.confirms + 1
+        elif self.screen == "buy_list" and key == "B":
+            self.screen = "closing"
+        elif self.screen == "closing":
+            self.screen, self.cursor = "menu", 0
+
+
+def test_a_menu_that_comes_back_after_a_choice_takes_its_exit():
+    """The model buys once; when the clerk asks again, code takes SEE YA! with no second menu call."""
+    menu_calls = []
+
+    def reply(messages):
+        if messages[0].content.startswith("A menu in a video game"):
+            menu_calls.append(messages[0].content)
+            return '{"why": "look at the wares", "option": 0}'
+        return json.dumps({"why": "x", "tool": "press", "args": {"key": "B"}, "intention": "x"})
+
+    harness = CrystalHarness(ScriptedModel(reply))
+    harness.start_trial("Buy something.")
+    env = DescribedShop()
+    decisions = play(harness, env, 100)
+    menus = [e for d in decisions for e in d.trace["events"] if e["type"] == "menu"]
+    assert env.screen == "left" and len(menu_calls) == 1
+    assert [m["choice"] for m in menus] == [0, 2] and "exit option" in menus[1]["why"]
+    assert [d.action.key for d in decisions[-3:]] == ["DOWN", "DOWN", "A"]

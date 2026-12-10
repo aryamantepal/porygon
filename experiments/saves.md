@@ -40,6 +40,16 @@ Every state is in `context: overworld`, so a player has control from the first s
 
 `get_progress()` doesn't change when the parcel is delivered. `parcel_delivered` differs from `starter` and `rival_beaten` only in position. The game's own record of the errand is in the state, but not in progress.
 
+## The mart clerk
+
+`saves/mart_clerk.state` is the second town's mart (map 5.3, (2, 5), facing UP), one `A` from the clerk's "May I help you?". It comes from step 2027 of trial 0 of the first-badge Opus run (`opus-chain3-crystal_harness`, the run with the shop loop), the step before that trial first talked to the clerk:
+
+```
+python -m experiments.replay_check runs/opus-chain3-crystal_harness/trials/000/steps.jsonl --limit 2028 --save-at 2027=saves/mart_clerk.state
+```
+
+The shop-menu tests in `tests/test_firered_rom.py` use it and skip without it.
+
 ## Checks
 
 `tests/test_firered_rom.py::test_a_milestone_state_observes_the_same_on_every_load` loads each state twice into one environment, with a press between the two loads, and once into a fresh environment. All three loads must give an identical `observe()`: screen, frame count and snapshot. It skips a state that isn't there and runs with the other ROM tests:

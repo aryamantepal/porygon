@@ -538,7 +538,7 @@ def test_a_yes_no_prompt_is_a_menu_with_its_choices_and_cursor(env):
     for key in [*ESCORT_TO_THE_LAB, *NICKNAME_PROMPT]:
         state = env.step(Press(key)).observation.state
     assert state["context"] == "menu" and "dialogue" not in state
-    assert state["menu"] == {"name": "yes_no", "prompt": "Do you want to give a nickname to this BULBASAUR?", "options": ["YES", "NO"], "cursor": 0}
+    assert state["menu"] == {"name": "yes_no", "prompt": "Do you want to give a nickname to this BULBASAUR?", "options": ["YES", "NO"], "cursor": 0, "exit": 1}
     assert env.step(Press("DOWN")).observation.state["menu"]["cursor"] == 1
     assert env.step(Press("UP")).observation.state["menu"]["cursor"] == 0
     env.step(Press("A"))  # YES: the naming screen
@@ -559,3 +559,29 @@ def test_the_start_menu_and_the_screens_it_opens_are_named_while_busy(env):
     for _ in range(8):  # back out: the party screen, then the Start menu
         state = env.step(Press("B")).observation.state
     assert state["context"] == "overworld" and "screen" not in state
+
+
+def _open_the_shop_menu(env):
+    env.load(_milestone_path("mart_clerk"))
+    for _ in range(10):
+        state = env.step(Press("A")).observation.state
+        if state["context"] == "menu":
+            return state
+    raise AssertionError("the shop menu never opened")
+
+
+def test_the_mart_menu_is_a_menu_whose_exit_is_see_ya(env):
+    """The clerk's BUY / SELL / SEE YA! box read as dialogue, so A kept buying (the Viridian shop loop)."""
+    state = _open_the_shop_menu(env)
+    assert "dialogue" not in state
+    assert state["menu"] == {"name": "shop", "prompt": "Hi, there! May I help you?", "options": ["BUY", "SELL", "SEE YA!"], "cursor": 0, "exit": 2}
+    assert env.step(Press("DOWN")).observation.state["menu"]["cursor"] == 1
+    assert env.step(Press("DOWN")).observation.state["menu"]["cursor"] == 2
+    texts = [env.step(Press(key)).observation.state.get("dialogue", {}).get("text") for key in ["A"] + ["WAIT"] * 6]
+    assert "Please come again!" in texts
+
+
+def test_buy_on_the_mart_menu_opens_the_buy_list(env):
+    _open_the_shop_menu(env)
+    screens = [env.step(Press(key)).observation.state.get("screen") for key in ["A"] + ["WAIT"] * 6]
+    assert "shop buy list" in screens

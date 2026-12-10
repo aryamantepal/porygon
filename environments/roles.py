@@ -33,7 +33,9 @@ them missing.
                ids are stable within a run so a planner can name them
     dialogue   {"text", "more"?} while context is "dialogue": the text the box shows now, and
                whether more screens of the same message follow (a press pages it)
-    menu       {"prompt", "options": [str], "cursor": int, "name"?} while context is "menu"
+    menu       {"prompt", "options": [str], "cursor": int, "name"?, "exit"?} while context is "menu";
+               "exit", when the adapter knows it, is the index of the option that leaves the menu
+               without choosing anything (NO, quit)
     screen     name of the menu open (in the adapter's words) while context is "busy"
                with one the adapter cannot describe further
     inventory  {pocket name: [{"id", "name", "count"}, ...]} the bag's pockets, each slot
