@@ -1,4 +1,4 @@
-"""Build SFT records and GRPO start states from an expert play trajectory.
+"""Build SFT records and PPO start states from an expert play trajectory.
 
     python -m training.data <trajectory.jsonl> --config experiments/rl40/firered_direct_chain2.json
         [--labels experiments/firered_7b_chain3_crystal_harness_doorkinds_mapped.json]

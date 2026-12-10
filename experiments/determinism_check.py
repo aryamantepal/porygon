@@ -8,7 +8,7 @@ environment, again in the same environment after reloading the state (with a str
 in between), and in a fresh environment. After every press the emulator state (RAM, I/O
 registers, CPU; the sound synthesiser's bytes are reported separately, see AUDIO_RANGES) and
 the screen must be byte-identical across the three.
-GRPO compares a group of rollouts that start from one state, so this has to hold before any
+PPO runs repeated rollouts from the same start states, so this has to hold before any
 training starts. Exits 1 on the first difference.
 """
 
