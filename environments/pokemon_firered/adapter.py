@@ -22,7 +22,7 @@ WAIT = "WAIT"  # no button: let the game run for one tap's worth of frames
 
 # Which snapshot the adapter produces. Bump it with every change to what `observe()` reports or
 # to what a step does, and record it with each run, so results from before and after can be told apart.
-ADAPTER_VERSION = 8
+ADAPTER_VERSION = 9
 
 
 @dataclass(frozen=True)
@@ -149,7 +149,11 @@ class FireRedEnv:
         return Button[action.key].mask
 
     def _state(self) -> dict[str, Any]:
-        return {**self._location(), "badges": self._badges(), "party": self._party(), "inventory": self._inventory(), **self._roles()}
+        return {**self._location(), "badges": self._badges(), "party": self._party(), "inventory": self._inventory(), "events": self._events(), **self._roles()}
+
+    def _events(self) -> dict[str, bool]:
+        """Progress the game records in its own flags (symbols.SNAPSHOT_EVENTS), read from SaveBlock1."""
+        return {name: self._flag(flag) for name, flag in sym.SNAPSHOT_EVENTS.items()}
 
     def _inventory(self) -> dict[str, Any]:
         """The bag's pockets from SaveBlock1: each a list of {"id", "name", "count"}."""

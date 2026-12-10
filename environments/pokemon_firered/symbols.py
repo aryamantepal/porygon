@@ -71,6 +71,11 @@ FLAG_BADGE01_GET = 0x820
 NUM_BADGES = 8
 FLAG_SYS_POKEMON_GET = 0x828  # set when Oak hands over the starter (the Start menu's POKéMON option appears)
 FLAG_SYS_POKEDEX_GET = 0x829  # set when Oak takes the parcel and hands over the Pokédex
+# The snapshot's `events` (environments/roles.py): progress the game records in its flags, by our ids. Both flags
+# from pret/pokefirered include/constants/flags.h:1374-1375 (SYS_FLAGS 0x800 + 0x28, + 0x29). The Pokédex flag is
+# set in PalletTown_ProfessorOaksLab_EventScript_ReceiveDexScene (data/maps/PalletTown_ProfessorOaksLab/scripts.inc:656),
+# the same script that takes the parcel at line 606, so it marks the parcel delivered (pret master ce6406d).
+SNAPSHOT_EVENTS = {"got_starter": FLAG_SYS_POKEMON_GET, "parcel_delivered": FLAG_SYS_POKEDEX_GET}
 
 # struct Pokemon is 100 bytes; these fields sit outside the encrypted part.
 PARTY_SIZE = 6

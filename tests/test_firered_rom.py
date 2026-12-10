@@ -585,3 +585,14 @@ def test_buy_on_the_mart_menu_opens_the_buy_list(env):
     _open_the_shop_menu(env)
     screens = [env.step(Press(key)).observation.state.get("screen") for key in ["A"] + ["WAIT"] * 6]
     assert "shop buy list" in screens
+
+
+def test_events_read_the_parcel_errand_from_the_game():
+    """FLAG_SYS_POKEDEX_GET is set by the lab script that takes the parcel; get_progress() doesn't change then."""
+    from environments.pokemon_firered import FireRedConfig, FireRedEnv
+
+    env = FireRedEnv(FireRedConfig(Path(ROM), Path(STATE), ObservationMode.STRUCTURED))
+    expected = {"starter": False, "rival_beaten": False, "second_town": False, "parcel_delivered": True, "forest": True}
+    for name, delivered in expected.items():
+        env.load(_milestone_path(name))
+        assert env.observe().state["events"] == {"got_starter": True, "parcel_delivered": delivered}, name

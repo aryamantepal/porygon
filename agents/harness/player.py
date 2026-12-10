@@ -13,6 +13,11 @@ A running tool keeps returning presses until it finishes, fails, or the game
 changes context. Then the next decision is routed again. The stuck ladder
 watches planner decisions and escalates when the same situation repeats.
 
+The intention is the planner's own words, so it can outlive the errand it names
+(walking back to the shop for a parcel already delivered). When the snapshot's
+`events`, progress the game records in its memory, gain one, the intention is
+dropped and the next planner prompt says which events are new.
+
 Code handlers can loop with no planner decision at all (a shop clerk's "anything
 else?" confirmed, the screen it opens backed out of, again and again), and the
 ladder never sees that. `HandlerCycles` watches their presses: when one (screen,
@@ -170,6 +175,8 @@ class CrystalHarness:
         self._handback: dict[str, Any] | None = None  # a handler cycle waiting for the planner to act
         self._cycle_screen = ""  # the last text, menu, or screen a handler pressed on since the planner acted
         self._menu_choices: set[tuple] = set()  # menus answered with a non-exit option since the planner acted
+        self._events: dict[str, bool] | None = None  # the snapshot's `events` as last seen; None before the first
+        self._new_events: tuple[list[str], str] | None = None  # (events just turned true, the intention they outdated)
         self._running: tools.ToolRun | None = None
         self._intention = ""
         self._intention_age = 0
@@ -223,6 +230,7 @@ class CrystalHarness:
         turn = _Turn()
         if state:
             self._stats["maps"].add(state.get("map"))
+            self._watch_events(state, turn)
         while len(turn.calls) < self.max_calls_per_decision:
             if self._running is not None:
                 running = self._running
@@ -258,6 +266,24 @@ class CrystalHarness:
             self._handback = None
             self._cycle_screen = ""
             self._menu_choices.clear()
+
+    def _watch_events(self, state, turn: _Turn) -> None:
+        """When the game records new progress, the intention written before it is dropped (progress comes from game state)."""
+        events = state.get("events")
+        if not isinstance(events, dict):
+            return
+        new = [] if self._events is None else sorted(k for k, done in events.items() if done and not self._events.get(k))
+        self._events = dict(events)
+        if not new:
+            return
+        old = self._intention
+        self._journal.add(self._tick, "game_event", f"the game now records: {', '.join(new)}")
+        turn.events.append({"type": "game_events", "new": new, "dropped_intention": old})
+        if self._new_events is not None:
+            new = sorted(set(new) | set(self._new_events[0]))
+            old = self._new_events[1] or old
+        self._new_events = (new, old)
+        self._intention, self._intention_age = "", 0
 
     def _watch_handler(self, state, handler: str, key: str, turn: _Turn) -> None:
         """Count a code handler's press; on a cycle, the next decision goes to the planner."""
@@ -400,6 +426,7 @@ class CrystalHarness:
         self._bad_reply = None
         self._bad_plan = None
         self._handback = None
+        self._new_events = None
         tool, args, why = reply["tool"], reply.get("args") or {}, reply.get("why", "")
         self._update_intention(reply, why, turn)
         if reply.get("battle_goal") in ("defeat", "catch", "flee"):
@@ -434,6 +461,7 @@ class CrystalHarness:
             self._bad_plan, self._bad_reply = (problems, call.output.strip()), None
             return
         self._bad_plan = self._bad_reply = None
+        self._new_events = None
         why = reply.get("why", "")
         self._update_intention(reply, why, turn)
         if reply.get("battle_goal") in ("defeat", "catch", "flee"):
@@ -656,6 +684,9 @@ class CrystalHarness:
         if self._bad_plan is not None:
             problems, reply = self._bad_plan
             lines.append(prompts.PLAN_REJECTED.format(problems="\n".join(f"- {p}" for p in problems), reply=reply[:300]))
+        if self._new_events is not None:
+            new, old = self._new_events
+            lines.append(prompts.GAME_EVENTS.format(events=", ".join(new), old=old or "(none)"))
         if self._handback is not None:
             back = self._handback
             lines.append(prompts.HANDLER_CYCLE.format(keys=", ".join(back["keys"]), laps=back["laps"], screen=back["screen"]))
