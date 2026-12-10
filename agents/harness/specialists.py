@@ -19,6 +19,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from agents import battle as battle_decisions
 from agents.common import first_json_object
 from agents.harness import battle as battle_rules
 from agents.harness import prompts, tools
@@ -107,10 +108,15 @@ class Specialists:
             )
             calls.append(call)
             reply = first_json_object(call.output) or {}
-            if reply.get("option") in {o["id"] for o in allowed}:
+            allowed_ids = {o["id"] for o in allowed}
+            if reply.get("option") in allowed_ids:
                 choice, why = reply["option"], reply.get("why", "")
             else:
-                why = f"reply did not name an allowed option; took {choice}"
+                fallback = battle_decisions.choose_option(battle, goal, (state or {}).get("inventory"))
+                if fallback["option"] in allowed_ids:
+                    choice, why = fallback["option"], f"reply did not name an allowed option; deterministic pick ({fallback['why']})"
+                else:
+                    why = f"reply did not name an allowed option; took {choice}"
         events.append({"type": "battle", "goal": goal, "allowed": [o["id"] for o in allowed], "removed": removed, "choice": choice, "why": why})
         chosen = next(o for o in allowed if o["id"] == choice)
         given = battle_rules.option_keys(chosen)

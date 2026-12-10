@@ -336,6 +336,11 @@ def main() -> None:
     env = make_environment(spec["environment"])
     goal = goal_from_dict(spec["goal"])
     run_dir = args.run_dir or Path("runs") / f"{time.strftime('%Y%m%d-%H%M%S')}-{goal.task_id}-{player.name}"
+    milestones = None
+    if spec["environment"]["name"] == "firered":
+        from experiments.ram_milestones import FIRERED_MILESTONES  # lazy: pulls in the FireRed adapter
+
+        milestones = FIRERED_MILESTONES
     results = run(
         run_dir=run_dir,
         env=env,
@@ -344,6 +349,7 @@ def main() -> None:
         budgets=Budgets(**spec["budgets"]),
         trials=spec.get("trials", 1),
         config=run_config(spec, args.config, player, hashes),
+        milestones=milestones,
     )
     for result in results:
         line = {"trial": result.trial, "success": result.success, "reason": result.reason, "steps": result.steps, "invalid": result.invalid_decisions, "model_calls": result.model_calls}

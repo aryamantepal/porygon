@@ -11,7 +11,8 @@ from pathlib import Path
 from typing import Any
 
 from environments.protocol import Action, Observation, ObservationMode, Press, Progress, StepResult
-from environments.pokemon_firered import symbols as sym
+from environments.pokemon_firered import ram_state, symbols as sym
+from environments.pokemon_firered.battle_state import BattleDecoder
 from environments.pokemon_firered.buttons import Button
 from environments.pokemon_firered.text import decode, ends_in_prompt, on_screen
 from environments.pokemon_firered.emulator import Emulator, MgbaEmulator, rom_identity
@@ -21,7 +22,7 @@ WAIT = "WAIT"  # no button: let the game run for one tap's worth of frames
 
 # Which snapshot the adapter produces. Bump it with every change to what `observe()` reports or
 # to what a step does, and record it with each run, so results from before and after can be told apart.
-ADAPTER_VERSION = 6
+ADAPTER_VERSION = 7
 
 
 @dataclass(frozen=True)
@@ -104,6 +105,10 @@ class FireRedEnv:
     def legal_actions(self) -> Sequence[Action]:
         return [Press(button.name) for button in Button] + [Press(WAIT)]
 
+    def ram_state(self) -> dict[str, Any]:
+        """The deterministic RAM snapshot (ram_state.py): map, position, badges, party, key items, events."""
+        return ram_state.extract(self._emulator, self._symbols).to_dict()
+
     # Adapter operations, not called by agents
 
     def save(self, path: Path) -> None:
@@ -144,18 +149,25 @@ class FireRedEnv:
         return Button[action.key].mask
 
     def _state(self) -> dict[str, Any]:
-        return {**self._location(), "badges": self._badges(), "party": self._party(), **self._roles()}
+        return {**self._location(), "badges": self._badges(), "party": self._party(), "inventory": self._inventory(), **self._roles()}
+
+    def _inventory(self) -> dict[str, Any]:
+        """The bag's pockets from SaveBlock1: each a list of {"id", "name", "count"}."""
+        return BattleDecoder(self._emulator.read, self._symbols).inventory(self._save_block1())
 
     def _roles(self) -> dict[str, Any]:
         """Role-snapshot fields (environments/roles.py): what a harness can plan and walk with.
 
         `context` covers battle, dialogue, busy (input locked: warps,
         cutscenes, menus), and overworld. In battle, `battle` describes our
-        active Pokémon, its moves, and the opponent. `options` lists what the
-        action or move menu offers while it takes input; `menu` and `cursor` name
+        active Pokémon (species, level, HP, HP%, status, types), its moves
+        (power, PP left, type, and the effectiveness hint against the opponent),
+        and the opponent. `options` lists what the action or move menu offers
+        while it takes input, including `bag` for items; `menu` and `cursor` name
         the open menu and its cursor slot; `message` is the battle's text;
-        `input_ready` is whether a press changes the game now. A battle whose Pokémon
-        are not loaded yet is `busy`, not a battle showing the last one's.
+        `input_ready` is whether a press changes the game now. `inventory` lists
+        the bag's pockets. A battle whose Pokémon are not loaded yet is `busy`,
+        not a battle showing the last one's.
         """
         location = self._location()
         objects = self._object_events()
@@ -212,25 +224,27 @@ class FireRedEnv:
         }
 
     def _battle(self) -> dict[str, Any]:
-        def battler(index: int) -> dict[str, Any]:
-            base = self._symbols.battle_mons + index * sym.BATTLER_SIZE
-            return {
-                "hp": self._read_u16(base + sym.BM_HP),
-                "max_hp": self._read_u16(base + sym.BM_MAX_HP),
-                "level": self._read_u8(base + sym.BM_LEVEL),
+        decoded = BattleDecoder(self._emulator.read, self._symbols).battle()
+        ours, foe = decoded["active"], decoded["opponent"]
+        moves = [
+            {
+                "id": move["id"],
+                "kind": "attack" if move["power"] else "status",
+                "power": move["power"],
+                "uses_left": move["pp"],
+                "type": move["type"],
+                "effectiveness": move["effectiveness"],
+                "hint": move["hint"],
             }
-
-        ours = self._symbols.battle_mons
-        moves = []
-        for slot in range(4):
-            move = self._read_u16(ours + sym.BM_MOVES + slot * 2)
-            if move == 0:
-                continue
-            power = self._read_u8(self._symbols.battle_moves + move * sym.MOVE_SIZE + sym.MOVE_POWER)
-            name = decode(self._emulator.read(self._symbols.move_names + move * sym.MOVE_NAME_SIZE, sym.MOVE_NAME_SIZE))
-            moves.append({"id": name.lower(), "kind": "attack" if power else "status", "power": power, "uses_left": self._read_u8(ours + sym.BM_PP + slot)})
+            for move in ours["moves"]
+        ]
+        battler_fields = ("species", "name", "level", "hp", "max_hp", "hp_pct", "status", "type_names")
         trainer = bool(self._read_u32(self._symbols.battle_type_flags) & sym.BATTLE_TYPE_TRAINER)
-        battle = {"active": battler(0), "moves": moves, "opponent": {**battler(1), "catchable": not trainer}}
+        battle = {
+            "active": {key: ours[key] for key in battler_fields},
+            "moves": moves,
+            "opponent": {**{key: foe[key] for key in battler_fields}, "catchable": not trainer},
+        }
         battle["options"] = self._battle_options(moves, trainer)
         menu = self._battle_menu()
         if menu:
@@ -268,11 +282,13 @@ class FireRedEnv:
         """
         handler = self._read_u32(self._symbols.controller_func)
         if handler in sym.CHOOSE_ACTION:
-            to_fight = _grid_keys(self._read_u8(self._symbols.action_cursor), sym.ACTION_FIGHT) + ["A"]
+            cursor = self._read_u8(self._symbols.action_cursor)
+            to_fight = _grid_keys(cursor, sym.ACTION_FIGHT) + ["A"]
             # the move menu reopens where its cursor was left, so plan from that slot
             options = [{**move, "keys": to_fight + _grid_keys(self._read_u8(self._symbols.move_cursor), slot) + ["A"]} for slot, move in enumerate(moves)]
+            options.append({"id": "bag", "kind": "item", "keys": _grid_keys(cursor, sym.ACTION_BAG) + ["A"]})
             if not trainer:
-                options.append({"id": "run", "kind": "flee", "keys": _grid_keys(self._read_u8(self._symbols.action_cursor), sym.ACTION_RUN) + ["A"]})
+                options.append({"id": "run", "kind": "flee", "keys": _grid_keys(cursor, sym.ACTION_RUN) + ["A"]})
             return options
         if handler in sym.CHOOSE_MOVE:
             cursor = self._read_u8(self._symbols.move_cursor)

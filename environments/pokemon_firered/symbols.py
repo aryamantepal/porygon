@@ -60,10 +60,17 @@ SB1_POS_Y = 0x0002  # s16
 SB1_MAP_GROUP = 0x0004  # s8, inside `location`
 SB1_MAP_NUM = 0x0005  # s8
 SB1_FLAGS = 0x0EE0  # u8[]
+# The bag pockets sit early in SaveBlock1: key items at 0x03B8, 30 slots of
+# struct ItemSlot {u16 itemId; u16 quantity} (4 bytes each; the ball pocket follows at 0x0430).
+SB1_KEY_ITEMS = 0x03B8
+ITEM_SLOT_SIZE = 4
+KEY_ITEM_SLOTS = 30  # BAG_KEYITEMS_COUNT
 
 # Flag ids (include/constants/flags.h).
 FLAG_BADGE01_GET = 0x820
 NUM_BADGES = 8
+FLAG_SYS_POKEMON_GET = 0x828  # set when Oak hands over the starter (the Start menu's POKéMON option appears)
+FLAG_SYS_POKEDEX_GET = 0x829  # set when Oak takes the parcel and hands over the Pokédex
 
 # struct Pokemon is 100 bytes; these fields sit outside the encrypted part.
 PARTY_SIZE = 6
@@ -71,6 +78,24 @@ MON_SIZE = 100
 MON_LEVEL = 0x54  # u8
 MON_HP = 0x56  # u16
 MON_MAX_HP = 0x58  # u16
+# The 48 bytes at 0x20 are encrypted: each u32 word XORed with personality ^ otId, holding four
+# 12-byte substructs (growth, attacks, EVs, misc) whose slot order is personality % 24.
+MON_PERSONALITY = 0x00  # u32
+MON_OT_ID = 0x04  # u32
+MON_ENCRYPTED = 0x20
+MON_ENCRYPTED_SIZE = 48
+SUBSTRUCT_GROWTH, SUBSTRUCT_ATTACKS, SUBSTRUCT_EVS, SUBSTRUCT_MISC = 0, 1, 2, 3
+SUBSTRUCT_ORDER_KEYS = (SUBSTRUCT_GROWTH, SUBSTRUCT_ATTACKS, SUBSTRUCT_EVS, SUBSTRUCT_MISC)
+# personality % 24 -> which substruct sits at each of the four slots (pret/pokefirered's order table).
+SUBSTRUCT_ORDERS = (
+    (0, 1, 2, 3), (0, 1, 3, 2), (0, 2, 1, 3), (0, 3, 1, 2), (0, 2, 3, 1), (0, 3, 2, 1),
+    (1, 0, 2, 3), (1, 0, 3, 2), (2, 0, 1, 3), (3, 0, 1, 2), (2, 0, 3, 1), (3, 0, 2, 1),
+    (1, 2, 0, 3), (1, 3, 0, 2), (2, 1, 0, 3), (3, 1, 0, 2), (2, 3, 0, 1), (3, 2, 0, 1),
+    (1, 2, 3, 0), (1, 3, 2, 0), (2, 1, 3, 0), (3, 1, 2, 0), (2, 3, 1, 0), (3, 2, 1, 0),
+)
+GROWTH_SPECIES = 0x0  # u16 within the growth substruct
+ATTACKS_MOVES = 0x0  # u16[4] within the attacks substruct
+ATTACKS_PP = 0x8  # u8[4]
 
 # struct ObjectEvent (0x24 bytes): flags u32 (bit 0 active), graphicsId u8 at 0x5,
 # localId u8 at 0x8 (0xFF is the player), currentCoords s16 x/y at 0x10,
@@ -88,17 +113,40 @@ ITEM_BALL_GRAPHICS = 92  # the item-ball sprite; checked on the starter ball in 
 IN_BATTLE_BIT = 0x02
 BATTLE_TYPE_TRAINER = 0x08
 
-# struct BattlePokemon (0x58 bytes)
+# struct BattlePokemon (0x58 bytes; pret include/pokemon.h, same field order as the
+# offsets below found by searching memory, so they corroborate each other)
 BATTLER_SIZE = 0x58
+BM_SPECIES = 0x00  # u16
 BM_MOVES = 0x0C  # u16[4]
+BM_TYPE1 = 0x21  # u8, the battler's current types (set when it enters battle)
+BM_TYPE2 = 0x22  # u8, same as type1 when single-typed
 BM_PP = 0x24  # u8[4]
 BM_HP = 0x28  # u16
 BM_LEVEL = 0x2A  # u8
 BM_MAX_HP = 0x2C  # u16
+BM_STATUS1 = 0x4C  # u32: sleep turns in bits 0-2, poison 3, burn 4, freeze 5, paralysis 6, toxic 7
 # struct BattleMove (12 bytes): effect, power, type, accuracy, pp, ...
 MOVE_SIZE = 12
 MOVE_POWER = 1
+MOVE_TYPE = 2
 MOVE_NAME_SIZE = 13
+# SaveBlock1's bag pockets (pret include/global.h): struct ItemSlot { u16 itemId; u16 quantity; },
+# 4 bytes per slot; each pocket ends where the next begins. ITEM_SLOT_SIZE and SB1_KEY_ITEMS are
+# defined above with the other SaveBlock1 offsets; this is the one bag-pocket table.
+SB1_BAG_POCKETS = {  # name -> (offset, slot count)
+    "items": (0x0310, (SB1_KEY_ITEMS - 0x0310) // ITEM_SLOT_SIZE),
+    "key_items": (SB1_KEY_ITEMS, (0x0430 - SB1_KEY_ITEMS) // ITEM_SLOT_SIZE),
+    "poke_balls": (0x0430, (0x0464 - 0x0430) // ITEM_SLOT_SIZE),
+    "tmhm": (0x0464, (0x054C - 0x0464) // ITEM_SLOT_SIZE),
+    "berries": (0x054C, (0x05F8 - 0x054C) // ITEM_SLOT_SIZE),
+}
+# status1 bits (pret include/constants/battle_status.h)
+STATUS1_SLEEP = 0x07
+STATUS1_POISON = 0x08
+STATUS1_BURN = 0x10
+STATUS1_FREEZE = 0x20
+STATUS1_PARALYSIS = 0x40
+STATUS1_TOXIC = 0x80
 MESSAGE_MAX = 1000
 # Values of controller_func on BPRE rev 0 (Thumb addresses of the input handlers). The first
 # battle (the rival's, in the lab) runs the tutorial controller, whose handlers sit at 0x080E7...;
@@ -115,7 +163,7 @@ BATTLE_TEXT_MAX = 300
 # wild battle, a trainer battle, the gym leader's and the rival's; the next phase (0x0801333D)
 # is the first with the data loaded.
 BATTLE_DATA_LOADING = frozenset({0x080123BD, 0x080123C1, 0x08012FAD, 0x08013021, 0x08013071})
-ACTION_FIGHT, ACTION_RUN = 0, 3
+ACTION_FIGHT, ACTION_BAG, ACTION_PARTY, ACTION_RUN = 0, 1, 2, 3
 # The cell at text_box_tiles holds the box frame's top-left tile (0xF201) while a box is drawn, and 0 or
 # the blank tile (0xE000) after it is cleared. A full-screen menu (the naming screen) can leave the same
 # frame tile in that buffer while it shows other layers, so the field's layer must also be the one on screen:

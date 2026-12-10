@@ -36,14 +36,24 @@ them missing.
     menu       {"prompt", "options": [str], "cursor": int, "name"?} while context is "menu"
     screen     name of the menu open (in the adapter's words) while context is "busy"
                with one the adapter cannot describe further
+    inventory  {pocket name: [{"id", "name", "count"}, ...]} the bag's pockets, each slot
+               that holds something (an adapter may use other shapes; the fields a
+               harness needs are the item's name and how many it has); a slot may
+               also carry "role" ("catch" | "heal_hp" | "cure_status") and "strength"
+               (an int; higher is the better pick within a role)
     battle     while context is "battle":
-                 {"options": [{"id", "kind", "uses_left"?, "power"?}], "cursor": int,
+                 {"options": [{"id", "kind", "uses_left"?, "power"?, "keys"?}], "cursor": int,
                   "opponent": {"hp", "max_hp", "catchable"?}}
-                 kind is "attack", "catch", "item", or "flee"
+                 kind is "attack", "catch", "item", or "flee"; "keys", when the adapter
+               gives them, are the action keys that choose the option from the screen
                an adapter may add "menu" (which menu is open, in its own words),
                "cursor" (that menu's cursor slot), "message" (the battle's text
                now) and "input_ready" (whether a press changes the game now;
                false while it draws or plays out, so a press then is lost)
+               an adapter may also enrich the fight itself: "active" and "opponent"
+               with "species", "name", "level", "hp", "max_hp", "hp_pct", "status",
+               "types", and "moves" with "type", "effectiveness", "hint" —
+               which let a harness pick a grounded move instead of confirming
                an adapter that cannot yet drive the battle menus may instead fill
                  {"active": {"hp", "max_hp", "level"}, "moves": [{"id", "kind", "power", "uses_left"}],
                   "opponent": {...}}

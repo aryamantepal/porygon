@@ -1,0 +1,404 @@
+"""Battle-state decoding from FireRed RAM and the deterministic battle/item helpers.
+
+The decoder is driven by a fake memory (a dict of address -> byte) for the pure
+unit tests, and by FakeGBA for the adapter integration. The helpers in
+agents/battle.py are tested over plain snapshot dicts, the way a harness sees them.
+"""
+
+from __future__ import annotations
+
+import struct
+from pathlib import Path
+
+import pytest
+
+from agents import battle as battle_decisions
+from environments.pokemon_firered import symbols as sym
+from environments.pokemon_firered.battle_state import (
+    BattleDecoder,
+    decode_status,
+    effectiveness,
+    effectiveness_hint,
+    item_name,
+    species_name,
+    type_name,
+)
+from environments.pokemon_firered.text import decode
+from environments.protocol import ObservationMode
+from tests.fake_gba import FakeGBA, SAVE_BLOCK1
+
+# Gen III constants used to lay out fake RAM: species, types, moves, items.
+SQUIRTLE, CHARMANDER, BULBASAUR = 7, 4, 1
+TYPE_NORMAL, TYPE_FIRE, TYPE_WATER, TYPE_GRASS, TYPE_ELECTRIC, TYPE_GROUND, TYPE_GHOST, TYPE_ROCK = 0, 10, 11, 12, 13, 4, 7, 5
+TACKLE, GROWL, WATER_GUN, EMBER = 33, 45, 55, 52
+POKE_BALL, POTION, PARLYZ_HEAL = 4, 13, 18
+
+
+def encode_name(name: str) -> bytes:
+    """A ROM move/species name in the game's charmap: uppercase letters then 0xFF, padded to 13."""
+    return bytes([0xBB + ord(c) - 65 for c in name]) + b"\xff" + b"\x00" * (sym.MOVE_NAME_SIZE - len(name) - 1)
+
+
+class FakeMemory:
+    """A sparse byte memory behind the `read(address, size)` the decoder takes; unwritten bytes read as 0."""
+
+    def __init__(self) -> None:
+        self.cells: dict[int, int] = {}
+
+    def poke(self, address: int, data: bytes) -> None:
+        for offset, byte in enumerate(data):
+            self.cells[address + offset] = byte
+
+    def read(self, address: int, size: int) -> bytes:
+        return bytes(self.cells.get(address + offset, 0) for offset in range(size))
+
+
+@pytest.fixture
+def memory() -> FakeMemory:
+    return FakeMemory()
+
+
+@pytest.fixture
+def symbols():
+    return sym.TABLES[("BPRE", 0)]
+
+
+def poke_move(mem: FakeMemory, symbols, move_id: int, name: str, power: int, move_type: int) -> None:
+    record = symbols.battle_moves + move_id * sym.MOVE_SIZE
+    mem.poke(record + sym.MOVE_POWER, bytes([power]))
+    mem.poke(record + sym.MOVE_TYPE, bytes([move_type]))
+    mem.poke(symbols.move_names + move_id * sym.MOVE_NAME_SIZE, encode_name(name))
+
+
+def poke_battler(mem: FakeMemory, symbols, index: int, *, species: int, level: int, hp: int, max_hp: int,
+                 type1: int, type2: int | None = None, status1: int = 0, moves: list[tuple[int, int]] = ()) -> None:
+    """Write one gBattleMons block; `moves` is a list of (move id, pp)."""
+    base = symbols.battle_mons + index * sym.BATTLER_SIZE
+    mem.poke(base + sym.BM_SPECIES, struct.pack("<H", species))
+    for slot, (move_id, pp) in enumerate(moves):
+        mem.poke(base + sym.BM_MOVES + slot * 2, struct.pack("<H", move_id))
+        mem.poke(base + sym.BM_PP + slot, bytes([pp]))
+    mem.poke(base + sym.BM_TYPE1, bytes([type1]))
+    mem.poke(base + sym.BM_TYPE2, bytes([type2 if type2 is not None else type1]))
+    mem.poke(base + sym.BM_HP, struct.pack("<H", hp))
+    mem.poke(base + sym.BM_LEVEL, bytes([level]))
+    mem.poke(base + sym.BM_MAX_HP, struct.pack("<H", max_hp))
+    mem.poke(base + sym.BM_STATUS1, struct.pack("<I", status1))
+
+
+# Type chart and hints
+
+
+@pytest.mark.parametrize(
+    ("move_type", "defender", "expected"),
+    [
+        (TYPE_WATER, [TYPE_FIRE], 2.0),
+        (TYPE_FIRE, [TYPE_GRASS], 2.0),
+        (TYPE_ELECTRIC, [TYPE_GROUND], 0.0),
+        (TYPE_ELECTRIC, [TYPE_WATER, TYPE_FIRE], 2.0),  # dual type: super effective against both halves
+        (TYPE_FIRE, [TYPE_GRASS, TYPE_ROCK], 1.0),  # 2 x 0.5 stacks back to neutral
+        (TYPE_ELECTRIC, [11, 2], 4.0),  # water/flying: 2 x 2
+        (TYPE_NORMAL, [TYPE_GHOST], 0.0),
+        (TYPE_WATER, [TYPE_WATER], 0.5),
+        (TYPE_NORMAL, [TYPE_FIRE], 1.0),
+    ],
+)
+def test_effectiveness_uses_the_gen_iii_chart(move_type, defender, expected):
+    assert effectiveness(move_type, defender) == expected
+
+
+def test_effectiveness_hints_name_the_matchup():
+    assert effectiveness_hint(0.0) == "immune"
+    assert effectiveness_hint(2.0) == "super_effective"
+    assert effectiveness_hint(4.0) == "super_effective"
+    assert effectiveness_hint(0.5) == "not_very_effective"
+    assert effectiveness_hint(1.0) == "neutral"
+
+
+# Status word
+
+
+def test_decode_status_reads_the_major_conditions():
+    assert decode_status(0) == []
+    assert decode_status(0b101) == ["sleep"]  # bits 0-2 hold the remaining turns
+    assert decode_status(sym.STATUS1_PARALYSIS) == ["paralysis"]
+    assert decode_status(sym.STATUS1_BURN) == ["burn"]
+    assert decode_status(sym.STATUS1_FREEZE) == ["freeze"]
+    assert decode_status(sym.STATUS1_POISON) == ["poison"]
+    assert decode_status(sym.STATUS1_TOXIC | sym.STATUS1_POISON) == ["badly_poisoned"]
+    assert decode_status(sym.STATUS1_POISON | sym.STATUS1_PARALYSIS) == ["poison", "paralysis"]
+
+
+# Name tables
+
+
+def test_name_tables_cover_the_kanto_dex_and_fall_back():
+    assert species_name(1) == "BULBASAUR" and species_name(151) == "MEW" and species_name(25) == "PIKACHU"
+    assert species_name(0) == "?" and species_name(412) == "#412"
+    assert item_name(POKE_BALL) == "poke_ball" and item_name(POTION) == "potion"
+    assert item_name(999) == "item_999"
+    assert type_name(TYPE_WATER) == "WATER" and type_name(99) == "type_99"
+    assert decode(encode_name("TACKLE")) == "TACKLE"
+
+
+# The decoder over fake RAM
+
+
+def test_decoder_reads_a_full_battler(memory, symbols):
+    poke_move(memory, symbols, TACKLE, "TACKLE", 35, TYPE_NORMAL)
+    poke_move(memory, symbols, WATER_GUN, "WATERGUN", 40, TYPE_WATER)
+    poke_battler(
+        memory, symbols, 0, species=SQUIRTLE, level=12, hp=9, max_hp=30,
+        type1=TYPE_WATER, status1=sym.STATUS1_PARALYSIS, moves=[(WATER_GUN, 20), (TACKLE, 0)],
+    )
+    battler = BattleDecoder(memory.read, symbols).battler(0)
+    assert battler["species"] == SQUIRTLE and battler["name"] == "SQUIRTLE"
+    assert (battler["level"], battler["hp"], battler["max_hp"], battler["hp_pct"]) == (12, 9, 30, 30.0)
+    assert battler["status"] == ["paralysis"]
+    assert battler["types"] == [TYPE_WATER] and battler["type_names"] == ["WATER"]
+    assert [(m["id"], m["power"], m["type"], m["pp"]) for m in battler["moves"]] == [
+        ("watergun", 40, TYPE_WATER, 20),
+        ("tackle", 35, TYPE_NORMAL, 0),
+    ]
+
+
+def test_decoder_reports_dual_types_and_annotates_moves_against_the_opponent(memory, symbols):
+    poke_move(memory, symbols, WATER_GUN, "WATERGUN", 40, TYPE_WATER)
+    poke_move(memory, symbols, TACKLE, "TACKLE", 35, TYPE_NORMAL)
+    poke_battler(memory, symbols, 0, species=SQUIRTLE, level=5, hp=20, max_hp=20, type1=TYPE_WATER, moves=[(WATER_GUN, 15), (TACKLE, 35)])
+    poke_battler(memory, symbols, 1, species=CHARMANDER, level=5, hp=18, max_hp=18, type1=TYPE_FIRE)
+    battle = BattleDecoder(memory.read, symbols).battle()
+    assert battle["opponent"]["type_names"] == ["FIRE"]
+    water_gun, tackle = battle["active"]["moves"]
+    assert (water_gun["effectiveness"], water_gun["hint"]) == (2.0, "super_effective")
+    assert (tackle["effectiveness"], tackle["hint"]) == (1.0, "neutral")
+
+
+def test_decoder_reads_the_bag_pockets(memory, symbols):
+    block = 0x02025000
+    memory.poke(block + 0x0310, struct.pack("<HH", POTION, 3))  # items pocket, slot 0
+    memory.poke(block + 0x0310 + 4, struct.pack("<HH", 0, 0))  # empty slot: skipped
+    memory.poke(block + 0x0430, struct.pack("<HH", POKE_BALL, 5))  # poke_balls pocket, slot 0
+    pockets = BattleDecoder(memory.read, symbols).inventory(block)
+    assert pockets["items"] == [{"id": POTION, "name": "potion", "role": "heal_hp", "strength": 20, "count": 3}]
+    assert pockets["poke_balls"] == [{"id": POKE_BALL, "name": "poke_ball", "role": "catch", "strength": 9, "count": 5}]
+    assert pockets["key_items"] == [] and pockets["berries"] == []
+
+
+# The adapter end to end over FakeGBA
+
+
+SYMBOLS = sym.TABLES[("BPRE", 0)]
+
+
+def make_battle_env(tmp_path: Path, *, trainer: bool = False) -> tuple:
+    from environments.pokemon_firered import FireRedConfig, FireRedEnv
+
+    fake = FakeGBA(Path("unused.gba"))
+    # ROM tables: tackle (normal), water gun (water), growl (normal status)
+    for move_id, name, power, move_type in ((TACKLE, "TACKLE", 35, TYPE_NORMAL), (WATER_GUN, "WATERGUN", 40, TYPE_WATER), (GROWL, "GROWL", 0, TYPE_NORMAL)):
+        fake.poke(SYMBOLS.battle_moves + move_id * sym.MOVE_SIZE + sym.MOVE_POWER, bytes([power]))
+        fake.poke(SYMBOLS.battle_moves + move_id * sym.MOVE_SIZE + sym.MOVE_TYPE, bytes([move_type]))
+        fake.poke(SYMBOLS.move_names + move_id * sym.MOVE_NAME_SIZE, encode_name(name))
+    # gBattleMons: our Squirtle with Water Gun and Tackle, the opponent's Charmander
+    ours = SYMBOLS.battle_mons
+    fake.poke(ours + sym.BM_SPECIES, struct.pack("<H", SQUIRTLE))
+    fake.poke(ours + sym.BM_MOVES, struct.pack("<HHHH", WATER_GUN, TACKLE, 0, 0))
+    fake.poke(ours + sym.BM_PP, bytes([15, 35, 0, 0]))
+    fake.poke(ours + sym.BM_TYPE1, bytes([TYPE_WATER]))
+    fake.poke(ours + sym.BM_TYPE2, bytes([TYPE_WATER]))
+    fake.poke(ours + sym.BM_HP, struct.pack("<H", 20))
+    fake.poke(ours + sym.BM_LEVEL, bytes([5]))
+    fake.poke(ours + sym.BM_MAX_HP, struct.pack("<H", 20))
+    foe = SYMBOLS.battle_mons + sym.BATTLER_SIZE
+    fake.poke(foe + sym.BM_SPECIES, struct.pack("<H", CHARMANDER))
+    fake.poke(foe + sym.BM_TYPE1, bytes([TYPE_FIRE]))
+    fake.poke(foe + sym.BM_TYPE2, bytes([TYPE_FIRE]))
+    fake.poke(foe + sym.BM_HP, struct.pack("<H", 9))
+    fake.poke(foe + sym.BM_LEVEL, bytes([5]))
+    fake.poke(foe + sym.BM_MAX_HP, struct.pack("<H", 18))
+    fake.poke(foe + sym.BM_STATUS1, struct.pack("<I", sym.STATUS1_BURN))
+    # the battle is live and waiting on the action menu
+    flags = fake.read(SYMBOLS.main_flags, 1)[0]
+    fake.poke(SYMBOLS.main_flags, bytes([flags | sym.IN_BATTLE_BIT]))
+    fake.poke(SYMBOLS.battle_main_func, struct.pack("<I", 0x0801333D))  # past BATTLE_DATA_LOADING
+    fake.poke(SYMBOLS.controller_func, struct.pack("<I", next(iter(sym.CHOOSE_ACTION))))
+    fake.poke(SYMBOLS.battle_type_flags, struct.pack("<I", sym.BATTLE_TYPE_TRAINER if trainer else 0))
+    fake.poke(SYMBOLS.action_cursor, bytes([0]))
+    fake.poke(SYMBOLS.move_cursor, bytes([0]))
+    # the bag: a potion and a Poké Ball
+    fake.poke(SAVE_BLOCK1 + 0x0310, struct.pack("<HH", POTION, 2))
+    fake.poke(SAVE_BLOCK1 + 0x0430, struct.pack("<HH", POKE_BALL, 5))
+
+    state = tmp_path / "saves" / "battle.state"
+    config = FireRedConfig(rom_path=Path("unused.gba"), initial_state=state, mode=ObservationMode.STRUCTURED)
+    env = FireRedEnv(config, make_emulator=lambda _: fake)
+    env.save(state)
+    env.reset()
+    return env, fake
+
+
+def test_adapter_battle_block_is_fully_decoded(tmp_path):
+    env, _ = make_battle_env(tmp_path)
+    battle = env.observe().state["battle"]
+    assert env.observe().state["context"] == "battle"
+    assert battle["active"]["name"] == "SQUIRTLE" and battle["active"]["species"] == SQUIRTLE
+    assert battle["active"]["type_names"] == ["WATER"] and battle["active"]["hp_pct"] == 100.0
+    assert battle["opponent"]["name"] == "CHARMANDER" and battle["opponent"]["type_names"] == ["FIRE"]
+    assert battle["opponent"]["hp_pct"] == 50.0 and battle["opponent"]["status"] == ["burn"]
+    assert battle["opponent"]["catchable"] is True
+    water_gun, tackle = battle["moves"]
+    assert water_gun["id"] == "watergun" and water_gun["uses_left"] == 15
+    assert (water_gun["type"], water_gun["effectiveness"], water_gun["hint"]) == (TYPE_WATER, 2.0, "super_effective")
+    assert (tackle["effectiveness"], tackle["hint"]) == (1.0, "neutral")
+
+
+def test_adapter_battle_options_include_moves_bag_and_run(tmp_path):
+    env, _ = make_battle_env(tmp_path)
+    options = env.observe().state["battle"]["options"]
+    assert [o["id"] for o in options] == ["watergun", "tackle", "bag", "run"]
+    assert options[2] == {"id": "bag", "kind": "item", "keys": ["RIGHT", "A"]}
+    assert options[0]["keys"] == ["A", "A"]  # cursor on FIGHT, move cursor on slot 0
+    assert options[1]["keys"] == ["A", "RIGHT", "A"]  # tackle is move slot 1 (top-right of the 2x2 grid)
+
+
+def test_trainer_battles_offer_no_run_and_no_catch(tmp_path):
+    env, _ = make_battle_env(tmp_path, trainer=True)
+    battle = env.observe().state["battle"]
+    assert [o["id"] for o in battle["options"]] == ["watergun", "tackle", "bag"]
+    assert battle["opponent"]["catchable"] is False
+
+
+def test_adapter_state_exposes_the_inventory(tmp_path):
+    env, _ = make_battle_env(tmp_path)
+    inventory = env.observe().state["inventory"]
+    assert inventory["items"] == [{"id": POTION, "name": "potion", "role": "heal_hp", "strength": 20, "count": 2}]
+    assert inventory["poke_balls"] == [{"id": POKE_BALL, "name": "poke_ball", "role": "catch", "strength": 9, "count": 5}]
+
+
+# The deterministic helpers over plain snapshots
+
+
+def snapshot(options, *, opponent=None, active=None, inventory=None):
+    battle = {"options": options, "opponent": opponent or {"hp": 18, "max_hp": 18, "catchable": True}}
+    if active:
+        battle["active"] = active
+    state = {"context": "battle", "battle": battle}
+    if inventory is not None:
+        state["inventory"] = inventory
+    return state
+
+
+def test_best_move_picks_the_super_effective_attack_and_skips_empty_pp():
+    state = snapshot([
+        {"id": "tackle", "kind": "attack", "power": 35, "uses_left": 35, "effectiveness": 1.0},
+        {"id": "watergun", "kind": "attack", "power": 40, "uses_left": 15, "effectiveness": 2.0},
+        {"id": "ember", "kind": "attack", "power": 40, "uses_left": 0, "effectiveness": 2.0},
+    ], opponent={"hp": 18, "type_names": ["FIRE"]})
+    move = battle_decisions.best_move(state["battle"])
+    assert move["id"] == "watergun"
+
+
+def test_best_move_never_picks_an_immune_move_over_a_neutral_one():
+    state = snapshot([
+        {"id": "thunderbolt", "kind": "attack", "power": 90, "uses_left": 10, "effectiveness": 0.0},
+        {"id": "tackle", "kind": "attack", "power": 35, "uses_left": 35, "effectiveness": 1.0},
+    ])
+    assert battle_decisions.best_move(state["battle"])["id"] == "tackle"
+
+
+def test_choose_option_defaults_to_the_grounded_move_with_its_keys():
+    state = snapshot([
+        {"id": "growl", "kind": "status", "power": 0, "uses_left": 40, "keys": ["A", "RIGHT", "A"]},
+        {"id": "tackle", "kind": "attack", "power": 35, "uses_left": 35, "keys": ["A", "A"], "effectiveness": 1.0},
+    ], opponent={"hp": 18, "catchable": False})
+    choice = battle_decisions.choose_option(state["battle"], "defeat", state.get("inventory"))
+    assert choice["option"] == "tackle" and choice["keys"] == ["A", "A"] and "grounded" in choice["why"]
+
+
+def test_choose_option_catch_uses_a_ball_from_the_bag():
+    inventory = {"pockets": {"poke_balls": [{"id": POKE_BALL, "name": "poke_ball", "role": "catch", "strength": 9, "count": 5}], "items": [{"id": POTION, "name": "potion", "role": "heal_hp", "strength": 20, "count": 1}]}}
+    state = snapshot([
+        {"id": "tackle", "kind": "attack", "power": 35, "uses_left": 35, "effectiveness": 1.0},
+        {"id": "bag", "kind": "item", "keys": ["RIGHT", "A"]},
+    ], opponent={"hp": 18, "max_hp": 18, "catchable": True}, inventory=inventory)
+    choice = battle_decisions.choose_option(state["battle"], "catch", inventory)
+    assert choice["option"] == "bag" and choice["item"] == "poke_ball" and choice["keys"] == ["RIGHT", "A"]
+
+
+def test_choose_option_catch_never_picks_a_knockout_move():
+    inventory = {"pockets": {"items": []}}  # no balls: fight, but not with a move that could KO
+    state = snapshot([
+        {"id": "tackle", "kind": "attack", "power": 35, "uses_left": 35, "effectiveness": 1.0},
+        {"id": "growl", "kind": "status", "power": 0, "uses_left": 40, "effectiveness": 1.0},
+    ], opponent={"hp": 10, "max_hp": 18, "catchable": True}, inventory=inventory)
+    choice = battle_decisions.choose_option(state["battle"], "catch", inventory)
+    assert choice["option"] == "growl"  # tackle could knock the catch target out
+
+
+def test_choose_option_heals_when_badly_hurt_and_a_potion_is_in_the_bag():
+    inventory = {"pockets": {"items": [{"id": POTION, "name": "potion", "role": "heal_hp", "strength": 20, "count": 2}]}}
+    state = snapshot(
+        [{"id": "tackle", "kind": "attack", "power": 35, "uses_left": 35, "effectiveness": 1.0},
+         {"id": "bag", "kind": "item", "keys": ["RIGHT", "A"]}],
+        opponent={"hp": 18, "catchable": False},
+        active={"hp": 4, "max_hp": 20, "hp_pct": 20.0, "status": []},
+        inventory=inventory,
+    )
+    choice = battle_decisions.choose_option(state["battle"], "defeat", inventory)
+    assert choice["option"] == "bag" and choice["item"] == "potion"
+
+
+def test_choose_option_uses_a_status_heal_when_afflicted():
+    inventory = {"pockets": {"items": [{"id": PARLYZ_HEAL, "name": "parlyz_heal", "role": "cure_status", "strength": 1, "count": 1}]}}
+    state = snapshot(
+        [{"id": "tackle", "kind": "attack", "power": 35, "uses_left": 35, "effectiveness": 1.0},
+         {"id": "bag", "kind": "item", "keys": ["RIGHT", "A"]}],
+        opponent={"hp": 18, "catchable": False},
+        active={"hp": 20, "max_hp": 20, "hp_pct": 100.0, "status": ["paralysis"]},
+        inventory=inventory,
+    )
+    choice = battle_decisions.choose_option(state["battle"], "defeat", inventory)
+    assert choice["option"] == "bag" and choice["item"] == "parlyz_heal"
+
+
+def test_choose_option_without_options_or_uses_confirms():
+    assert battle_decisions.choose_option({"options": []})["option"] is None
+    state = snapshot([{"id": "tackle", "kind": "attack", "power": 35, "uses_left": 0}])
+    choice = battle_decisions.choose_option(state["battle"], "defeat")
+    assert choice["option"] is None and "no option has uses left" in choice["why"]
+
+
+def test_choose_option_is_deterministic():
+    inventory = {"pockets": {"poke_balls": [{"id": POKE_BALL, "name": "poke_ball", "role": "catch", "strength": 9, "count": 1}]}}
+    state = snapshot([
+        {"id": "tackle", "kind": "attack", "power": 35, "uses_left": 35, "effectiveness": 1.0},
+        {"id": "watergun", "kind": "attack", "power": 40, "uses_left": 15, "effectiveness": 2.0},
+        {"id": "bag", "kind": "item", "keys": ["RIGHT", "A"]},
+    ])
+    first = battle_decisions.choose_option(state["battle"], "defeat", inventory)
+    assert all(battle_decisions.choose_option(state["battle"], "defeat", inventory) == first for _ in range(5))
+    assert first["option"] == "watergun"
+
+
+def test_harness_falls_back_to_the_deterministic_pick_on_a_bad_reply():
+    from agents.harness.specialists import Specialists
+    from agents.models import ScriptedModel
+
+    model = ScriptedModel(lambda messages: "{}")  # names no option
+    battle = {
+        "options": [
+            {"id": "growl", "kind": "status", "power": 0, "uses_left": 40, "keys": ["A", "RIGHT", "A"]},
+            {"id": "tackle", "kind": "attack", "power": 35, "uses_left": 35, "keys": ["A", "A"], "effectiveness": 1.0},
+        ],
+        "opponent": {"hp": 18, "max_hp": 18, "catchable": False},
+    }
+    handled = Specialists(model).battle({"context": "battle", "battle": battle}, {"confirm": "A", "cancel": "B"}, "defeat")
+    assert handled.events[0]["choice"] == "tackle" and "deterministic" in handled.events[0]["why"]
+    keys = []
+    try:
+        while True:
+            keys.append(next(handled.run.steps).key)
+    except StopIteration:
+        pass
+    assert keys == ["A", "A"]  # the adapter's own keys for tackle
