@@ -12,6 +12,13 @@ A running tool keeps returning presses until it finishes, fails, or the game
 changes context. Then the next decision is routed again. The stuck ladder
 watches planner decisions and escalates when the same situation repeats.
 
+Code handlers can loop with no planner decision at all (a shop clerk's "anything
+else?" confirmed, the screen it opens backed out of, again and again), and the
+ladder never sees that. `HandlerCycles` watches their presses: when one (screen,
+key) pair keeps coming back, the next decision goes to the planner whatever the
+context, the planner is told what the handlers kept pressing, and the ladder
+counts it as one more visit to that situation. Ours, not the write-up's.
+
 What comes from the write-up and what is ours: the component list, the routing
 order, the battle invariants, the backbone-plus-notes knowledge graph, the
 factual end-of-run summary, and the ladder's rungs are from the write-up. It
@@ -81,7 +88,7 @@ from agents.harness import plan as planning
 from agents.harness import prompts, tools
 from agents.harness.memory import Journal, KnowledgeGraph
 from agents.harness.specialists import Handled, Specialists
-from agents.harness.stuck import RUNGS, StuckLadder, signature
+from agents.harness.stuck import RUNGS, HandlerCycles, StuckLadder, signature
 from agents.models import ChatModel, Message, ModelCall
 from agents.protocol import Decision, Review, TrialOutcome
 from agents.retrieval import MemoryParams, Policy, trace_event
@@ -116,6 +123,7 @@ class CrystalHarness:
         plan: bool = False,
         explain_replan: bool = False,
         max_replans: int = 2,
+        handler_cycle_limit: int = 3,
     ) -> None:
         self.model = model
         self._example_replies = examples.tool_calls_text() if examples else ""
@@ -130,6 +138,7 @@ class CrystalHarness:
         self.intention_ticks = intention_ticks
         self.max_calls_per_decision = max_calls_per_decision
         self.busy_wait_limit = busy_wait_limit
+        self.handler_cycle_limit = handler_cycle_limit  # 0 turns the hand-back off
         self._specialists = Specialists(model, busy_wait_limit=busy_wait_limit)
         self._trial = -1
         self._reset_trial("")
@@ -147,6 +156,7 @@ class CrystalHarness:
             "memory_decay": self.memory_decay,
             "plan": self.plan,
             "explain_replan": self.explain_replan,
+            "handler_cycle_handback": self.handler_cycle_limit > 0,
         }
 
     def _reset_trial(self, goal: str) -> None:
@@ -155,6 +165,9 @@ class CrystalHarness:
         self._shown_notes: tuple[str, ...] = ()  # the notes in the last planner prompt
         self._chosen_notes: tuple[str, ...] = ()  # the notes in the prompt that chose the running planner tool
         self._ladder = StuckLadder()
+        self._cycles = HandlerCycles(self.handler_cycle_limit)
+        self._handback: dict[str, Any] | None = None  # a handler cycle waiting for the planner to act
+        self._cycle_screen = ""  # the last text, menu, or screen a handler pressed on since the planner acted
         self._running: tools.ToolRun | None = None
         self._intention = ""
         self._intention_age = 0
@@ -167,7 +180,7 @@ class CrystalHarness:
         self._legal: Sequence[Action] = ()
         self._summarized: set[str] = set()
         self._specialists.reset()
-        self._stats = {"tools": 0, "tool_failures": 0, "maps": set(), "dialogues": 0, "help_requests": 0, "plans": 0, "plan_failures": 0, "replans": 0}
+        self._stats = {"tools": 0, "tool_failures": 0, "maps": set(), "dialogues": 0, "help_requests": 0, "plans": 0, "plan_failures": 0, "replans": 0, "handler_cycles": 0}
 
     def start_trial(self, goal: str) -> None:
         self._trial += 1
@@ -189,6 +202,8 @@ class CrystalHarness:
             f"Maps seen: {', '.join(sorted(map(str, stats['maps']))) or 'none'}. "
             f"Dialogues read: {stats['dialogues']}. Help requests: {stats['help_requests']}."
         )
+        if stats["handler_cycles"]:
+            summary += f" Handler cycles handed to the planner: {stats['handler_cycles']}."
         if self.plan or self.explain_replan:
             summary += f" Plans made: {stats['plans']}, steps failed: {stats['plan_failures']}. Explain-and-replan calls: {stats['replans']}."
         self.knowledge.add_run(summary)
@@ -208,14 +223,19 @@ class CrystalHarness:
             self._stats["maps"].add(state.get("map"))
         while len(turn.calls) < self.max_calls_per_decision:
             if self._running is not None:
+                running = self._running
                 action = self._advance(observation, turn)
                 if action is not None:
+                    if running.handler != "planner":
+                        self._watch_handler(state, running.handler, action.key, turn)
                     return Decision(action, self._trace(turn), tuple(turn.calls))
                 continue
             context = (state or {}).get("context", "overworld")
             if context != "busy":
                 self._specialists.reset_busy()
-            if context == "battle" and state.get("battle"):
+            if self._handback is not None:
+                self._plan(observation, keys, legal_actions, turn)
+            elif context == "battle" and state.get("battle"):
                 self._use(self._specialists.battle(state, keys, self._battle_goal), turn)
             elif context == "dialogue":
                 self._read_dialogue(state, keys, turn)
@@ -232,6 +252,24 @@ class CrystalHarness:
         self._running = tools.ToolRun(handler, tool, args, steps, state, chosen=handler == "planner")
         if handler == "planner":
             self._chosen_notes = self._shown_notes
+            self._cycles.clear()
+            self._handback = None
+            self._cycle_screen = ""
+
+    def _watch_handler(self, state, handler: str, key: str, turn: _Turn) -> None:
+        """Count a code handler's press; on a cycle, the next decision goes to the planner."""
+        if self.handler_cycle_limit <= 0 or self._handback is not None:
+            return
+        if not _screen_text(state).startswith("context"):
+            self._cycle_screen = _screen_text(state)
+        if not self._cycles.press(state, key):
+            return
+        keys = self._cycles.keys()
+        self._handback = {"keys": keys, "laps": self.handler_cycle_limit, "screen": self._cycle_screen or _screen_text(state), "counted": False}
+        self._cycles.clear()
+        self._stats["handler_cycles"] += 1
+        self._journal.add(self._tick, "handler_cycle", f"code handlers pressed {', '.join(keys)} in a cycle at {json.dumps(_situation(state))}")
+        turn.events.append({"type": "handler_cycle", "handler": handler, "keys": keys, "laps": self.handler_cycle_limit, "situation": _situation(state)})
 
     def _use(self, handled: Handled, turn: _Turn) -> None:
         turn.calls.extend(handled.calls)
@@ -311,6 +349,9 @@ class CrystalHarness:
             self._continue_plan(observation, keys, legal_actions, turn)
             return
         state = observation.state
+        if self._handback is not None and not self._handback["counted"] and self.stuck_ladder:
+            self._ladder.handler_cycle(state)
+            self._handback["counted"] = True
         rung = self._ladder.observe(state) if self.stuck_ladder else 0
         if RUNGS[rung] == "ask_for_help":
             self._stats["help_requests"] += 1
@@ -343,6 +384,7 @@ class CrystalHarness:
             return
         self._bad_reply = None
         self._bad_plan = None
+        self._handback = None
         tool, args, why = reply["tool"], reply.get("args") or {}, reply.get("why", "")
         self._update_intention(reply, why, turn)
         if reply.get("battle_goal") in ("defeat", "catch", "flee"):
@@ -599,6 +641,9 @@ class CrystalHarness:
         if self._bad_plan is not None:
             problems, reply = self._bad_plan
             lines.append(prompts.PLAN_REJECTED.format(problems="\n".join(f"- {p}" for p in problems), reply=reply[:300]))
+        if self._handback is not None:
+            back = self._handback
+            lines.append(prompts.HANDLER_CYCLE.format(keys=", ".join(back["keys"]), laps=back["laps"], screen=back["screen"]))
         if rung >= 1:
             failures = self._ladder.failed_here(state)
             if failures:
@@ -630,6 +675,18 @@ def _tool_names(state) -> list[str]:
 
 def _tool_text(names: Sequence[str], legal_actions: Sequence[Action]) -> str:
     return "\n".join(f"- {prompts.TOOLS[name]}" for name in names).replace("KEYS", ", ".join(a.key for a in legal_actions))
+
+
+def _screen_text(state) -> str:
+    """The screen a handler cycle went round on, in a few words for the planner."""
+    state = state or {}
+    if (state.get("dialogue") or {}).get("text"):
+        return f"the text box showed {state['dialogue']['text']!r}"
+    if (state.get("menu") or {}).get("prompt"):
+        return f"the menu asked {state['menu']['prompt']!r}"
+    if state.get("screen"):
+        return f"the {state['screen']} was open"
+    return f"context {state.get('context', 'unknown')}"
 
 
 def _situation(state) -> dict[str, Any]:
