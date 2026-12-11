@@ -13,7 +13,7 @@ from agents.models import Message, OpenAICompatibleChat, ScriptedModel
 from environments.lineworld import LineWorld, LineWorldConfig
 from environments.protocol import ObservationMode, Press
 from evaluation.goals import Chain, Goal, Level
-from training.data import chat_record, current_goal, level_steps, snapshot_text
+from training.data import chat_record, current_goal, level_steps, select_records, snapshot_text
 
 
 def test_openai_request_shape_and_reply():
@@ -113,3 +113,22 @@ def test_levels_are_met_in_order_and_label_the_steps_before_them():
     assert met == [1, 2, 3]  # level b is not credited at step 0, before a was met
     assert [current_goal(s, chain, met).task_id for s in range(4)] == ["a", "a", "b", "c"]
     assert current_goal(4, chain, met) is None
+
+
+def test_a_press_that_leaves_the_snapshot_unchanged_is_dropped_unless_kept():
+    menu = {"context": "battle", "battle": {"menu": "action", "input_ready": True}}
+    moved = {"context": "battle", "battle": {"menu": "move", "input_ready": True}}
+    replayed = [
+        {"step": 0, "action": "WAIT", "before": menu, "progress": {}, "legal_actions": ["A", "WAIT"], "task_id": "g"},
+        {"step": 1, "action": "A", "before": menu, "progress": {}, "legal_actions": ["A", "WAIT"], "task_id": "g"},
+        {"step": 2, "action": "WAIT", "before": moved, "progress": {}, "legal_actions": ["A", "WAIT"], "task_id": "g"},
+    ]
+    goals = {"g": Goal("g", "Win.", {"x": 1})}
+
+    train, _, _, noops = select_records(replayed, goals, holdout_from=99)
+    assert [r["messages"][-1]["content"] for r in train] == ["A", "WAIT"]  # the last step has no next snapshot to compare
+    assert noops == {"battle:WAIT": 1}
+
+    train, _, _, noops = select_records(replayed, goals, holdout_from=99, keep_noops=True)
+    assert [r["messages"][-1]["content"] for r in train] == ["WAIT", "A", "WAIT"]
+    assert not noops
