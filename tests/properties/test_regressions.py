@@ -336,9 +336,16 @@ def test_a_goal_with_no_success_condition_is_rejected():
         Goal("empty", "do nothing", {})
 
 
-@pytest.mark.xfail(strict=True, reason="a place id ending in '.' cannot be named: parse_tool_call strips the sentence-final period (issue #48)")
 def test_a_place_id_ending_in_a_period_parses_back():
+    """#48: parse_tool_call stripped the sentence-final period, so a listed id ending in "." could never be named."""
     from agents.harness.calls import parse_tool_call
 
     call = parse_tool_call("go_to door.", legal_keys=["A"], place_ids=["door."])
     assert call.args == {"place": "door."}
+    # The period a small model adds after an ordinary id is still dropped.
+    assert parse_tool_call("go_to door_0.", legal_keys=["A"], place_ids=["door_0"]).args == {"place": "door_0"}
+    # When both are listed, the id the text spells out wins.
+    assert parse_tool_call("talk_to door.", legal_keys=["A"], place_ids=["door", "door."]).args == {"place": "door."}
+    assert parse_tool_call("talk_to door", legal_keys=["A"], place_ids=["door", "door."]).args == {"place": "door"}
+    # A period after a space belongs to the sentence, not the id.
+    assert parse_tool_call("go_to door .", legal_keys=["A"], place_ids=["door", "door."]).args == {"place": "door"}
