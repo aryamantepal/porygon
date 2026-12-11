@@ -20,6 +20,11 @@ trajectory, including one recorded in structured mode, into screen-to-action
 pairs. The trajectory is either the play log (one `action` per line) or a
 runner's `trials/NNN/steps.jsonl` (each decision's `expansion`); for the latter
 `--state` defaults to the run's own initial state.
+
+After the last step, `--frames-dir` also writes the final screen, numbered one
+past that step, so DIR holds the screen after every step as well as before it.
+`evaluation.replay_export --replay-frames DIR` builds a structured-mode run's
+replay bundle from those frames (#78).
 """
 
 from __future__ import annotations
@@ -48,6 +53,7 @@ def replay(env: FireRedEnv, records: Iterable[tuple[int, list[Press], dict]], *,
     """Replay `records` from `env`'s initial state; exits on the first progress mismatch. Returns steps checked."""
     env.reset()
     checked = 0
+    last_step = 0
     for step, presses, recorded in records:
         if limit is not None and step >= limit:
             break
@@ -70,6 +76,12 @@ def replay(env: FireRedEnv, records: Iterable[tuple[int, list[Press], dict]], *,
         if saves and step in saves:
             env.save(saves[step])
         checked += 1
+        last_step = step
+    if frames_dir is not None and checked:
+        # The screen after the last step, numbered as the screen before the next one, so every step's result has a frame.
+        after = env.observe()
+        if after.frame is not None:
+            (frames_dir / f"{last_step + 1:06d}.png").write_bytes(after.frame.to_png())
     return checked
 
 
