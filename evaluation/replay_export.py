@@ -7,6 +7,16 @@ Writes `<out>/replay.json` (`porygon-replay` v1) plus deduplicated frames under
 or its WebP support is unavailable). Prompts and raw model calls are stripped;
 each step keeps only the post-press frame path, action, the agent's recorded
 reasoning, and post-step `get_progress()`. The outcome keeps a fixed set of keys.
+
+A structured-mode run records no frames. Replay it first to regenerate them, then
+point the exporter at them (#78):
+
+    uv run python -m experiments.replay_check runs/<run>/trials/000/steps.jsonl --frames-dir /tmp/frames-000
+    uv run python -m evaluation.replay_export runs/<run> --trial 0 --out replay/<name>/ --replay-frames /tmp/frames-000
+
+`replay_check` stops at the first step whose `get_progress()` differs from the log,
+so a frame past that step never exists and the export stops instead of mixing in
+frames from another course of the game.
 """
 
 from __future__ import annotations
@@ -267,18 +277,49 @@ def _load_outcome(trial_dir: Path, records: list[dict[str, Any]], step_count: in
     return {"success": False, "reason": "incomplete", "steps": step_count}
 
 
+def _replayed_frame(replay_frames: Path, record: Mapping[str, Any]) -> Path:
+    """The regenerated screen a decision left, from `experiments.replay_check --frames-dir`.
+
+    A decision record's `step` counts the environment steps taken so far (after its own
+    press, if it had one), and `replay_check` names the screen before step N as N, so the
+    screen after `step` steps is file `step + 1`.
+    """
+    path = replay_frames / f"{int(record['step']) + 1:06d}.png"
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"no replayed frame {path.name} for the decision at step {record['step']}: the replay stopped early "
+            "(a progress mismatch or --limit), or the frames directory is from another trial"
+        )
+    return path
+
+
+def _check_replay_ends_here(replay_frames: Path, last_step: int) -> None:
+    """A replay of this trial ends with the screen after its last step; a longer one is another trial's."""
+    numbers = [int(path.stem) for path in replay_frames.glob("*.png") if path.stem.isdigit()]
+    if numbers and max(numbers) != last_step + 1:
+        raise ValueError(
+            f"{replay_frames} runs to frame {max(numbers):06d}, but this trial ends at step {last_step}: "
+            "it looks like the replay of another trial"
+        )
+
+
 def export_replay(
     run_dir: Path,
     *,
     trial: int = 0,
     out_dir: Path,
     scale: int = 1,
+    replay_frames: Path | None = None,
 ) -> dict[str, Any]:
     """Export one recorded trial into `<out_dir>/replay.json` and `<out_dir>/frames/`.
 
     One step per decision; each step's frame is the screen after that press. The reset
     frame is not a step: the viewer opens on the screen after the first press.
     `scale` 1 keeps 240x160 FireRed frames at full size so dialogue stays readable.
+
+    `replay_frames` is a directory written by `experiments.replay_check --frames-dir` for
+    this trial. A decision that recorded no frame (a structured-mode run) takes its screen
+    from there, and `run.frames_source` says so. Recorded frames always win.
     """
     if scale < 1:
         raise ValueError(f"scale must be an integer >= 1, got {scale}")
@@ -307,6 +348,8 @@ def export_replay(
     prev_out_hash: str | None = None
     prev_frame_rel: str | None = None
     steps: list[dict[str, Any]] = []
+    replayed = 0
+    last_step = 0
 
     for record in records:
         kind = record.get("kind")
@@ -336,9 +379,14 @@ def export_replay(
         if isinstance(obs, Mapping) and obs.get("frame"):
             last_src_frame = src_frame_rel
 
+        src_frame_path = trial_dir / src_frame_rel if src_frame_rel is not None else None
+        if src_frame_path is None and replay_frames is not None:
+            src_frame_path = _replayed_frame(replay_frames, record)
+            replayed += 1
+            last_step = int(record["step"])
+
         frame_rel: str | None = None
-        if src_frame_rel is not None:
-            src_frame_path = trial_dir / src_frame_rel
+        if src_frame_path is not None:
             if src_frame_path.is_file():
                 raw_bytes = src_frame_path.read_bytes()
                 raw_hash = hashlib.sha256(raw_bytes).hexdigest()
@@ -365,6 +413,9 @@ def export_replay(
         }
         steps.append(entry)
 
+    if replayed:
+        _check_replay_ends_here(replay_frames, last_step)
+
     outcome = _load_outcome(trial_dir, records, step_count=len(steps))
     run_meta: dict[str, Any] = {
         "game": _game_name(config),
@@ -379,6 +430,8 @@ def export_replay(
     goal_text = _goal_text(config)
     if goal_text:
         run_meta["goal"] = goal_text
+    if replayed:
+        run_meta["frames_source"] = "replay"
 
     payload: dict[str, Any] = {
         "format": FORMAT,
@@ -401,9 +454,17 @@ def main() -> None:
         default=1,
         help="Integer nearest-neighbour downscale factor (default: 1, which keeps 240x160 FireRed dialogue readable)",
     )
+    parser.add_argument(
+        "--replay-frames",
+        type=Path,
+        help="Frames from `experiments.replay_check <trial>/steps.jsonl --frames-dir DIR`, for steps that recorded "
+        "none (structured-mode runs)",
+    )
     args = parser.parse_args()
 
-    payload = export_replay(args.run_dir, trial=args.trial, out_dir=args.out, scale=args.scale)
+    payload = export_replay(
+        args.run_dir, trial=args.trial, out_dir=args.out, scale=args.scale, replay_frames=args.replay_frames
+    )
     unique_frames = len({s["frame"] for s in payload["steps"] if s["frame"] is not None})
     print(f"exported {len(payload['steps'])} steps ({unique_frames} unique frames) to {args.out}")
 
