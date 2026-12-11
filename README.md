@@ -4,6 +4,14 @@ Porygon is an open-source framework for developing and comparing autonomous play
 
 The question is how those architectures change an agent's ability to explore, plan, remember, recover from mistakes, and carry out long action sequences — and which of those mechanisms still help when the game changes. The open-weights player is the floor: the same model, the same snapshot, and a decision with no carried context.
 
+**At a glance**
+
+- **Six players, one runner.** Direct policy, ReAct, Reflexion, Voyager, the Crystal harness and Continual Harness all play through the same `reset` / `observe` / `step` interface, with the budgets each run config declares.
+- **Progress comes from the game, never the model.** Whether a goal or milestone was met is read from emulator state, so "I reached the stairs" counts only if the position says so.
+- **Every run is reproducible.** Each run saves its config, prompts, model calls and every press, plus a SHA-256 of the ROM, saved state and memory files it started from.
+- **Fair comparisons.** Each run declares its scaffolding (state access, tools, memory, feedback, fine-tuning) in the [PokéAgent Challenge](https://pokeagent.github.io/track2.html) format, and a [milestone ladder](docs/ladder.md) scores how far each trial got.
+- **Checked before the game.** Two toy environments, LineWorld and GridWorld, run every player with no emulator.
+
 ## Design
 
 Game code, agent code, and experiment code stay separate. A new game is a new adapter. A new architecture is a new agent. Both meet at the same evaluation loop.
