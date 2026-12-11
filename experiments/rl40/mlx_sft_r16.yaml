@@ -1,0 +1,26 @@
+# SFT pilot on Apple Silicon (mlx_lm.lora): the training/sft.py recipe on a 4-bit base (QLoRA).
+# python -m mlx_lm lora -c experiments/rl40/mlx_sft_r16.yaml
+model: mlx-community/Qwen2.5-7B-Instruct-4bit
+train: true
+data: runs/rl40/mlx_data          # training.mlx_data: battle:A capped at 1500
+adapter_path: runs/rl40/mlx_sft/sft-r16
+fine_tune_type: lora
+mask_prompt: true                 # loss on the reply only
+num_layers: -1                    # every layer, like target_modules = all projections
+lora_parameters:
+  keys: ["self_attn.q_proj", "self_attn.k_proj", "self_attn.v_proj", "self_attn.o_proj", "mlp.gate_proj", "mlp.up_proj", "mlp.down_proj"]
+  rank: 16
+  scale: 2.0                      # alpha 32 / rank 16
+  dropout: 0.05
+optimizer: adamw
+learning_rate: 1.0e-4
+batch_size: 1                     # 2 ran out of Metal memory on a 24 GB Mac
+grad_accumulation_steps: 8        # 8 records per update
+iters: 7270                       # iterations are batches: about 2 epochs of 3,635 records
+max_seq_length: 3072
+grad_checkpoint: true
+steps_per_report: 50
+steps_per_eval: 500
+val_batches: 50
+save_every: 500
+seed: 0
