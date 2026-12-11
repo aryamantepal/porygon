@@ -19,7 +19,10 @@ Outputs, all under `--out` (runs/ is gitignored):
   `--holdout-from` (by default the first step in the third town). Records whose snapshot says
   input is locked (`environments.roles.input_locked`: busy, or a battle not taking input) are
   dropped unless `--keep-locked`: a press there is lost, so it is not a decision, and a run with
-  `runner.auto_wait` never asks the player in those states.
+  `runner.auto_wait` never asks the player in those states. Records whose press left the next
+  snapshot identical are dropped too, unless `--keep-noops`: a WAIT at an open battle menu, or a
+  press at a battle prompt the adapter calls ready while the game still drops input. Such a press
+  changes nothing, so its label is not a decision.
 - `start_states/*.state` and `start_states.json`: the state `k` steps before each level of the
   `--config` chain was first met, for each `k` in `--before`, with the goal current there.
 - `summary.json`: counts, level steps, action distribution and the majority-class baseline.
@@ -90,6 +93,31 @@ def chat_record(record: dict[str, Any], goal: Goal) -> dict[str, Any]:
     }
 
 
+def select_records(replayed: list[dict[str, Any]], goals: dict[str, Goal], holdout_from: int, keep_locked: bool = False,
+                   keep_noops: bool = False) -> tuple[list[dict[str, Any]], list[dict[str, Any]], Counter[str], Counter[str]]:
+    """Chat records split into train and held-out, and counts of the locked and no-op records dropped.
+
+    A no-op is a record whose press left the next step's snapshot identical to its own.
+    """
+    by_step = {step["step"]: step["task_id"] for step in replayed}
+    before = {step["step"]: step["before"] for step in replayed}
+    train, heldout = [], []
+    dropped: Counter[str] = Counter()
+    noops: Counter[str] = Counter()
+    for record in export(replayed):
+        task = by_step[record["steps"][0]]
+        if task is None:
+            continue  # after the last labelled level
+        if not keep_locked and input_locked(record["snapshot"]):
+            dropped[record["action"]] += 1
+            continue
+        if not keep_noops and before.get(record["steps"][1] + 1) == record["snapshot"]:
+            noops[f'{record["snapshot"].get("context")}:{record["action"]}'] += 1
+            continue
+        (heldout if record["steps"][0] >= holdout_from else train).append(chat_record(record, goals[task]))
+    return train, heldout, dropped, noops
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("trajectory", type=Path)
@@ -100,6 +128,7 @@ def main() -> None:
     parser.add_argument("--before", type=int, nargs="+", default=[25, 50, 100])
     parser.add_argument("--out", type=Path, default=Path("runs/rl40/data"))
     parser.add_argument("--keep-locked", action="store_true", help="keep records taken while input was locked")
+    parser.add_argument("--keep-noops", action="store_true", help="keep records whose press left the snapshot unchanged")
     args = parser.parse_args()
 
     spec = json.loads(args.config.read_text())
@@ -158,17 +187,7 @@ def main() -> None:
 
     replayed = [json.loads(line) for line in (args.out / "replayed.jsonl").open()]
     goals = {level.goal.task_id: level.goal for level in labels.levels}
-    by_step = {step["step"]: step["task_id"] for step in replayed}
-    train, heldout = [], []
-    dropped: Counter[str] = Counter()
-    for record in export(replayed):
-        task = by_step[record["steps"][0]]
-        if task is None:
-            continue  # after the last labelled level
-        if not args.keep_locked and input_locked(record["snapshot"]):
-            dropped[record["action"]] += 1
-            continue
-        (heldout if record["steps"][0] >= args.holdout_from else train).append(chat_record(record, goals[task]))
+    train, heldout, dropped, noops = select_records(replayed, goals, args.holdout_from, args.keep_locked, args.keep_noops)
     for name, records in (("sft_train", train), ("sft_heldout", heldout)):
         with (args.out / f"{name}.jsonl").open("w") as sink:
             sink.writelines(json.dumps(r) + "\n" for r in records)
@@ -184,6 +203,7 @@ def main() -> None:
         "heldout_records": len(heldout),
         "holdout_from_step": args.holdout_from,
         "dropped_locked": dict(dropped.most_common()),
+        "dropped_noops": dict(noops.most_common()),
         "train_actions": dict(train_actions.most_common()),
         "heldout_actions": dict(held_actions.most_common()),
         "majority_action": majority,
