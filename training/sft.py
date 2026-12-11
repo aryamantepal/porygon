@@ -2,6 +2,7 @@
 
     python -m training.sft --data runs/rl40/data --model Qwen/Qwen2.5-7B-Instruct --name sft-r16
         [--epochs 2] [--rank 16] [--lr 1e-4] [--cap battle:A=1500] [--max-steps N] [--eval-limit N]
+    python -m training.sft --data runs/rl40/data --model Qwen/Qwen2.5-7B-Instruct --name sft-r16-reeval --adapter runs/rl40/sft/sft-r16/adapter
 
 Reads `sft_train.jsonl` and `sft_heldout.jsonl` written by `training.data`. Loss is on the
 assistant reply only (the action name and the end-of-turn token). `--cap CONTEXT:ACTION=N`
@@ -11,7 +12,8 @@ battle A presses, which are 71% of Claude's records, so overworld moves are not 
 Writes runs/rl40/sft/<name>/ (gitignored): config.json, metrics.jsonl, adapter/ (serve it with
 vLLM `--enable-lora --lora-modules porygon-sft=<path>`), and eval.json with held-out action
 accuracy from greedy generation parsed exactly as the direct player parses it, per context,
-next to the majority-class baselines.
+next to the majority-class baselines, and every held-out prediction. `--adapter` skips training
+and evaluates a saved adapter on the held-out set.
 """
 
 from __future__ import annotations
@@ -26,7 +28,7 @@ from pathlib import Path
 from typing import Any
 
 import torch
-from peft import LoraConfig, get_peft_model
+from peft import LoraConfig, PeftModel, get_peft_model
 from tqdm import tqdm
 from transformers import AutoModelForCausalLM, AutoTokenizer, get_cosine_schedule_with_warmup
 
@@ -114,6 +116,7 @@ def action_accuracy(model, tokenizer, records: list[dict[str, Any]], dev: torch.
     hits: Counter[str] = Counter()
     totals: Counter[str] = Counter()
     predicted: Counter[str] = Counter()
+    rows: list[dict[str, Any]] = []
     for start in tqdm(range(0, len(records), batch_size), desc="eval"):
         chunk = records[start:start + batch_size]
         prompts = [tokenizer.apply_chat_template(r["messages"][:-1], tokenize=False, add_generation_prompt=True) for r in chunk]
@@ -125,6 +128,7 @@ def action_accuracy(model, tokenizer, records: list[dict[str, Any]], dev: torch.
             action = parse_action(text, legal, require_label=False)
             guess = action.key if action else "<invalid>"
             predicted[guess] += 1
+            rows.append({"steps": record["steps"], "context": record["context"], "expected": record["messages"][-1]["content"], "predicted": guess})
             for key in ("all", record["context"]):
                 totals[key] += 1
                 hits[key] += guess == record["messages"][-1]["content"]
@@ -134,6 +138,7 @@ def action_accuracy(model, tokenizer, records: list[dict[str, Any]], dev: torch.
         "accuracy": {key: hits[key] / totals[key] for key in totals},
         "count": dict(totals),
         "predicted": dict(predicted.most_common()),
+        "predictions": rows,
     }
 
 
@@ -171,6 +176,7 @@ def main() -> None:
     p.add_argument("--eval-limit", type=int, help="evaluate on at most this many held-out records")
     p.add_argument("--eval-batch", type=int, default=16)
     p.add_argument("--out", type=Path, default=Path("runs/rl40/sft"))
+    p.add_argument("--adapter", type=Path, help="skip training: evaluate this saved adapter on the held-out set")
     args = p.parse_args()
     caps = parse_caps(args.cap if args.cap is not None else ["battle:A=1500"])
 
@@ -188,52 +194,58 @@ def main() -> None:
         heldout = random.Random(args.seed).sample(heldout, min(args.eval_limit, len(heldout)))
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     tokenizer.pad_token = tokenizer.pad_token or tokenizer.eos_token
-    encoded = [encode(tokenizer, r) for r in tqdm(train, desc="tokenize")]
-    tokens = sum(len(ids) for ids, _ in encoded)
+    if args.adapter:
+        model = PeftModel.from_pretrained(AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=dtype).to(dev), args.adapter)
+        config = {**{k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}, "heldout_records": len(heldout), "device": dev.type}
+        (run_dir / "config.json").write_text(json.dumps(config, indent=1))
+        started = time.time()
+    else:
+        encoded = [encode(tokenizer, r) for r in tqdm(train, desc="tokenize")]
+        tokens = sum(len(ids) for ids, _ in encoded)
 
-    model = AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=dtype).to(dev)
-    model.gradient_checkpointing_enable()
-    model.enable_input_require_grads()
-    model = get_peft_model(model, LoraConfig(r=args.rank, lora_alpha=args.alpha, lora_dropout=0.05, target_modules=LORA_TARGETS, task_type="CAUSAL_LM"))
-    optimizer = torch.optim.AdamW([q for q in model.parameters() if q.requires_grad], lr=args.lr, weight_decay=0.0)
-    per_epoch = math.ceil(len(encoded) / args.batch / args.accum)
-    total = args.max_steps or math.ceil(per_epoch * args.epochs)
-    scheduler = get_cosine_schedule_with_warmup(optimizer, max(1, total // 20), total)
+        model = AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=dtype).to(dev)
+        model.gradient_checkpointing_enable()
+        model.enable_input_require_grads()
+        model = get_peft_model(model, LoraConfig(r=args.rank, lora_alpha=args.alpha, lora_dropout=0.05, target_modules=LORA_TARGETS, task_type="CAUSAL_LM"))
+        optimizer = torch.optim.AdamW([q for q in model.parameters() if q.requires_grad], lr=args.lr, weight_decay=0.0)
+        per_epoch = math.ceil(len(encoded) / args.batch / args.accum)
+        total = args.max_steps or math.ceil(per_epoch * args.epochs)
+        scheduler = get_cosine_schedule_with_warmup(optimizer, max(1, total // 20), total)
 
-    config = {**{k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}, "caps": {f"{c}:{a}": n for (c, a), n in caps.items()}, "upsample_factors": upsample,
-              "train_records": len(train), "train_tokens": tokens, "heldout_records": len(heldout), "optimizer_steps": total, "device": dev.type,
-              "train_actions": dict(Counter(r["messages"][-1]["content"] for r in train).most_common())}
-    (run_dir / "config.json").write_text(json.dumps(config, indent=1))
-    print(json.dumps(config, indent=1))
+        config = {**{k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}, "caps": {f"{c}:{a}": n for (c, a), n in caps.items()}, "upsample_factors": upsample,
+                  "train_records": len(train), "train_tokens": tokens, "heldout_records": len(heldout), "optimizer_steps": total, "device": dev.type,
+                  "train_actions": dict(Counter(r["messages"][-1]["content"] for r in train).most_common())}
+        (run_dir / "config.json").write_text(json.dumps(config, indent=1))
+        print(json.dumps(config, indent=1))
 
-    started = time.time()
-    step, micro = 0, 0
-    model.train()
-    with (run_dir / "metrics.jsonl").open("a") as log, tqdm(total=total, desc="sft") as bar:
-        while step < total:
-            for indices in batches(encoded, args.batch, rng):
-                batch = collate(encoded, indices, tokenizer.pad_token_id, dev)
-                with torch.autocast(dev.type, dtype=dtype, enabled=dev.type == "cuda"):
-                    loss = model(**batch).loss / args.accum
-                loss.backward()
-                micro += 1
-                if micro % args.accum:
-                    continue
-                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-                optimizer.step()
-                scheduler.step()
-                optimizer.zero_grad(set_to_none=True)
-                step += 1
-                bar.update(1)
-                record = {"step": step, "loss": loss.item() * args.accum, "lr": scheduler.get_last_lr()[0], "elapsed_s": time.time() - started}
-                log.write(json.dumps(record) + "\n")
-                log.flush()
-                if not math.isfinite(record["loss"]):
-                    raise SystemExit(f"non-finite loss at step {step}")
-                if step >= total:
-                    break
-    model.save_pretrained(run_dir / "adapter")
-    tokenizer.save_pretrained(run_dir / "adapter")
+        started = time.time()
+        step, micro = 0, 0
+        model.train()
+        with (run_dir / "metrics.jsonl").open("a") as log, tqdm(total=total, desc="sft") as bar:
+            while step < total:
+                for indices in batches(encoded, args.batch, rng):
+                    batch = collate(encoded, indices, tokenizer.pad_token_id, dev)
+                    with torch.autocast(dev.type, dtype=dtype, enabled=dev.type == "cuda"):
+                        loss = model(**batch).loss / args.accum
+                    loss.backward()
+                    micro += 1
+                    if micro % args.accum:
+                        continue
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                    optimizer.step()
+                    scheduler.step()
+                    optimizer.zero_grad(set_to_none=True)
+                    step += 1
+                    bar.update(1)
+                    record = {"step": step, "loss": loss.item() * args.accum, "lr": scheduler.get_last_lr()[0], "elapsed_s": time.time() - started}
+                    log.write(json.dumps(record) + "\n")
+                    log.flush()
+                    if not math.isfinite(record["loss"]):
+                        raise SystemExit(f"non-finite loss at step {step}")
+                    if step >= total:
+                        break
+        model.save_pretrained(run_dir / "adapter")
+        tokenizer.save_pretrained(run_dir / "adapter")
 
     result = action_accuracy(model, tokenizer, heldout, dev, args.eval_batch)
     train_actions = Counter(r["messages"][-1]["content"] for r in train)
