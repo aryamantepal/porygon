@@ -220,6 +220,15 @@ TASK_SHOP_MENU = 0x0809AC11
 SHOP_OPTIONS = ("BUY", "SELL", "SEE YA!")
 MENU_LAST_SLOT = 2  # bytes after yes_no_cursor: sMenu.maxCursorPos
 TASK_START_MENU = 0x0806F1F1
+# The Easy Chat word editor (pret/pokefirered src/easy_chat_2.c, the profile screen the first-badge run stalled in).
+# DoEasyChatScreen sets gMain.callback2 to CB2_EasyChatScreen and runs Task_InitEasyChat, which hands over to
+# Task_RunEasyChat once the screen is drawn. Both addresses were read from the running game on a state inside the
+# editor (callback2 0x080FEC0D, the one live task 0x080FEC91), then matched to the source: the two functions sit
+# in that order with CB2_EasyChatScreen first. B opens a "Quit editing?" yes/no, which writes sMenu (the yes/no
+# cursor's bytes) as cursor, 0, 1: the last slot byte is 1, where the mart clerk's menu leaves 2.
+CB2_EASY_CHAT = 0x080FEC0D
+TASK_EASY_CHAT = 0x080FEC91
+EASY_CHAT_QUIT_LAST_SLOT = 1
 # gMain.callback2 while a full-screen menu is open (the overworld's is 0x080565B5); the trainer card's two are its
 # opening and its steady state
 CB2_SCREENS = {0x0809ADE5: "shop buy list", 0x0809FB71: "naming screen", 0x0811EBA1: "party screen", 0x08107EE1: "bag", 0x08089071: "trainer card", 0x080895B9: "trainer card", 0x0808835D: "options"}
