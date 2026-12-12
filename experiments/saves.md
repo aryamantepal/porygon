@@ -55,10 +55,10 @@ The shop-menu tests in `tests/test_firered_rom.py` use it and skip without it.
 `saves/easy_chat.state` is map 6.5 (12, 2), in the dialogue "What's your profile?", one `A` from the profile word editor. It comes from step 2990 of trial 1 of `opus-chain3-viridian-fix`, the step before the `A` that opened the editor, where that trial stalled until step 4581:
 
 ```
-python -m experiments.replay_check runs/opus-chain3-viridian-fix/trials/001/steps.jsonl --limit 2991 --save-at 2990=saves/easy_chat.state
+python -m experiments.replay_check runs/opus-chain3-viridian-fix/trials/001/steps.jsonl --state saves/start.state --limit 3002 --save-at 2990=saves/easy_chat.state
 ```
 
-The replay matched `get_progress()` at every step (adapter 9, 3,001 steps checked for the first save; a longer `--limit` gives the same result). Pass `--state saves/start.state` if the run's own relative state path does not resolve from where you run it.
+The replay matched `get_progress()` at every step (adapter 9, 3,001 steps checked). `--state` is given because the run's own state path is relative.
 
 Adapter 10 reads the editor from `gMain.callback2` (`CB2_EasyChatScreen`, 0x080FEC0D) with its run task (`Task_RunEasyChat`, 0x080FEC91) live. It reports `context: menu` with `menu.name` `easy_chat`, one option `QUIT`, `exit` 0 and `exit_keys` `["B", "UP", "A"]`: B opens "Quit editing?" with the cursor on NO, UP moves to YES, A confirms. With that prompt up the menu is `easy_chat_quit` (`YES` / `NO`, `exit` 0), read from the yes/no cursor bytes (last slot 1). The word-editor tests in `tests/test_firered_rom.py` use the state and skip without it.
 
