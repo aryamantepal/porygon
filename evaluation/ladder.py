@@ -7,7 +7,8 @@ A ladder is an ordered list of milestones. Each is a `Goal` whose success condit
 `get_progress()` exactly as a goal is (`Goal.is_met`). A trial reaches a milestone at the first logged progress
 that satisfies it, in any order, and keeps it: losing the condition later does not un-reach it. The score is the
 fraction of the ladder reached, and `auc` is the area under milestones-reached against presses over the trial's
-press budget; both run from 0 to 1. Only `config.json` and each trial's `steps.jsonl` are read, so this needs no
+press budget; both run from 0 to 1. A milestone whose progress keys the trial never logged (a log from before the
+adapter reported them) is n/a for that trial: it is left out of the trial's denominator, not counted as failed. Only `config.json` and each trial's `steps.jsonl` are read, so this needs no
 ROM and no model, works on a trial that has no `outcome.json`, and knows nothing about the game: ladders are data
 (`experiments/ladders/`). What is scored and what it does not claim: docs/ladder.md.
 """
@@ -41,8 +42,9 @@ class Spent:
 
 @dataclass(frozen=True)
 class Score:
-    fraction: float  # milestones reached / milestones in the ladder
+    fraction: float  # milestones reached / milestones observable in this trial's log
     auc: float  # area under milestones-reached vs presses over the press budget, normalized to [0, 1]
+    of: int  # the denominator: milestones whose progress keys the trial logged (the ladder's, less any n/a)
 
 
 @dataclass(frozen=True)
@@ -88,7 +90,13 @@ class Ladder:
         return _scan(self.milestones, records)[0]
 
     def score(self, trial: Trial) -> Score:
-        return _score(self.reached(trial.records), trial.max_steps)
+        reached, _, keys, _ = _scan(self.milestones, trial.records)
+        return _score(reached, trial.max_steps, self.observable(keys))
+
+    def observable(self, keys: Iterable[str]) -> tuple[str, ...]:
+        """The milestones whose every top-level progress key is in `keys`; the rest are n/a for a log that never had them."""
+        keys = set(keys)
+        return tuple(m.task_id for m in self.milestones if set(m.success) <= keys)
 
 
 def _walk(records: Iterable[Mapping[str, Any]]) -> Iterator[tuple[Spent, Mapping[str, Any] | None, int]]:
@@ -124,13 +132,18 @@ def _scan(milestones: Sequence[Goal], records: Iterable[Mapping[str, Any]]) -> t
     return first, spent, keys, failed
 
 
-def _score(reached: Mapping[str, Spent | None], max_steps: int) -> Score:
-    hits = [spent for spent in reached.values() if spent is not None]
-    fraction = len(hits) / len(reached)
+def _score(reached: Mapping[str, Spent | None], max_steps: int, observable: Iterable[str]) -> Score:
+    """Score over the `observable` milestones only. A milestone that is n/a for the trial is in neither the
+    numerator nor the denominator, so a log from before the adapter reported a key scores out of the rungs it could see."""
+    ids = tuple(observable)
+    hits = [reached[i] for i in ids if reached[i] is not None]
+    if not ids:
+        return Score(0.0, 0.0, 0)
+    fraction = len(hits) / len(ids)
     if max_steps <= 0:  # no press was allowed, so the curve is its value at reset
-        return Score(fraction, fraction)
+        return Score(fraction, fraction, len(ids))
     # A milestone first reached after p presses is on the curve for the last max_steps - p of max_steps presses.
-    return Score(fraction, sum(max(0, max_steps - spent.presses) for spent in hits) / (max_steps * len(reached)))
+    return Score(fraction, sum(max(0, max_steps - spent.presses) for spent in hits) / (max_steps * len(ids)), len(ids))
 
 
 # Reading run directories
@@ -207,7 +220,7 @@ def summarize(run: Run, ladder: Ladder) -> dict[str, Any]:
     for trial in run.trials:
         reached, spent, keys, failed = _scan(ladder.milestones, trial.records)
         seen |= keys
-        score = _score(reached, trial.max_steps)
+        score = _score(reached, trial.max_steps, ladder.observable(keys))
         trials.append(
             {
                 "trial": trial.name,
@@ -216,6 +229,7 @@ def summarize(run: Run, ladder: Ladder) -> dict[str, Any]:
                 "failed_calls": failed,  # calls that returned an error, e.g. the model server was down
                 "reached": {key: asdict(value) if value else None for key, value in reached.items()},
                 "fraction": score.fraction,
+                "of": score.of,  # milestones in the denominator: the ladder's, less any n/a for this trial
                 "auc": score.auc,
             }
         )
@@ -263,6 +277,14 @@ def _unanswered(trial: Mapping[str, Any]) -> bool:
     return trial["spent"]["calls"] > 0 and trial["failed_calls"] == trial["spent"]["calls"]
 
 
+def _score_cell(row: Mapping[str, Any], total: int) -> str:
+    """The score, with its denominator when some trial left a milestone out as n/a: `0.40 (of 5)`, or `(of 5-6)` when trials differ."""
+    sizes = sorted({t["of"] for t in row["trials"]})
+    if sizes == [total]:
+        return f"{row['score']:.2f}"
+    return f"{row['score']:.2f} (of {sizes[0] if len(sizes) == 1 else f'{sizes[0]}-{sizes[-1]}'})"
+
+
 def table(rows: Sequence[Mapping[str, Any]], ladder: Ladder, *, markdown: bool = False) -> str:
     headers = ["run", "trials", "press budget", f"reached (of {len(ladder.ids)})", *ladder.ids, "score", "auc"]
     body = []
@@ -275,12 +297,13 @@ def table(rows: Sequence[Mapping[str, Any]], ladder: Ladder, *, markdown: bool =
         for key in ladder.ids:
             first = row["first_reach"][key]
             cells.append(f"{_number(first['presses'])} ({first['trials']}/{n})" if first["observable"] else "n/a")
-        cells += ["-" if row[key] is None else f"{row[key]:.2f}" for key in ("score", "auc")]
+        cells += ["-" if row["score"] is None else _score_cell(row, len(ladder.ids)), "-" if row["auc"] is None else f"{row['auc']:.2f}"]
         body.append(cells)
     notes = [
         f"Ladder {ladder.name}. reached: milestones reached in each trial. A milestone column: median presses at first reach, "
         "over the trials that reached it (reached/trials); n/a: no trial ever logged its progress key. score: mean fraction "
-        "of the ladder reached. auc: mean area under the fraction reached vs presses, over the press budget (0 to 1)."
+        "of the ladder reached, out of the milestones a trial's log could show; a milestone n/a for a trial is left out of its "
+        "denominator, and the table then gives it, e.g. 0.40 (of 5). auc: mean area under the fraction reached vs presses, over the press budget (0 to 1)."
     ]
     if any(not t["complete"] for row in rows for t in row["trials"]):
         notes.append("Trials marked * have no outcome.json: they stopped partway and are scored from steps.jsonl.")

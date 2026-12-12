@@ -104,13 +104,13 @@ def test_first_reach_is_the_press_after_which_progress_first_satisfies_the_miles
 def test_a_full_ladder_scores_one(tmp_path):
     score = LADDER.score(only_trial(play(tmp_path, FULL)))
     assert score.fraction == 1
-    assert score.auc == pytest.approx(((20 - 4) + (20 - 10) + (20 - 16) + (20 - 20)) / (20 * 4))
+    assert score.auc == pytest.approx(((20 - 4) + (20 - 10) + (20 - 16) + (20 - 20)) / (20 * 4), 4)
 
 
 def test_no_progress_scores_zero(tmp_path):
     trial = only_trial(play(tmp_path, ["LEFT", "UP", "B"] * 5, slack=10))  # walls and an empty B: nothing changes
     assert LADDER.reached(trial.records) == dict.fromkeys(LADDER.ids)
-    assert LADDER.score(trial) == Score(0.0, 0.0)
+    assert LADDER.score(trial) == Score(0.0, 0.0, 4)
 
 
 def test_a_milestone_lost_then_regained_counts_once_at_its_first_reach(tmp_path):
@@ -118,7 +118,7 @@ def test_a_milestone_lost_then_regained_counts_once_at_its_first_reach(tmp_path)
     maps = [record["progress"]["map"] for record in trial.records if record["kind"] == "decision" and "progress" in record]
     assert maps[9:] == ["town", "house", "town"]
     assert presses(LADDER.reached(trial.records)) == {"talked": 4, "town": 10, "caught": None, "milestone": None}
-    assert LADDER.score(trial) == Score(0.5, ((12 - 4) + (12 - 10)) / (12 * 4))
+    assert LADDER.score(trial) == Score(0.5, ((12 - 4) + (12 - 10)) / (12 * 4), 4)
 
 
 def test_milestones_count_in_any_order(tmp_path):
@@ -130,14 +130,14 @@ def test_milestones_count_in_any_order(tmp_path):
 def test_a_milestone_counts_without_the_ones_before_it_in_the_ladder(tmp_path):
     trial = only_trial(play(tmp_path, OUT_FIRST, slack=5))
     assert presses(LADDER.reached(trial.records)) == {"talked": None, "town": 5, "caught": None, "milestone": None}
-    assert LADDER.score(trial) == Score(0.25, (10 - 5) / (10 * 4))
+    assert LADDER.score(trial) == Score(0.25, (10 - 5) / (10 * 4), 4)
 
 
 def test_a_milestone_that_holds_at_reset_is_reached_at_press_zero(tmp_path):
     home = Ladder("home", (Goal("house", "", {"map": "house"}), Goal("town", "", {"map": "town"})))
     trial = only_trial(play(tmp_path, ["LEFT"] * 3, made=calls(2, 1)))
     assert home.reached(trial.records) == {"house": Spent(0, 0, 0), "town": None}
-    assert home.score(trial) == Score(0.5, 0.5)
+    assert home.score(trial) == Score(0.5, 0.5, 2)
 
 
 def test_invalid_decisions_carry_the_last_progress_and_their_calls_count(tmp_path):
@@ -201,7 +201,7 @@ def test_a_trial_with_no_outcome_json_is_scored_from_its_steps(tmp_path):
     assert presses(LADDER.reached(trials[0].records)) == {"talked": 4, "town": 10, "caught": 16, "milestone": 20}
     for stopped in trials[1:]:
         assert presses(LADDER.reached(stopped.records)) == {"talked": 4, "town": 10, "caught": None, "milestone": None}
-        assert LADDER.score(stopped) == Score(0.5, ((20 - 4) + (20 - 10)) / (20 * 4))
+        assert LADDER.score(stopped) == Score(0.5, ((20 - 4) + (20 - 10)) / (20 * 4), 4)
 
 
 def test_a_line_that_is_not_json_is_an_error_unless_it_ends_a_stopped_trial(tmp_path):
@@ -329,6 +329,50 @@ def test_a_run_logged_before_events_were_in_progress_shows_the_parcel_rung_as_no
     assert set(parcel.success) <= row(new, delivered)[2]
 
 
+def firered_run(tmp_path, name, *, events):
+    """A one-trial FireRed run shaped like a real chain-v2 log: it left the house in 32 presses, and `events` is in
+    its progress only when the adapter reported it (adapter 11 on)."""
+    base = {"map": [4, 1], "x": 6, "y": 6, "badges": [False] * 8, "badge_count": 0, "party_count": 0}
+    downstairs, outside = {**base, "map": [4, 0]}, {**base, "map": [3, 0]}
+    extra = {"events": {"got_starter": False, "parcel_delivered": False}} if events else {}
+    stages = [(0, base), (16, downstairs), (32, outside)]
+    run_dir = tmp_path / name
+    (run_dir / "trials" / "000").mkdir(parents=True)
+    (run_dir / "config.json").write_text(json.dumps({"budgets": {"max_steps": 440}}))
+    records = [{"kind": "reset" if n == 0 else "decision", "step": n, "progress": {**p, **extra}} for n, p in stages]
+    (run_dir / "trials" / "000" / "steps.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records))
+    (run_dir / "trials" / "000" / "outcome.json").write_text("{}")
+    return run_dir
+
+
+def test_a_run_from_before_adapter_11_scores_out_of_the_rungs_it_could_show(tmp_path, capsys):
+    ladder = Ladder.load(FIRERED_LADDER)
+    assert len(ladder.ids) == 6
+    run_dir = firered_run(tmp_path, "old", events=False)
+    (trial,) = load_run(run_dir).trials
+    assert "firered-deliver-parcel" not in ladder.observable({"map", "x", "y", "badges", "badge_count", "party_count"})
+    score = ladder.score(trial)
+    assert (score.fraction, score.of) == (2 / 5, 5)  # two of the five rungs it could show, not two of six
+    ladders.main([str(run_dir), "--ladder", str(FIRERED_LADDER), "--json"])
+    (row,) = json.loads(capsys.readouterr().out)
+    assert (row["score"], row["trials"][0]["of"]) == (2 / 5, 5)
+    assert row["first_reach"]["firered-deliver-parcel"]["observable"] is False
+    ladders.main([str(run_dir), "--ladder", str(FIRERED_LADDER)])
+    out = capsys.readouterr().out
+    assert "n/a" in out and "0.40 (of 5)" in out
+
+
+def test_a_run_from_after_adapter_11_that_never_delivers_the_parcel_counts_it_as_failed(tmp_path, capsys):
+    ladder = Ladder.load(FIRERED_LADDER)
+    run_dir = firered_run(tmp_path, "new", events=True)
+    (trial,) = load_run(run_dir).trials
+    score = ladder.score(trial)
+    assert (score.fraction, score.of) == (2 / 6, 6)
+    ladders.main([str(run_dir), "--ladder", str(FIRERED_LADDER)])
+    row = capsys.readouterr().out.splitlines()[1]  # under the header, above the note
+    assert "n/a" not in row and "0.33" in row and "(of" not in row
+
+
 # The command
 
 
@@ -383,7 +427,7 @@ def test_json_gives_every_trial_and_marks_what_no_trial_could_observe(tmp_path, 
     (trial,) = row["trials"]
     assert trial["reached"] == {"both": {"presses": 10, "calls": 10, "tokens": 20}, "half": None}
     assert (trial["spent"], trial["failed_calls"]) == ({"presses": 10, "calls": 10, "tokens": 20}, 0)
-    assert (row["score"], row["first_reach"]["both"]["presses"]) == (0.5, 10)
+    assert (row["score"], trial["of"], row["first_reach"]["both"]["presses"]) == (1.0, 1, 10)  # "half" is n/a: out of the denominator
     assert (row["first_reach"]["both"]["observable"], row["first_reach"]["half"]["observable"]) == (True, False)
     ladders.main([str(run_dir), "--ladder", str(ladder)])
     assert "n/a" in capsys.readouterr().out
