@@ -598,6 +598,19 @@ def test_events_read_the_parcel_errand_from_the_game():
         assert env.observe().state["events"] == {"got_starter": True, "parcel_delivered": delivered}, name
 
 
+def test_the_parcel_milestone_holds_from_the_delivery_on():
+    """The ladder's `firered-deliver-parcel` reads `events` from get_progress(), so a logged trial can score it."""
+    from environments.pokemon_firered import FireRedConfig, FireRedEnv
+    from evaluation.ladder import Ladder
+
+    parcel = next(m for m in Ladder.load(Path("experiments/ladders/firered.json")).milestones if m.task_id == "firered-deliver-parcel")
+    env = FireRedEnv(FireRedConfig(Path(ROM), Path(STATE), ObservationMode.STRUCTURED))
+    expected = {"starter": False, "rival_beaten": False, "second_town": False, "parcel_delivered": True, "forest": True}
+    for name, delivered in expected.items():
+        env.load(_milestone_path(name))
+        assert parcel.is_met(env.get_progress()) is delivered, name
+
+
 def _open_the_word_editor(env):
     """`easy_chat.state` is one `A` from the profile editor (trial 1 of opus-chain3-viridian-fix, step 2990)."""
     env.load(_milestone_path("easy_chat"))

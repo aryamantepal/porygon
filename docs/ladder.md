@@ -33,7 +33,7 @@ So scoring needs no ROM and no model, and it reads any run the runner wrote, inc
 - **An invalid decision**, one with no action. Its record has no `progress`, so the last progress carries over. Its calls still count.
 - **A trial with no `outcome.json`**, one that stopped partway. It is scored from `steps.jsonl` up to where it stopped and marked `*` in the table. A half-written last line is dropped; any other line that is not a JSON object is an error.
 - **A trial whose model never answered.** If a trial made model calls and every one failed (the model server was down, say), its count is marked `!` in the table, and `failed_calls` in JSON counts them. It still counts in the score and `auc` like any trial, so a run with `!` trials measured the server more than the player.
-- **A milestone whose keys no trial ever logged.** The table shows `n/a` (`"observable": false` in JSON), and the score counts the milestone as not reached. FireRed runs from before the adapter reported `party_count` could not have registered the starter, which is different from failing to get it.
+- **A milestone whose keys no trial ever logged.** The table shows `n/a` (`"observable": false` in JSON), and the score counts the milestone as not reached. FireRed runs from before the adapter reported `party_count` could not have registered the starter, which is different from failing to get it. The same holds for `firered-deliver-parcel` on runs from before adapter 11, which logged no `events`. The score still divides by every milestone, so a pre-11 run scores out of six, not five, and is not comparable to a ladder from before the parcel rung.
 
 `evaluation/ladder.py` knows nothing about any game. A ladder is data.
 
@@ -47,9 +47,10 @@ So scoring needs no ROM and no model, and it reads any run the runner wrote, inc
 | `firered-leave-house` | `map` [3, 0] (Pallet Town) |
 | `firered-starter` | `party_count` 1 |
 | `firered-reach-route-1` | `map` [3, 19] |
+| `firered-deliver-parcel` | `events` `parcel_delivered` true (flag `FLAG_SYS_POKEDEX_GET`) |
 | `firered-first-badge` | `badge_count` 1 |
 
-`tests/test_ladder.py` checks that every milestone before the ceiling is a chain v2 level and that every key is one the adapter's `get_progress()` returns. Two steps between the starter and the badge have no milestone, because no progress field records them: winning the rival battle (progress has no battle result) and delivering Oak's parcel (no field changes when it is delivered). The map ids for Route 2 and Pewter City appear only in chain v3, and this ladder takes only chain v2's.
+`tests/test_ladder.py` checks that every milestone except the parcel and the ceiling is a chain v2 level, in chain order, and that every key is one the adapter's `get_progress()` returns. Chain v2 has no parcel level, so `firered-deliver-parcel` is the one rung that comes from an adapter event flag instead: since adapter 11 `get_progress()` carries `events` (the snapshot's `got_starter` and `parcel_delivered`), and a goal's `success` may name one key inside a mapping, as `{"events": {"parcel_delivered": true}}` does (`Goal.is_met` matches a mapping value key by key, so the ladder code still names no game). The rival battle still has no milestone, because progress has no battle result. The map ids for Route 2 and Pewter City appear only in chain v3, and this ladder takes only chain v2's.
 
 `experiments/ladders/gridworld.json` has GridWorld's four milestones (talk, town, catch, the milestone tile), for tests and for checking a player before it touches the game.
 
