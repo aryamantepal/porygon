@@ -13,7 +13,7 @@ from environments.protocol import Progress
 class Goal:
     task_id: str
     text: str
-    success: Mapping[str, Any]  # every key must equal the same key in get_progress()
+    success: Mapping[str, Any]  # every key must equal the same key in get_progress(); a mapping value matches a nested mapping key by key
 
     def __post_init__(self) -> None:
         if not self.success:
@@ -21,7 +21,20 @@ class Goal:
             raise ValueError(f"goal {self.task_id!r} names no success condition, so it would be met from the start")
 
     def is_met(self, progress: Progress) -> bool:
-        return all(key in progress and progress[key] == value for key, value in self.success.items())
+        return matches(self.success, progress)
+
+
+def matches(expected: Mapping[str, Any], actual: Mapping[str, Any]) -> bool:
+    """Every key of `expected` is in `actual` with an equal value; a mapping value is matched the same way, so it may name a subset."""
+    for key, value in expected.items():
+        if key not in actual:
+            return False
+        if isinstance(value, Mapping):
+            if not isinstance(actual[key], Mapping) or not matches(value, actual[key]):
+                return False
+        elif actual[key] != value:
+            return False
+    return True
 
 
 @dataclass(frozen=True)

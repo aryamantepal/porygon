@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from environments.protocol import Progress
-from evaluation.goals import Goal
+from evaluation.goals import Goal, matches
 
 
 @dataclass(frozen=True)
@@ -32,7 +32,7 @@ class ProgressReward:
     step_cost: float = 0.0
 
     def matched(self, progress: Progress) -> frozenset[str]:
-        return frozenset(key for key, value in self.goal.success.items() if key in progress and progress[key] == value)
+        return frozenset(key for key, value in self.goal.success.items() if matches({key: value}, progress))
 
     def __call__(self, before: Progress, after: Progress) -> RewardBreakdown:
         was, now = self.matched(before), self.matched(after)
