@@ -596,3 +596,39 @@ def test_events_read_the_parcel_errand_from_the_game():
     for name, delivered in expected.items():
         env.load(_milestone_path(name))
         assert env.observe().state["events"] == {"got_starter": True, "parcel_delivered": delivered}, name
+
+
+def _open_the_word_editor(env):
+    """`easy_chat.state` is one `A` from the profile editor (trial 1 of opus-chain3-viridian-fix, step 2990)."""
+    env.load(_milestone_path("easy_chat"))
+    assert env.observe().state["context"] == "dialogue"
+    state = env.step(Press("A")).observation.state
+    for _ in range(8):
+        if state["context"] == "menu":
+            return state
+        state = env.step(Press("WAIT")).observation.state
+    raise AssertionError("the word editor never showed as a menu")
+
+
+def test_the_word_editor_is_a_menu_whose_exit_is_b_up_a(env):
+    """The editor read as busy, so the harness only waited (the Easy Chat stall); its quit is B, then UP to YES, then A."""
+    state = _open_the_word_editor(env)
+    assert state["menu"] == {"name": "easy_chat", "prompt": "The word editor (a phrase-writing screen)", "options": ["QUIT"], "cursor": 0, "exit": 0, "exit_keys": ["B", "UP", "A"]}
+    state = env.step(Press("B")).observation.state
+    for _ in range(3):
+        state = env.step(Press("WAIT")).observation.state
+    assert state["menu"] == {"name": "easy_chat_quit", "prompt": "Quit the word editor?", "options": ["YES", "NO"], "cursor": 1, "exit": 0}
+    assert env.step(Press("UP")).observation.state["menu"]["cursor"] == 0
+    env.step(Press("A"))
+    for _ in range(12):
+        state = env.step(Press("WAIT")).observation.state
+    assert state["context"] != "menu" and "menu" not in state and state["map"] == "6.5"
+
+
+def test_the_word_editor_exit_presses_leave_it_in_three_taps(env):
+    _open_the_word_editor(env)
+    for key in ("B", "UP", "A"):
+        state = env.step(Press(key)).observation.state
+    for _ in range(12):
+        state = env.step(Press("WAIT")).observation.state
+    assert "menu" not in state
