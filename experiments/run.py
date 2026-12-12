@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from agents.controls import CONTROLS, make_control
 from agents.examples import Examples
 from agents.knowledge import DEFAULT_CHARS, DEFAULT_NODES, Knowledge
 from agents.models import ChatModel, ClaudeCodeChat, CodexCliChat, OllamaChat
@@ -41,6 +42,8 @@ def make_environment(spec: dict[str, Any]) -> Environment:
 
 
 def make_model(spec: dict[str, Any]) -> ChatModel:
+    if spec.get("provider") in CONTROLS:  # a no-model control stands where the model would (agents/controls.py)
+        return make_control(spec)
     if spec.get("provider", "ollama") == "ollama":
         options = {key: spec[key] for key in ("host", "temperature", "max_tokens", "seed", "context_length") if key in spec}
         return OllamaChat(spec["id"], **options)
@@ -319,6 +322,7 @@ def run_config(spec: dict[str, Any], config_file: Path, player, hashes: dict[str
         "files": hashes,
         "environment": spec["environment"],
         "model": spec["model"],
+        **({"control": player.control.describe()} if getattr(player, "control", None) else {}),
         "agent_config": spec["agent"],
         "scaffolding": scaffolding(spec, player),
     }

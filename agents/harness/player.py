@@ -95,6 +95,7 @@ from agents.harness import prompts, tools
 from agents.harness.memory import Journal, KnowledgeGraph
 from agents.harness.specialists import Handled, Specialists
 from agents.harness.stuck import RUNGS, HandlerCycles, StuckLadder, signature
+from agents.controls import Control, option_choices, planner_choices
 from agents.models import ChatModel, Message, ModelCall
 from agents.protocol import Decision, Review, TrialOutcome
 from agents.retrieval import MemoryParams, Policy, trace_event
@@ -105,6 +106,7 @@ from environments.protocol import Action, Observation
 class _Turn:
     calls: list[ModelCall] = field(default_factory=list)
     events: list[dict[str, Any]] = field(default_factory=list)
+    picks: int = 0  # decisions a no-model control made; they cost no model call but still count toward the per-decision cap
 
 
 class CrystalHarness:
@@ -132,6 +134,9 @@ class CrystalHarness:
         handler_cycle_limit: int = 3,
     ) -> None:
         self.model = model
+        self.control = model if isinstance(model, Control) else None  # a no-model control (agents/controls.py) in the model's place
+        if self.control and (plan or explain_replan or summarize_dialogue):
+            raise ValueError("a no-model control cannot summarize dialogue, plan, or explain-and-replan: those are model calls")
         self._example_replies = examples.tool_calls_text() if examples else ""
         self.utility_retrieval, self.memory_decay = utility_retrieval, memory_decay
         self.policy = Policy(utility=utility_retrieval, decay=memory_decay, params=memory_params)
@@ -145,7 +150,7 @@ class CrystalHarness:
         self.max_calls_per_decision = max_calls_per_decision
         self.busy_wait_limit = busy_wait_limit
         self.handler_cycle_limit = handler_cycle_limit  # 0 turns the hand-back off
-        self._specialists = Specialists(model, busy_wait_limit=busy_wait_limit)
+        self._specialists = Specialists(model, busy_wait_limit=busy_wait_limit, control=self.control)
         self._trial = -1
         self._reset_trial("")
 
@@ -231,7 +236,7 @@ class CrystalHarness:
         if state:
             self._stats["maps"].add(state.get("map"))
             self._watch_events(state, turn)
-        while len(turn.calls) < self.max_calls_per_decision:
+        while len(turn.calls) + turn.picks < self.max_calls_per_decision:
             if self._running is not None:
                 running = self._running
                 action = self._advance(observation, turn)
@@ -246,7 +251,7 @@ class CrystalHarness:
             if self._handback is not None:
                 self._plan(observation, keys, legal_actions, turn)
             elif context == "battle" and state.get("battle"):
-                self._use(self._specialists.battle(state, keys, self._battle_goal), turn)
+                self._use(self._specialists.battle(state, keys, self._battle_goal, goal_text=self._goal), turn)
             elif context == "dialogue":
                 self._read_dialogue(state, keys, turn)
             elif context == "menu" and state.get("menu"):
@@ -370,6 +375,13 @@ class CrystalHarness:
             turn.events.append({"type": "menu", "prompt": menu.get("prompt", ""), "choice": exit_, "why": "this menu came back here after a choice from it; took its exit option"})
             self._start("menu", "choose", {"option": exit_}, tools.pick_option(menu.get("cursor", 0), exit_, keys), state)
             return
+        if self.control:
+            index = self.control.pick(self._goal, option_choices(options)) if options else 0
+            turn.events.append({"type": "menu", "prompt": menu.get("prompt", ""), "choice": index, "why": f"{self.control.name} control"})
+            if exit_ is not None and index != exit_:
+                self._menu_choices.add(asked)
+            self._start("menu", "choose", {"option": index}, tools.pick_option(menu.get("cursor", 0), index, keys), state)
+            return
         call = self.model.chat(
             [Message("user", prompts.MENU.format(prompt=menu.get("prompt", ""), options=json.dumps(options), intention=self._intention or self._goal))],
             think=False,
@@ -409,12 +421,18 @@ class CrystalHarness:
             system += "\n\n" + prompts.EXAMPLE_REPLIES.format(replies=self._example_replies)
         if self.plan:
             system += "\n\n" + prompts.PLAN_ADDENDUM.format(max_steps=planning.MAX_PLAN_STEPS, fields=", ".join(planning.EXPECT_FIELDS))
-        call = self.model.chat(
-            [Message("system", system), Message("user", self._planner_input(snapshot, state, rung, turn), images)],
-            think=RUNGS[rung] == "deep_think",
-        )
-        turn.calls.append(call)
-        reply = first_json_object(call.output)
+        if self.control:
+            offered = planner_choices(state, [a.key for a in legal_actions], [n for n in names if n != "note"])
+            call = None
+            turn.picks += 1
+            reply = dict(offered[self.control.pick(self._goal, [c for c, _ in offered])][1], why=f"{self.control.name} control")
+        else:
+            call = self.model.chat(
+                [Message("system", system), Message("user", self._planner_input(snapshot, state, rung, turn), images)],
+                think=RUNGS[rung] == "deep_think",
+            )
+            turn.calls.append(call)
+            reply = first_json_object(call.output)
         if self.plan and isinstance(reply, dict) and "plan" in reply:
             self._accept_plan(reply, call, names, rung, turn)
             return
@@ -432,7 +450,7 @@ class CrystalHarness:
         if reply.get("battle_goal") in ("defeat", "catch", "flee"):
             self._battle_goal = reply["battle_goal"]
         event = {"type": "plan", "rung": RUNGS[rung], "tool": tool, "args": args, "why": why, "intention": self._intention, "battle_goal": self._battle_goal}
-        if call.thinking:
+        if call and call.thinking:
             event["thinking"] = call.thinking
         turn.events.append(event)
         if self.stuck_ladder and self._ladder.is_repeat_failure(state, tool, args):

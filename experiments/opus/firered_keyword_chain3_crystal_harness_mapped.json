@@ -1,0 +1,118 @@
+{
+  "environment": {
+    "name": "firered",
+    "rom": "roms/firered.gba",
+    "state": "saves/start.state",
+    "mode": "structured",
+    "door_kinds": true
+  },
+  "agent": {
+    "name": "crystal_harness",
+    "summarize_dialogue": false,
+    "stuck_ladder": true,
+    "backbone": "experiments/knowledge/firered_claude_mapped.json"
+  },
+  "model": {
+    "provider": "keyword",
+    "id": "keyword",
+    "seed": 0
+  },
+  "goal": {
+    "task_id": "firered-first-badge-chain",
+    "chain": [
+      {
+        "task_id": "firered-downstairs",
+        "text": "Leave your bedroom by going down the stairs.",
+        "success": {
+          "map": [
+            4,
+            0
+          ]
+        },
+        "max_steps": 60
+      },
+      {
+        "task_id": "firered-leave-house",
+        "text": "Leave the house and step outside.",
+        "success": {
+          "map": [
+            3,
+            0
+          ]
+        },
+        "max_steps": 60,
+        "note": "Pallet Town; read from get_progress() two steps south of saves/route1.state."
+      },
+      {
+        "task_id": "firered-starter",
+        "text": "Get your first Pokémon.",
+        "success": {
+          "party_count": 1
+        },
+        "max_steps": 400,
+        "note": "party_count from get_progress(): 0 on saves/start.state, 1 on saves/battle.state (Oak's lab)."
+      },
+      {
+        "task_id": "firered-reach-route-1",
+        "text": "Follow the road north out of town to the first route.",
+        "success": {
+          "map": [
+            3,
+            19
+          ]
+        },
+        "max_steps": 1200,
+        "note": "Route 1; read from get_progress() on saves/route1.state. Budget 1200, about 3x the 413 steps the play run took for this level (226 of them in the rival battle). Matches PR #74."
+      },
+      {
+        "task_id": "firered-deliver-parcel",
+        "text": "Fetch the parcel from the shop in the next town north, deliver it to the professor, then take the road north out of that town.",
+        "success": {
+          "map": [
+            3,
+            20
+          ]
+        },
+        "max_steps": 5100,
+        "note": "Route 2 (the north road out of Viridian City); read from get_progress() at step 2745 of runs/claude-play/main/trajectory.jsonl. No get_progress() field changes when the parcel is delivered (steps 1924-2136), so the level is judged one map later: the guard turned Claude back from this road 20 times before the delivery (steps 1274-1591) and let it through after. Budget about 3x the steps of the play run, not counting its two stuck stretches."
+      },
+      {
+        "task_id": "firered-reach-third-town",
+        "text": "Go north through the forest to the next town.",
+        "success": {
+          "map": [
+            3,
+            2
+          ]
+        },
+        "max_steps": 6600,
+        "note": "Pewter City; read from get_progress() at step 8334 of runs/claude-play/main/trajectory.jsonl. Budget about 3x the steps of the play run, not counting its two stuck stretches."
+      },
+      {
+        "task_id": "firered-first-badge",
+        "text": "Win the badge from the leader of this town's gym.",
+        "success": {
+          "badges": [
+            true,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        "max_steps": 4200,
+        "note": "badges from get_progress(), all false on saves/start.state and the first true from step 9711 of runs/claude-play/main/trajectory.jsonl. Budget about 3x the 1377 steps Claude took (8334-9711)."
+      }
+    ]
+  },
+  "budgets": {
+    "max_steps": 17620,
+    "max_decisions": 35240,
+    "max_model_calls": 4000,
+    "max_error_streak": 5
+  },
+  "trials": 10
+}
