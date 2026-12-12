@@ -44,6 +44,7 @@ class Symbols:
     battle_text: int  # gDisplayedStringBattle, EWRAM: the last text the battle printed (found by searching for "Wild X appeared!")
     tasks: int  # gTasks, IWRAM: 16 tasks of 0x28 bytes; the game's own menus and prompts each run one
     main_callback2: int  # gMain.callback2: the screen's per-frame callback (the overworld's, or a full-screen menu's)
+    easy_chat_screen: int  # sEasyChatScreen, EWRAM: pointer to the word editor's state struct (null outside the editor)
     yes_no_cursor: int  # the menu cursor (sMenu's) while a yes/no prompt is up: 0 YES, 1 NO
     main_callback1: int  # gMain.callback1 (the game's main struct sits at 0x030030F0; main_flags is inside it)
     battle_main_func: int  # gBattleMainFunc: the battle's current phase; found by watching it change from the first frame of a battle
@@ -220,6 +221,21 @@ TASK_SHOP_MENU = 0x0809AC11
 SHOP_OPTIONS = ("BUY", "SELL", "SEE YA!")
 MENU_LAST_SLOT = 2  # bytes after yes_no_cursor: sMenu.maxCursorPos
 TASK_START_MENU = 0x0806F1F1
+# The Easy Chat word editor (pret/pokefirered src/easy_chat_2.c, the profile screen the first-badge run stalled in).
+# DoEasyChatScreen sets gMain.callback2 to CB2_EasyChatScreen and runs Task_InitEasyChat, which hands over to
+# Task_RunEasyChat once the screen is drawn. Both addresses were read from the running game on a state inside the
+# editor (callback2 0x080FEC0D, the one live task 0x080FEC91), then matched to the source: the two functions sit
+# in that order with CB2_EasyChatScreen first.
+CB2_EASY_CHAT = 0x080FEC0D
+TASK_EASY_CHAT = 0x080FEC91
+# The prompts are told apart by the editor's own state, not by the yes/no cursor: sMenu keeps its last values after
+# a prompt closes, so its bytes read as a prompt long after. The editor's screen struct (the pointer at
+# easy_chat_screen) has a byte at EASY_CHAT_PROMPT_STATE that is 0 while editing, 0/2/3 in the word pickers, and,
+# measured on the ROM by diffing the editor against each prompt: 4 with "Quit editing?" up (B) and 6 with "Your
+# profile is as shown. Okay?" up (START); it returns to 0 when the prompt closes. Both are yes/no with YES at slot 0.
+EASY_CHAT_PROMPT_STATE = 0x14
+EASY_CHAT_QUIT_STATE = 4
+EASY_CHAT_CONFIRM_STATE = 6
 # gMain.callback2 while a full-screen menu is open (the overworld's is 0x080565B5); the trainer card's two are its
 # opening and its steady state
 CB2_SCREENS = {0x0809ADE5: "shop buy list", 0x0809FB71: "naming screen", 0x0811EBA1: "party screen", 0x08107EE1: "bag", 0x08089071: "trainer card", 0x080895B9: "trainer card", 0x0808835D: "options"}
@@ -281,6 +297,7 @@ TABLES: dict[tuple[str, int], Symbols] = {
         battle_text=0x0202298C,
         tasks=0x03005090,
         main_callback2=0x030030F4,
+        easy_chat_screen=0x02003204,
         yes_no_cursor=0x0203ADE6,
         main_callback1=0x030030F0,
         battle_main_func=0x03004F84,
