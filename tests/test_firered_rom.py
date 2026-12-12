@@ -619,6 +619,14 @@ def test_the_word_editor_is_a_menu_whose_exit_is_b_up_a(env):
         state = env.step(Press("WAIT")).observation.state
     assert state["menu"] == {"name": "easy_chat_quit", "prompt": "Quit the word editor?", "options": ["YES", "NO"], "cursor": 1, "exit": 0}
     assert env.step(Press("UP")).observation.state["menu"]["cursor"] == 0
+    state = env.step(Press("B")).observation.state
+    for _ in range(3):
+        state = env.step(Press("WAIT")).observation.state
+    assert state["menu"]["name"] == "easy_chat", "the yes/no bytes outlive the prompt; the editor must not read as still asking"
+    env.step(Press("B"))
+    for _ in range(3):
+        env.step(Press("WAIT"))
+    env.step(Press("UP"))
     env.step(Press("A"))
     for _ in range(12):
         state = env.step(Press("WAIT")).observation.state
@@ -632,3 +640,13 @@ def test_the_word_editor_exit_presses_leave_it_in_three_taps(env):
     for _ in range(12):
         state = env.step(Press("WAIT")).observation.state
     assert "menu" not in state
+
+
+def test_the_word_editor_is_not_a_quit_prompt_on_a_stale_yes_no_byte(env):
+    """With the yes/no bytes left at (cursor, 0, 1) by an earlier prompt, the editor with no prompt of its own is still `easy_chat`."""
+    _open_the_word_editor(env)
+    cursor = env._symbols.yes_no_cursor
+    for offset, value in enumerate((1, 0, 1)):
+        env._emulator._core.memory.u8[cursor + offset] = value
+    assert env._emulator.read(cursor, 3) == bytes([1, 0, 1])
+    assert env.observe().state["menu"]["name"] == "easy_chat"
