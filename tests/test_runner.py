@@ -279,3 +279,14 @@ def test_call_free_decisions_do_not_reset_the_error_streak(tmp_path):
     assert results[0].reason == "model_unavailable"
     with pytest.raises(ValueError):
         Budgets(max_steps=5, max_error_streak=0)
+
+
+def test_a_goal_can_name_one_key_of_a_nested_progress_mapping():
+    from evaluation.reward import ProgressReward
+
+    goal = Goal("parcel", "Deliver it.", {"events": {"parcel_delivered": True}})
+    before, after = {"events": {"got_starter": True, "parcel_delivered": False}}, {"events": {"got_starter": True, "parcel_delivered": True}}
+    assert not goal.is_met(before) and goal.is_met(after)
+    assert not goal.is_met({}) and not goal.is_met({"events": True}) and not goal.is_met({"events": {"got_starter": True}})
+    scored = ProgressReward(goal)(before, after)  # the reward sees the nested key as one gained key, as it does a flat one
+    assert (scored.gained, scored.lost, scored.goal_met) == (("events",), (), True)

@@ -1,6 +1,6 @@
 {
   "ladder": "firered",
-  "note": "The chain v2 levels' success conditions (experiments/firered_7b_chain2_*.json), in chain order, with the first badge as the ceiling. Keys are FireRed get_progress() fields. Nothing here is a new map id.",
+  "note": "The chain v2 levels' success conditions (experiments/firered_7b_chain2_*.json), in chain order, then the parcel delivery (an event flag), with the first badge as the ceiling. Keys are FireRed get_progress() fields. Nothing here is a new map id.",
   "milestones": [
     {
       "id": "firered-downstairs",
@@ -25,6 +25,12 @@
       "text": "Follow the road north out of town to the first route.",
       "success": {"map": [3, 19]},
       "note": "Chain v2 level firered-reach-route-1: Route 1, read from get_progress() on saves/route1.state."
+    },
+    {
+      "id": "firered-deliver-parcel",
+      "text": "Deliver the parcel to the professor.",
+      "success": {"events": {"parcel_delivered": true}},
+      "note": "Flag 0x829 (FLAG_SYS_POKEDEX_GET), set in ReceiveDexScene (pret/pokefirered); adapter 11 puts the adapter's event flags in get_progress(). False on saves/starter, rival_beaten and second_town, true on parcel_delivered and forest."
     },
     {
       "id": "firered-first-badge",

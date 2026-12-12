@@ -279,16 +279,21 @@ def test_the_gridworld_ladder_names_gridworld_progress_keys_and_none_holds_at_re
         assert not milestone.is_met(progress)
 
 
-def test_the_firered_ladder_is_the_chain_v2_levels_then_the_first_badge():
-    """No invented ids: every milestone but the ceiling is a chain v2 level's condition, in chain order, and every chain
-    v2 config has the same levels."""
+def test_the_firered_ladder_is_the_chain_v2_levels_then_the_parcel_then_the_first_badge():
+    """No invented ids: every milestone but the parcel and the ceiling is a chain v2 level's condition, in chain order,
+    and every chain v2 config has the same levels. Chain v2 has no parcel level, so the parcel rung is the one milestone
+    that comes from an adapter event flag instead, placed where chain v3 puts the errand: after Route 1, before the badge."""
     ladder = Ladder.load(FIRERED_LADDER)
     chains = {
         json.dumps([[level.goal.task_id, dict(level.goal.success)] for level in Chain.from_dict(json.loads(path.read_text())["goal"]).levels])
         for path in sorted((ROOT / "experiments").glob("firered_7b_chain2_*.json"))
     }
     assert len(chains) == 1
-    assert [[m.task_id, dict(m.success)] for m in ladder.milestones] == [*json.loads(chains.pop()), ["firered-first-badge", {"badge_count": 1}]]
+    assert [[m.task_id, dict(m.success)] for m in ladder.milestones] == [
+        *json.loads(chains.pop()),
+        ["firered-deliver-parcel", {"events": {"parcel_delivered": True}}],
+        ["firered-first-badge", {"badge_count": 1}],
+    ]
 
 
 def test_the_firered_ladder_names_only_keys_the_adapter_reports(tmp_path):
@@ -297,8 +302,31 @@ def test_the_firered_ladder_names_only_keys_the_adapter_reports(tmp_path):
     env = FireRedEnv(config, make_emulator=lambda _: FakeGBA(Path("unused.gba")))
     env.save(state)
     env.reset()
-    keys = set(env.get_progress())
-    assert all(set(milestone.success) <= keys for milestone in Ladder.load(FIRERED_LADDER).milestones)
+    progress = env.get_progress()
+
+    def reported(success, available):
+        return all(key in available and (not isinstance(value, dict) or reported(value, available[key])) for key, value in success.items())
+
+    assert all(reported(milestone.success, progress) for milestone in Ladder.load(FIRERED_LADDER).milestones)
+
+
+def test_a_run_logged_before_events_were_in_progress_shows_the_parcel_rung_as_not_observable(tmp_path, capsys):
+    old = {"map": [3, 0], "x": 1, "y": 1, "badges": [False] * 8, "badge_count": 0, "party_count": 1}
+    new = {**old, "events": {"got_starter": True, "parcel_delivered": False}}
+    delivered = {**old, "events": {"got_starter": True, "parcel_delivered": True}}
+    ladder = Ladder.load(FIRERED_LADDER)
+    parcel = next(m for m in ladder.milestones if m.task_id == "firered-deliver-parcel")
+    assert not parcel.is_met(old) and not parcel.is_met(new) and parcel.is_met(delivered)
+
+    def row(*progress):
+        records = [{"kind": "reset", "step": 0, "progress": progress[0]}]
+        records += [{"kind": "decision", "step": n, "progress": p, "calls": [], "decision": {}} for n, p in enumerate(progress[1:], 1)]
+        trial = Trial(records, max_steps=10)
+        return ladders._scan(ladder.milestones, trial.records)
+
+    reached, _, keys, _ = row(old, old)
+    assert "events" not in keys and reached["firered-deliver-parcel"] is None
+    assert set(parcel.success) <= row(new, delivered)[2]
 
 
 # The command

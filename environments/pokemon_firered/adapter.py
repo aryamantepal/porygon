@@ -22,7 +22,7 @@ WAIT = "WAIT"  # no button: let the game run for one tap's worth of frames
 
 # Which snapshot the adapter produces. Bump it with every change to what `observe()` reports or
 # to what a step does, and record it with each run, so results from before and after can be told apart.
-ADAPTER_VERSION = 10
+ADAPTER_VERSION = 11
 
 
 @dataclass(frozen=True)
@@ -100,6 +100,7 @@ class FireRedEnv:
             "badges": badges,
             "badge_count": sum(badges),
             "party_count": min(self._read_u8(self._symbols.player_party_count), sym.PARTY_SIZE),
+            "events": self._events(),
         }
 
     def legal_actions(self) -> Sequence[Action]:
