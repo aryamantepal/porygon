@@ -329,15 +329,24 @@ class FireRedEnv:
         """The word editor takes input: its screen callback is set and its run task (not the init task) is live."""
         return self._read_u32(self._symbols.main_callback2) == sym.CB2_EASY_CHAT and self._task_running(sym.TASK_EASY_CHAT)
 
+    def _easy_chat_prompt_state(self) -> int:
+        """The editor's own state byte; read through its screen struct, so it cannot outlive the editor."""
+        screen = self._read_u32(self._symbols.easy_chat_screen)
+        if not 0x02000000 <= screen < 0x02040000 - sym.EASY_CHAT_PROMPT_STATE:
+            return 0
+        return self._read_u8(screen + sym.EASY_CHAT_PROMPT_STATE)
+
     def _easy_chat_menu(self) -> dict[str, Any]:
         """The editor itself leaves through B, which asks "Quit editing?"; UP moves the cursor from NO to YES, A confirms.
 
-        With that prompt up, the editor is a yes/no whose YES is the way out. Without it, the one option is to quit,
-        and `exit_keys` are the presses that do it from here.
+        With a prompt up, the editor is a yes/no whose YES is the way out. Without it, the one option is to quit,
+        and `exit_keys` are the presses that do it from here. Whether a prompt is up comes from the editor's state, never
+        from the yes/no cursor bytes, which keep the last prompt's values after it is gone.
         """
-        if self._read_u8(self._symbols.yes_no_cursor + sym.MENU_LAST_SLOT) == sym.EASY_CHAT_QUIT_LAST_SLOT:
-            cursor = self._read_u8(self._symbols.yes_no_cursor)
-            return {"name": "easy_chat_quit", "prompt": "Quit the word editor?", "options": ["YES", "NO"], "cursor": cursor, "exit": 0}
+        state = self._easy_chat_prompt_state()
+        if state in (sym.EASY_CHAT_QUIT_STATE, sym.EASY_CHAT_CONFIRM_STATE):
+            name, prompt = ("easy_chat_quit", "Quit the word editor?") if state == sym.EASY_CHAT_QUIT_STATE else ("easy_chat_confirm", "Keep the phrase as shown?")
+            return {"name": name, "prompt": prompt, "options": ["YES", "NO"], "cursor": self._read_u8(self._symbols.yes_no_cursor), "exit": 0}
         return {"name": "easy_chat", "prompt": "The word editor (a phrase-writing screen)", "options": ["QUIT"], "cursor": 0, "exit": 0, "exit_keys": ["B", "UP", "A"]}
 
     def _menu(self) -> dict[str, Any]:

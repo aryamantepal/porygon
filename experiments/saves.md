@@ -60,7 +60,7 @@ python -m experiments.replay_check runs/opus-chain3-viridian-fix/trials/001/step
 
 The replay matched `get_progress()` at every step (adapter 9, 3,001 steps checked). `--state` is given because the run's own state path is relative.
 
-Adapter 10 reads the editor from `gMain.callback2` (`CB2_EasyChatScreen`, 0x080FEC0D) with its run task (`Task_RunEasyChat`, 0x080FEC91) live. It reports `context: menu` with `menu.name` `easy_chat`, one option `QUIT`, `exit` 0 and `exit_keys` `["B", "UP", "A"]`: B opens "Quit editing?" with the cursor on NO, UP moves to YES, A confirms. With that prompt up the menu is `easy_chat_quit` (`YES` / `NO`, `exit` 0), read from the yes/no cursor bytes (last slot 1). The word-editor tests in `tests/test_firered_rom.py` use the state and skip without it.
+Adapter 10 reads the editor from `gMain.callback2` (`CB2_EasyChatScreen`, 0x080FEC0D) with its run task (`Task_RunEasyChat`, 0x080FEC91) live. It reports `context: menu` with `menu.name` `easy_chat`, one option `QUIT`, `exit` 0 and `exit_keys` `["B", "UP", "A"]`: B opens "Quit editing?" with the cursor on NO, UP moves to YES, A confirms. With a prompt up the menu is `easy_chat_quit` ("Quit editing?", `YES` / `NO`, `exit` 0) or `easy_chat_confirm` ("Your profile is as shown. Okay?", opened by START). Which one comes from a byte in the editor's own screen struct (the `sEasyChatScreen` pointer at 0x02003204, offset 0x14: 0 editing, 4 quit, 6 confirm), not from the yes/no cursor bytes, which keep the last prompt's values after it closes. The word-editor tests in `tests/test_firered_rom.py` use the state and skip without it.
 
 Adapter 11 adds `events` to `get_progress()` (see above) and changes nothing else: no state or replay differs.
 
