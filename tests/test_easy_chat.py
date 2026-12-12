@@ -8,9 +8,15 @@ prompt as a yes/no whose YES leaves. `Editor` plays those screens with no model 
 
 from __future__ import annotations
 
+import struct
+from pathlib import Path
+
 from agents.harness import CrystalHarness
 from agents.models import ScriptedModel
+from environments.pokemon_firered import FireRedConfig, FireRedEnv
+from environments.pokemon_firered import symbols as sym
 from environments.protocol import Observation, ObservationMode, Press
+from tests.fake_gba import SYMBOLS, FakeGBA
 
 LEGAL = [Press(k) for k in ("UP", "DOWN", "LEFT", "RIGHT", "A", "B", "WAIT")]
 CONTROLS = {"up": "UP", "down": "DOWN", "left": "LEFT", "right": "RIGHT", "confirm": "A", "cancel": "B", "wait": "WAIT"}
@@ -77,3 +83,49 @@ def test_the_harness_finishes_a_quit_prompt_already_open():
     decisions, _ = leave(env)
     assert env.screen == "left"
     assert [d.action.key for d in decisions] == ["UP", "A"]
+
+
+SCREEN = 0x02006DAC  # where the fake lays out the editor's screen struct
+
+
+def editor_memory(prompt_state: int = 0, yes_no: tuple[int, int, int] = (0, 0, 0)) -> FakeGBA:
+    """Memory with the word editor open: its callback, its run task, its screen struct, and the yes/no cursor bytes."""
+    fake = FakeGBA(Path("unused.gba"))
+    fake.poke(SYMBOLS.main_callback2, struct.pack("<I", sym.CB2_EASY_CHAT))
+    task = bytearray(sym.TASK_SIZE)
+    struct.pack_into("<I", task, 0, sym.TASK_EASY_CHAT)
+    task[sym.TASK_ACTIVE] = 1
+    fake.poke(SYMBOLS.tasks, bytes(task))
+    fake.poke(SYMBOLS.easy_chat_screen, struct.pack("<I", SCREEN))
+    fake.poke(SCREEN + sym.EASY_CHAT_PROMPT_STATE, bytes([prompt_state]))
+    fake.poke(SYMBOLS.yes_no_cursor, bytes(yes_no))
+    return fake
+
+
+def menu_of(fake: FakeGBA, tmp_path: Path) -> dict:
+    state = tmp_path / "start.state"
+    env = FireRedEnv(FireRedConfig(rom_path=Path("unused.gba"), initial_state=state, mode=ObservationMode.STRUCTURED), make_emulator=lambda _: fake)
+    env.save(state)
+    snapshot = env.observe().state
+    assert snapshot["context"] == "menu"
+    return snapshot["menu"]
+
+
+def test_a_yes_no_byte_left_by_an_earlier_prompt_does_not_make_a_quit_prompt(tmp_path):
+    """sMenu keeps the last prompt's bytes (cursor, 0, 1) after it closes; the editor with no prompt of its own is not a quit prompt."""
+    menu = menu_of(editor_memory(prompt_state=0, yes_no=(1, 0, 1)), tmp_path)
+    assert menu["name"] == "easy_chat"
+    assert menu["exit_keys"] == ["B", "UP", "A"]
+
+
+def test_the_editors_own_state_says_which_prompt_is_up(tmp_path):
+    quit_menu = menu_of(editor_memory(prompt_state=sym.EASY_CHAT_QUIT_STATE, yes_no=(1, 0, 1)), tmp_path)
+    assert quit_menu == {"name": "easy_chat_quit", "prompt": "Quit the word editor?", "options": ["YES", "NO"], "cursor": 1, "exit": 0}
+    confirm = menu_of(editor_memory(prompt_state=sym.EASY_CHAT_CONFIRM_STATE, yes_no=(0, 0, 1)), tmp_path)
+    assert confirm["name"] == "easy_chat_confirm" and confirm["cursor"] == 0 and confirm["exit"] == 0
+
+
+def test_a_null_screen_pointer_reads_as_no_prompt(tmp_path):
+    fake = editor_memory(prompt_state=sym.EASY_CHAT_QUIT_STATE, yes_no=(1, 0, 1))
+    fake.poke(SYMBOLS.easy_chat_screen, struct.pack("<I", 0))
+    assert menu_of(fake, tmp_path)["name"] == "easy_chat"
