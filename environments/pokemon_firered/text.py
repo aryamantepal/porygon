@@ -29,12 +29,6 @@ def decode(raw: bytes) -> str:
     return "".join(out)
 
 
-def ends_in_prompt(raw: bytes) -> bool:
-    """Whether a string's last character is a scroll or new-page prompt, which waits for a press."""
-    end = raw.find(bytes([END]))
-    return end > 0 and raw[end - 1] in (0xFA, 0xFB)
-
-
 LINE_BREAK, SCROLL, NEW_PAGE = 0xFE, 0xFA, 0xFB
 
 

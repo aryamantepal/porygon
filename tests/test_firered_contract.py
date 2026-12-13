@@ -192,12 +192,11 @@ def test_edge_tile_picks_the_walkable_tile_nearest_the_middle():
     assert _edge_tile(["#.", "..", "#."], "east") == (1, 1)
 
 
-def test_text_decoding_skips_control_codes_and_spots_a_closing_prompt():
-    from environments.pokemon_firered.text import decode, ends_in_prompt
+def test_text_decoding_skips_control_codes():
+    from environments.pokemon_firered.text import decode
 
     raw = bytes([0xFC, 0x02, 0x02, 0xC1, 0xBF, 0xFC, 0x01, 0x0B, 0xAB, 0xFB, 0xFF, 0xAB, 0xFF])
     assert decode(raw) == "GE! "  # colour codes are not characters; the prompt reads as a space
-    assert ends_in_prompt(raw) and not ends_in_prompt(bytes([0xC1, 0xFF, 0xFB]))
 
 
 def test_a_text_box_shows_two_lines_and_a_scroll_keeps_the_line_above():
