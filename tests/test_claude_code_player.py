@@ -143,3 +143,24 @@ def test_chain3_config_builds_the_player():
     player = make_player(spec["agent"], make_model(spec["model"]))
     assert (player.name, player.model, player.max_cost_usd) == ("claude_code", "opus", 10.0)
     player._server.close()
+
+
+def test_each_trial_starts_a_fresh_session_with_no_notes(tmp_path, monkeypatch):
+    # Trial 0 writes notes, then plays; trial 1 reads its notes first and must find none.
+    sessions = [{"steps": [["notes_write", "person is down and right"], *TO_THE_PERSON]}, {"steps": [["notes_read"], *TO_THE_PERSON]}]
+    stub = tmp_path / "stub"
+    stub.mkdir()
+    (stub / "script.json").write_text(json.dumps(sessions))
+    monkeypatch.setenv("FAKE_CLAUDE_DIR", str(stub))
+    env = GridWorld()
+    player = ClaudeCodePlayer(notes_path=tmp_path / "notes.md", command=[sys.executable, str(FAKE)], read_progress=env.get_progress)
+    results = run(run_dir=tmp_path / "run", env=env, player=player, goal=TALK, budgets=Budgets(max_steps=50), trials=2)
+    assert [(r.success, r.steps) for r in results] == [(True, 3), (True, 3)]
+    assert [r["text"] for r in replies(stub) if r["session"] == 2][0] == "(no notes yet)"
+    assert (tmp_path / "notes.trial-000.md").read_text() == "person is down and right"  # kept with its trial, not deleted
+
+
+def test_an_earlier_runs_notes_are_refused(tmp_path):
+    (tmp_path / "notes.md").write_text("from last night")
+    with pytest.raises(FileExistsError):
+        ClaudeCodePlayer(notes_path=tmp_path / "notes.md")
