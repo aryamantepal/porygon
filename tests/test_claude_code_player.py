@@ -143,3 +143,14 @@ def test_chain3_config_builds_the_player():
     player = make_player(spec["agent"], make_model(spec["model"]))
     assert (player.name, player.model, player.max_cost_usd) == ("claude_code", "opus", 10.0)
     player._server.close()
+
+
+def test_a_killed_session_counts_its_whole_budget_toward_the_cap(tmp_path, monkeypatch):
+    # Each session presses once, then hangs and is killed, so claude never prints its cost.
+    sessions = [{"steps": [["press", "UP"], ["sleep", 30]], "cost": 0.01}]
+    result, run_dir, stub = play(tmp_path, monkeypatch, sessions, max_cost_usd=1.0, session_cost_usd=0.75, request_timeout=0.5)
+    assert result.reason == "cost_cap"
+    argvs = [json.loads(line)["argv"] for line in (stub / "argv.jsonl").read_text().splitlines()]
+    assert [a[a.index("--max-budget-usd") + 1] for a in argvs] == ["0.7500", "0.2500"]  # the cap is spent after two sessions
+    ended = [s for r in steps(run_dir) if r["kind"] == "decision" for s in r["decision"]["trace"]["sessions_ended"]]
+    assert [(s["cost_usd"], s["cost_reported"]) for s in ended] == [(0.75, False), (0.25, False)]
