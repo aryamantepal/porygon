@@ -49,7 +49,8 @@ The runner checks between decisions, and a press is a decision, so a limit takes
 **Cost cap.** `max_cost_usd` defaults to **5.0** (all sessions together), `session_cost_usd` to **1.0**. Cost comes from
 `total_cost_usd` in each session's `claude --output-format json` result, and each session is started with
 `--max-budget-usd` set to the smaller of `session_cost_usd` and what is left of the cap. A session that is killed
-(hung) reports no cost, so it counts as 0 and its own `--max-budget-usd` is the bound. On a subscription plan the
+(hung) or exits without a result reports no cost, so it counts as its whole `--max-budget-usd`, and the session's
+`sessions_ended` entry says `"cost_reported": false`. That keeps `max_cost_usd` a true ceiling when sessions hang. On a subscription plan the
 figure is the API-equivalent price, not what you are billed. The overnight config raises the cap to 10.0; change
 `max_cost_usd` in `agent` to set your own.
 

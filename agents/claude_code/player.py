@@ -89,6 +89,7 @@ class ClaudeCodePlayer:
         self._last_activity = 0.0
         self._empty_sessions = 0
         self._started = 0.0
+        self._session_budget = 0.0  # what this session was allowed to spend, from --max-budget-usd
         self._ended: list[dict[str, Any]] = []
         self._calls: list[ModelCall] = []
 
@@ -192,6 +193,7 @@ class ClaudeCodePlayer:
 
     def _start_session(self) -> None:
         budget = min(self.session_cost_usd, self.max_cost_usd - self.cost_usd)
+        self._session_budget = budget
         self.sessions += 1
         config = self._work / "mcp.json"
         config.write_text(json.dumps({"mcpServers": {SERVER_NAME: {"command": sys.executable, "args": [str(BRIDGE), "--socket", str(self._work / "player.sock")]}}}))
@@ -259,7 +261,10 @@ class ClaudeCodePlayer:
         failure = None
         if result is None or result.get("is_error"):
             failure = str((result or {}).get("result") or raw.strip()[-300:] or f"claude exited {proc.returncode} with no output")
-        cost = float(result.get("total_cost_usd") or 0.0) if result else 0.0  # a killed session reports nothing; --max-budget-usd bounds it
+        reported = result.get("total_cost_usd") if result else None
+        # A killed or crashed session prints no result, so its cost is unknown. Count its whole
+        # budget: counting it as 0 would let hung sessions run past max_cost_usd without limit.
+        cost = float(reported) if reported is not None else self._session_budget
         self.cost_usd += cost
         self._empty_sessions = self._empty_sessions + 1 if self._presses == 0 else 0
         usage = (result or {}).get("usage") or {}
@@ -275,7 +280,7 @@ class ClaudeCodePlayer:
                 error=failure,
             )
         )
-        self._ended.append({"session": self.sessions, "cost_usd": cost, "presses": self._presses, "error": failure})
+        self._ended.append({"session": self.sessions, "cost_usd": cost, "cost_reported": reported is not None, "presses": self._presses, "error": failure})
         self._proc = self._conn = None
 
     def _decision(self, action: Action | None) -> Decision:
