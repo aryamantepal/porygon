@@ -286,6 +286,9 @@ def test_a_refused_move_shows_its_message_and_waits_for_a_confirm(env):
     before = env.observe().state["battle"]
     after = env.step(Press("A")).observation.state["battle"]  # tackle, which the game refuses
     assert before["menu"] == "move" and "menu" not in after
+    assert not after["input_ready"]  # still printing: a press now would be lost
+    while not after["input_ready"]:
+        after = env.step(Press("WAIT")).observation.state["battle"]
     assert after["message"] == "There's no PP left for this move!" and after["input_ready"] and after["options"] == []
     assert env.step(Press("DOWN")).observation.state["battle"]["message"] == after["message"]  # a direction is ignored
     for _ in range(6):  # a confirm dismisses it, back to the move menu
@@ -300,6 +303,31 @@ def test_input_ready_is_false_while_a_move_plays_out(env):
     env.step(Press("A"))
     played = env.step(Press("A")).observation.state["battle"]  # tackle
     assert not played["input_ready"] and "menu" not in played and played["message"]
+
+
+def test_a_battle_message_is_ready_only_while_the_game_waits_for_a_press(env, tmp_path):
+    """A press at a ready message acts at once; a press while it still prints is lost (#86)."""
+    env.load(_milestone_path("gym_leader"))
+    ready_messages, locked_messages, saw_trainer_intro = 0, 0, False
+    for _ in range(200):
+        state = env.observe().state
+        battle = state["battle"] if state["context"] == "battle" else None
+        if battle and battle.get("menu") == "action":
+            break
+        if battle and not battle.get("menu") and battle["message"]:
+            if battle["input_ready"]:
+                ready_messages += 1
+                saw_trainer_intro |= "would like to battle" in battle["message"]
+                env.save(tmp_path / "branch.state")
+                assert env.step(Press("A")).observation.state != state  # acts within the one step
+                env.load(tmp_path / "branch.state")
+            else:
+                locked_messages += 1
+        locked = state["context"] == "busy" or (battle is not None and not battle["input_ready"])
+        env.step(Press("WAIT" if locked else "A"))
+    else:
+        raise AssertionError("a run of A when ready and WAIT when locked never reached the action menu")
+    assert ready_messages and locked_messages and saw_trainer_intro
 
 
 def _env_with(**config):

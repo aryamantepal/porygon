@@ -160,9 +160,13 @@ MESSAGE_MAX = 1000
 # direction in a state and seeing the action (or move) cursor move only under that handler.
 CHOOSE_ACTION = frozenset({0x080E763D, 0x0802E439})
 CHOOSE_MOVE = frozenset({0x080E7989, 0x0802EA11})
-# controller_func while a battle message prints and waits to finish. A message that ends in a
-# prompt (scroll or new page, FA/FB) then waits for a press, as the refused-move message does.
-BATTLE_TEXT_WAIT = 0x08030611
+# In a battle the message window is window 0, so its text printer is sTextPrinters[0] (`text_printer`).
+# Its `active` byte (offset 0x1B) is 1 while a message is on the window, and `state` (0x1C) is where
+# RenderText is: 0 printing, 1/2/3 waiting for A or B at a prompt (the down arrow blinks), 5 a timed pause.
+# Found by branch-testing replayed battles: at 1/2/3 A moves the printer on and WAIT never does,
+# at 0 and 5 neither is needed, and the controller's handler (and the string's last character) say nothing.
+PRINTER_ACTIVE = 0x1B
+PRINTER_WAIT_STATES = frozenset({1, 2, 3})
 BATTLE_TEXT_MAX = 300
 # Values of battle_main_func during a battle's start, before gBattleMons holds this battle's
 # Pokémon (its opponent block still shows the last battle's). Seen unchanged at the start of a
