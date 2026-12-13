@@ -13,7 +13,7 @@ from agents.models import Message, OpenAICompatibleChat, ScriptedModel
 from environments.lineworld import LineWorld, LineWorldConfig
 from environments.protocol import ObservationMode, Press
 from evaluation.goals import Chain, Goal, Level
-from training.data import chat_record, current_goal, level_steps, select_records, snapshot_text
+from training.data import chat_record, current_goal, level_steps, select_records, snapshot_text, teacher_key
 
 
 def test_openai_request_shape_and_reply():
@@ -125,10 +125,30 @@ def test_a_press_that_leaves_the_snapshot_unchanged_is_dropped_unless_kept():
     ]
     goals = {"g": Goal("g", "Win.", {"x": 1})}
 
-    train, _, _, noops = select_records(replayed, goals, holdout_from=99)
+    train, _, counts = select_records(replayed, goals, holdout_from=99)
     assert [r["messages"][-1]["content"] for r in train] == ["A", "WAIT"]  # the last step has no next snapshot to compare
-    assert noops == {"battle:WAIT": 1}
+    assert counts["dropped_noops"] == {"battle:WAIT": 1}
 
-    train, _, _, noops = select_records(replayed, goals, holdout_from=99, keep_noops=True)
+    train, _, counts = select_records(replayed, goals, holdout_from=99, keep_noops=True)
     assert [r["messages"][-1]["content"] for r in train] == ["WAIT", "A", "WAIT"]
-    assert not noops
+    assert not counts["dropped_noops"]
+
+
+def test_the_battle_teacher_labels_menus_with_the_first_key_toward_the_strongest_move():
+    tackle = {"id": "tackle", "kind": "attack", "power": 35, "effectiveness": 1.0, "uses_left": 35, "keys": ["A"]}
+    vine = {"id": "vine whip", "kind": "attack", "power": 35, "effectiveness": 4.0, "uses_left": 10, "keys": ["RIGHT", "DOWN", "A"]}
+    menu = {"context": "battle", "battle": {"menu": "move", "input_ready": True, "options": [tackle, vine], "opponent": {}}}
+    # the adapter plans each option's keys from the cursor, so once it is on the vine whip that is A
+    after = {"context": "battle", "battle": {"menu": "move", "input_ready": True, "options": [{**tackle, "keys": ["LEFT", "A"]}, {**vine, "keys": ["A"]}], "opponent": {}}}
+    assert teacher_key(menu) == "RIGHT"
+    assert teacher_key({"context": "overworld"}) is None
+    replayed = [
+        {"step": 0, "action": "A", "before": menu, "progress": {}, "legal_actions": ["A", "RIGHT"], "task_id": "g"},
+        {"step": 1, "action": "A", "before": after, "progress": {}, "legal_actions": ["A", "RIGHT"], "task_id": "g"},
+    ]
+    goals = {"g": Goal("g", "Win.", {"x": 1})}
+    train, _, counts = select_records(replayed, goals, holdout_from=99, battle_teacher=True)
+    assert train[0]["messages"][-1]["content"] == "RIGHT"
+    assert counts["relabeled"] == {"A->RIGHT": 1}
+    train, _, counts = select_records(replayed, goals, holdout_from=99)
+    assert train[0]["messages"][-1]["content"] == "A" and not counts["relabeled"]

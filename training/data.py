@@ -22,7 +22,10 @@ Outputs, all under `--out` (runs/ is gitignored):
   `runner.auto_wait` never asks the player in those states. Records whose press left the next
   snapshot identical are dropped too, unless `--keep-noops`: a WAIT at an open battle menu, or a
   press at a battle prompt the adapter calls ready while the game still drops input. Such a press
-  changes nothing, so its label is not a decision.
+  changes nothing, so its label is not a decision. With `--battle-teacher`, a record at a battle
+  menu is relabelled with the first key toward `agents.battle.best_move` (the usable move with the
+  highest power times effectiveness), so battle labels follow one rule instead of the expert's
+  habits; `summary.json` counts the labels that changed.
 - `start_states/*.state` and `start_states.json`: the state `k` steps before each level of the
   `--config` chain was first met, for each `k` in `--before`, with the goal current there.
 - `summary.json`: counts, level steps, action distribution and the majority-class baseline.
@@ -37,6 +40,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from agents.battle import best_move
 from agents.direct.player import build_prompt
 from agents.direct.prompts import SYSTEM
 from environments.protocol import Press
@@ -93,9 +97,18 @@ def chat_record(record: dict[str, Any], goal: Goal) -> dict[str, Any]:
     }
 
 
+def teacher_key(snapshot: dict[str, Any]) -> str | None:
+    """At a battle menu, the first key toward the teacher's move; None anywhere else."""
+    battle = snapshot.get("battle") or {}
+    if snapshot.get("context") != "battle" or battle.get("menu") not in ("action", "move"):
+        return None
+    move = best_move(battle)
+    return move["keys"][0] if move and move.get("keys") else None
+
+
 def select_records(replayed: list[dict[str, Any]], goals: dict[str, Goal], holdout_from: int, keep_locked: bool = False,
-                   keep_noops: bool = False) -> tuple[list[dict[str, Any]], list[dict[str, Any]], Counter[str], Counter[str]]:
-    """Chat records split into train and held-out, and counts of the locked and no-op records dropped.
+                   keep_noops: bool = False, battle_teacher: bool = False) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Counter[str]]]:
+    """Chat records split into train and held-out, and counts: locked and no-op records dropped, battle labels relabelled.
 
     A no-op is a record whose press left the next step's snapshot identical to its own.
     """
@@ -104,6 +117,7 @@ def select_records(replayed: list[dict[str, Any]], goals: dict[str, Goal], holdo
     train, heldout = [], []
     dropped: Counter[str] = Counter()
     noops: Counter[str] = Counter()
+    relabeled: Counter[str] = Counter()
     for record in export(replayed):
         task = by_step[record["steps"][0]]
         if task is None:
@@ -114,8 +128,12 @@ def select_records(replayed: list[dict[str, Any]], goals: dict[str, Goal], holdo
         if not keep_noops and before.get(record["steps"][1] + 1) == record["snapshot"]:
             noops[f'{record["snapshot"].get("context")}:{record["action"]}'] += 1
             continue
+        key = teacher_key(record["snapshot"]) if battle_teacher else None
+        if key and key != record["action"]:
+            relabeled[f'{record["action"]}->{key}'] += 1
+            record = {**record, "action": key}
         (heldout if record["steps"][0] >= holdout_from else train).append(chat_record(record, goals[task]))
-    return train, heldout, dropped, noops
+    return train, heldout, {"dropped_locked": dropped, "dropped_noops": noops, "relabeled": relabeled}
 
 
 def main() -> None:
@@ -129,6 +147,7 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path("runs/rl40/data"))
     parser.add_argument("--keep-locked", action="store_true", help="keep records taken while input was locked")
     parser.add_argument("--keep-noops", action="store_true", help="keep records whose press left the snapshot unchanged")
+    parser.add_argument("--battle-teacher", action="store_true", help="label battle-menu records with the first key toward agents.battle.best_move")
     args = parser.parse_args()
 
     spec = json.loads(args.config.read_text())
@@ -187,7 +206,7 @@ def main() -> None:
 
     replayed = [json.loads(line) for line in (args.out / "replayed.jsonl").open()]
     goals = {level.goal.task_id: level.goal for level in labels.levels}
-    train, heldout, dropped, noops = select_records(replayed, goals, args.holdout_from, args.keep_locked, args.keep_noops)
+    train, heldout, counts = select_records(replayed, goals, args.holdout_from, args.keep_locked, args.keep_noops, args.battle_teacher)
     for name, records in (("sft_train", train), ("sft_heldout", heldout)):
         with (args.out / f"{name}.jsonl").open("w") as sink:
             sink.writelines(json.dumps(r) + "\n" for r in records)
@@ -202,8 +221,7 @@ def main() -> None:
         "train_records": len(train),
         "heldout_records": len(heldout),
         "holdout_from_step": args.holdout_from,
-        "dropped_locked": dict(dropped.most_common()),
-        "dropped_noops": dict(noops.most_common()),
+        **{name: dict(count.most_common()) for name, count in counts.items()},
         "train_actions": dict(train_actions.most_common()),
         "heldout_actions": dict(held_actions.most_common()),
         "majority_action": majority,
