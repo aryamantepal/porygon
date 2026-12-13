@@ -34,6 +34,11 @@ context with screens), exceeds `session_cost_usd`, or goes silent for `request_t
 next `decide` starts a **fresh session from the same emulator state** (the trial is never reset) with the notes file
 as its only memory.
 
+With more than one trial, each trial starts with no notes, so trials stay independent. When trial N+1 starts, trial
+N's notes move to `notes.trial-NNN.md` beside `notes_path`; the last trial's notes stay at `notes_path`. The cost cap
+covers the whole run, not each trial. If `notes_path` already exists when the run starts (an earlier run's notes),
+the player refuses to start rather than hand that memory to a new run.
+
 The run stops on the first of:
 
 | Condition | Where it is checked | Reason in the logs |

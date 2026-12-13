@@ -64,6 +64,8 @@ class ClaudeCodePlayer:
         read_progress: Callable[[], Progress] | None = None,  # the runner's environment `get_progress`, set by experiments/run.py
     ) -> None:
         self.notes_path = Path(notes_path)
+        if self.notes_path.exists():  # notes from an earlier run would be memory this run never earned
+            raise FileExistsError(f"{self.notes_path} already exists; move it away or set another notes_path")
         self.model, self.effort = model, effort
         self.max_cost_usd, self.session_cost_usd = max_cost_usd, session_cost_usd
         self.session_presses, self.request_timeout = session_presses, request_timeout
@@ -73,12 +75,13 @@ class ClaudeCodePlayer:
         self.cost_usd = 0.0
         self.sessions = 0
         self._goal = ""
+        self._trial = -1
         self._observation: Observation | None = None
         self._legal: Sequence[Action] = ()
         self._work = Path(tempfile.mkdtemp(prefix="ccplayer-"))  # short path: Unix sockets cap near 100 characters
         self._server = socket.socket(socket.AF_UNIX)
         self._server.bind(str(self._work / "player.sock"))
-        self._server.listen(1)
+        self._server.listen(1)  # open for the whole run: every trial's sessions connect here
         self._proc: subprocess.Popen | None = None
         self._conn: socket.socket | None = None
         self._buffer = b""
@@ -96,7 +99,12 @@ class ClaudeCodePlayer:
         return {"history": False, "thinking": True, "notes": True, "fresh_sessions": True}
 
     def start_trial(self, goal: str) -> None:
+        """Each trial starts with no notes. The previous trial's notes are kept beside them as notes.trial-NNN.md."""
+        self._trial += 1
+        if self._trial > 0 and self.notes_path.exists():
+            self.notes_path.rename(self.notes_path.with_name(f"{self.notes_path.stem}.trial-{self._trial - 1:03d}{self.notes_path.suffix}"))
         self._goal = goal
+        self._notice, self._empty_sessions = "", 0
 
     def next_goal(self, goal: str) -> None:
         """A chain level was met. The session continues and hears the new goal in its next reply."""
@@ -145,7 +153,6 @@ class ClaudeCodePlayer:
             except subprocess.TimeoutExpired:
                 self._proc.kill()
             self._finish_session()
-        self._server.close()
         return Review(trace={"cost_usd": self.cost_usd, "sessions": self.sessions}, calls=tuple(self._drain_calls()))
 
     # Tool calls
