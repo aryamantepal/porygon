@@ -1,0 +1,8 @@
+{
+  "base_model": "Qwen/Qwen3-VL-8B-Instruct",
+  "labels": "experiments/firered_7b_chain3_crystal_harness_doorkinds_mapped.json",
+  "holdout_from": 8334,
+  "frame_scale": 4,
+  "reply": "answer",
+  "note": "training.vlm_data (#98). labels and holdout_from match training.data so the frame and text records share decisions; frame_scale (240x160 -> 960x640) is applied by the trainer, not here; reply is answer or tagged (needs --teacher)."
+}

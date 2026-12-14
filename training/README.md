@@ -11,6 +11,7 @@ imported by `agents/` or `environments/`. Success is only ever `get_progress()`.
 | `training/sft.py` | LoRA SFT on the reply only; held-out action accuracy by greedy generation, parsed as the player parses it | yes |
 | `training/mlx_data.py` + `experiments/rl40/mlx_sft_r16.yaml` | The same SFT on Apple Silicon with `mlx_lm.lora` (4-bit base) | no (Metal) |
 | `training/ppo.py` | PPO with a turn-level critic from start states; progress + novelty reward from `evaluation/reward.py`; greedy evals and an early stop | yes |
+| `training/vlm_data.py` + `experiments/rl40/vlm_data_qwen3vl8b.json` | Frame → action chat records for a vision-language model (#98), built from `experiments.replay_check --pairs` with the same filters and split as `training/data.py` | no |
 | `training/box_setup.sh` | mGBA + bindings, the project, the training stack, then both gates | no |
 
 Training records are built with `agents.direct.player.build_prompt` and the same snapshot
