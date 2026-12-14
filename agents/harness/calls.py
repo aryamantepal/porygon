@@ -87,8 +87,12 @@ def parse_tool_call(
 
     `place_ids` are the ids the snapshot lists; a named place outside them is
     an error. None skips that check.
+
+    A sentence-final period is dropped ("go_to door_0." from a small model), unless
+    the place with the period is a listed id: then the period is part of the id (#48).
     """
-    candidate = text.strip().strip("`*'\" ").rstrip(".").strip()
+    unquoted = text.strip().strip("`*'\" ")
+    candidate = unquoted.rstrip(".").strip()
     match = _TOOL.match(candidate)
     if not match:
         raise ToolCallError(f"{text!r} is not a tool call")
@@ -109,6 +113,11 @@ def parse_tool_call(
     target = parse_target(rest)
     if target is None:
         raise ToolCallError(f"{name} needs a place id or [x, y], not {rest!r}")
-    if "place" in target and place_ids is not None and target["place"] not in place_ids:
-        raise ToolCallError(f"no place {target['place']!r} on this map")
+    if "place" in target and place_ids is not None:
+        before_periods = unquoted.rstrip(".")
+        with_periods = target["place"] + unquoted[len(before_periods):]
+        if before_periods.endswith(target["place"]) and with_periods in place_ids:
+            target = {"place": with_periods}
+        elif target["place"] not in place_ids:
+            raise ToolCallError(f"no place {target['place']!r} on this map")
     return ToolCall(name, target)
