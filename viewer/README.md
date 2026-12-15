@@ -10,6 +10,13 @@ button presses, and post-step progress.
 - `/r/<name>` — Plays the bundle at `/replays/<name>/replay.json` and its frames.
 - `/r/<name>?step=N` — Deep-links directly to step `N` (kept in sync while scrubbing or playing).
 
+The player links to every listed bundle, so a visitor can switch architectures. A
+bundle's `replay.json` and frames load only when it is opened.
+
+`src/architectures.ts` names each architecture and labels the parts of its trace
+(a planner call, a Refiner pass, a skill program). The reasoning text itself is
+shown verbatim.
+
 ## Controls & Keyboard Shortcuts
 
 - `Space` — Play / Pause (`1x`, `4x`, `16x` speeds)
@@ -51,11 +58,40 @@ Export a recorded trial from the repo root using `evaluation.replay_export`:
 uv run --group replay python -m evaluation.replay_export runs/<run> --trial 0 --out viewer/public/replays/<name>/
 ```
 
-Then add an entry for `<name>` in `viewer/public/replays/index.json`.
+Then add an entry with `name`, `title` and a one-line `summary` to
+`viewer/public/replays/index.json`, and copy the run's metrics into it from
+`replay.json`:
+
+```sh
+cd viewer
+npm run replay-index
+```
+
+Commit `replay.json` and `index.json`. Frames are gitignored (GridWorld's are
+synthetic, so they are committed), which means a bundle's frames must be on disk
+when you deploy from the CLI, and a fresh clone shows "Missing frame" until you
+regenerate them.
 
 Do not commit ROMs or save states. Replay bundles contain only frames the agent
 saw and post-step progress; confirm with the repository owner before publishing
 a real FireRed run.
+
+### `opus-first-badge`
+
+The run is structured-mode, so its frames come from replaying its presses. It was
+recorded on adapter 11 (commit `658c528`, #92), and an older adapter reports
+different progress, so replay it with that commit's `environments/`. From the
+repo root:
+
+```sh
+mkdir -p /tmp/adapter11/experiments
+git archive 658c528 environments | tar -x -C /tmp/adapter11
+cp experiments/replay_check.py /tmp/adapter11/experiments/
+PYTHONPATH=/tmp/adapter11 uv run python /tmp/adapter11/experiments/replay_check.py \
+  runs/opus-chain3-rerun-20261213/trials/000/steps.jsonl --frames-dir /tmp/opus-frames
+uv run --group replay python -m evaluation.replay_export runs/opus-chain3-rerun-20261213 --trial 0 \
+  --out viewer/public/replays/opus-first-badge/ --replay-frames /tmp/opus-frames
+```
 
 ## Deploying to Vercel
 
@@ -70,5 +106,5 @@ Or deploy from the CLI:
 
 ```sh
 cd viewer
-npx vercel deploy
+npx vercel deploy --archive=tgz   # one upload; thousands of separate frames can abort
 ```

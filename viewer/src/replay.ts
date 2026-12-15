@@ -10,6 +10,8 @@ export interface ReplayOutcome {
   wall_seconds?: number;
   frames?: number;
   final_progress?: Record<string, unknown>;
+  levels_reached?: number;
+  levels?: unknown[];
   [key: string]: unknown;
 }
 
@@ -39,15 +41,47 @@ export interface ReplayBundle {
   steps: ReplayStep[];
 }
 
-export interface ReplayIndexEntry {
+export interface RunMetrics {
+  steps?: number;
+  model_calls?: number;
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  levels_reached?: number;
+  levels_total?: number;
+}
+
+/** One bundle in public/replays/index.json; `npm run replay-index` copies the metrics from its replay.json. */
+export interface ReplayIndexEntry extends RunMetrics {
   name: string;
   title?: string;
+  summary?: string;
   game?: string;
   agent?: string;
   model?: string | null;
-  steps?: number;
   success?: boolean;
   goal?: string;
+}
+
+export function outcomeMetrics(outcome: ReplayOutcome): RunMetrics {
+  return { ...outcome, levels_total: outcome.levels?.length };
+}
+
+/** `[key, label, value]` for each metric the run recorded. */
+export function metricRows(metrics: RunMetrics): [string, string, string][] {
+  const rows: [string, string, string][] = [];
+  const count = (key: string, label: string, value: number | undefined): void => {
+    if (typeof value === "number") rows.push([key, label, value.toLocaleString("en-US")]);
+  };
+  count("steps", "Steps", metrics.steps);
+  count("model_calls", "Model calls", metrics.model_calls);
+  if (typeof metrics.prompt_tokens === "number" && typeof metrics.completion_tokens === "number") {
+    count("tokens", "Tokens", metrics.prompt_tokens + metrics.completion_tokens);
+  }
+  if (typeof metrics.levels_reached === "number") {
+    const total = metrics.levels_total;
+    rows.push(["levels_reached", "Levels", total ? `${metrics.levels_reached} / ${total}` : String(metrics.levels_reached)]);
+  }
+  return rows;
 }
 
 export function stableEqual(a: unknown, b: unknown): boolean {
