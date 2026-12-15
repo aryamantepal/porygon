@@ -6,9 +6,9 @@ import { expect, test } from "@playwright/test";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const VIEWER_ROOT = path.resolve(__dirname, "..");
 const DIST_REPLAYS = path.join(VIEWER_ROOT, "dist", "replays");
-const GRIDWORLD_REPLAY = JSON.parse(
-  fs.readFileSync(path.join(VIEWER_ROOT, "public", "replays", "gridworld", "replay.json"), "utf-8"),
-);
+// A small bundle for these tests only; the site does not serve it.
+const GRIDWORLD_DIR = path.resolve(VIEWER_ROOT, "..", "viewer-fixtures", "gridworld");
+const GRIDWORLD_REPLAY = JSON.parse(fs.readFileSync(path.join(GRIDWORLD_DIR, "replay.json"), "utf-8"));
 
 const INDEX = JSON.parse(fs.readFileSync(path.join(VIEWER_ROOT, "public", "replays", "index.json"), "utf-8")).replays;
 
@@ -16,7 +16,7 @@ const INDEX = JSON.parse(fs.readFileSync(path.join(VIEWER_ROOT, "public", "repla
 async function withBundle(name: string, edit: (replay: any) => void, body: () => Promise<void>): Promise<void> {
   const dir = path.join(DIST_REPLAYS, name);
   fs.rmSync(dir, { recursive: true, force: true });
-  fs.cpSync(path.join(VIEWER_ROOT, "public", "replays", "gridworld"), dir, { recursive: true });
+  fs.cpSync(GRIDWORLD_DIR, dir, { recursive: true });
   const replay = structuredClone(GRIDWORLD_REPLAY);
   edit(replay);
   fs.writeFileSync(path.join(dir, "replay.json"), JSON.stringify(replay));
@@ -30,6 +30,23 @@ async function withBundle(name: string, edit: (replay: any) => void, body: () =>
 function stableEqual(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
+
+test.beforeEach(async ({ page }) => {
+  const gridworld = { name: "gridworld", game: "gridworld", agent: "react", model: GRIDWORLD_REPLAY.run.model };
+  await page.route("**/replays/index.json", (route) => route.fulfill({ json: { replays: [gridworld, ...INDEX] } }));
+  await page.route("**/replays/gridworld/**", (route) =>
+    route.fulfill({ path: path.join(GRIDWORLD_DIR, new URL(route.request().url()).pathname.replace("/replays/gridworld/", "")) }),
+  );
+});
+
+test("the site lists only its own bundles, with no switcher for a single one", async ({ page }) => {
+  await page.unrouteAll();
+  await page.goto("/");
+  await expect(page.locator(".replay-card")).toHaveCount(INDEX.length);
+  await page.goto(`/r/${INDEX[0].name}`);
+  await expect(page.getByTestId("run-metrics")).toBeVisible();
+  await expect(page.getByTestId("architecture-switcher").getByRole("link")).toHaveCount(INDEX.length > 1 ? INDEX.length : 0);
+});
 
 test("index lists replays and navigates to /r/gridworld", async ({ page }) => {
   await page.goto("/");
@@ -110,7 +127,7 @@ test("bundle with one deleted frame still renders previous frame and shows marke
   const tempName = "_e2e-missing-frame";
   const tempDir = path.join(DIST_REPLAYS, tempName);
   fs.rmSync(tempDir, { recursive: true, force: true });
-  fs.cpSync(path.join(VIEWER_ROOT, "public", "replays", "gridworld"), tempDir, { recursive: true });
+  fs.cpSync(GRIDWORLD_DIR, tempDir, { recursive: true });
   // Delete the frame referenced by steps 2..5
   fs.unlinkSync(path.join(tempDir, "frames", "000002.webp"));
 
@@ -186,7 +203,7 @@ test("switcher moves between architectures and loads only the bundle picked", as
 
   await page.goto("/r/gridworld?step=3");
   const switcher = page.getByTestId("architecture-switcher");
-  await expect(switcher.getByRole("link")).toHaveCount(INDEX.length);
+  await expect(switcher.getByRole("link")).toHaveCount(INDEX.length + 1);
   await expect(switcher.locator('[aria-current="page"]')).toContainText("ReAct");
   await expect(page.getByTestId("run-agent")).toHaveText("ReAct");
   expect(loaded).toEqual(["gridworld"]);

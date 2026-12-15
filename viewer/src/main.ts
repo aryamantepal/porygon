@@ -103,6 +103,7 @@ async function fillSwitcher(nav: HTMLElement, current: string): Promise<void> {
   } catch {
     return; // the player works without the switcher
   }
+  if (entries.length < 2) return;
   for (const entry of entries) {
     const link = el("a", { class: "switch-link", href: replayHref(entry.name), "data-testid": `switch-${entry.name}` }, [
       el("span", { class: "switch-agent" }, [entry.agent ? architectureLabel(entry.agent) : entry.name]),

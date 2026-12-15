@@ -10,8 +10,8 @@ button presses, and post-step progress.
 - `/r/<name>` — Plays the bundle at `/replays/<name>/replay.json` and its frames.
 - `/r/<name>?step=N` — Deep-links directly to step `N` (kept in sync while scrubbing or playing).
 
-The player links to every listed bundle, so a visitor can switch architectures. A
-bundle's `replay.json` and frames load only when it is opened.
+Once two or more bundles are listed, the player links to each of them, so a
+visitor can switch architectures. A bundle's `replay.json` and frames load only when it is opened.
 
 `src/architectures.ts` names each architecture and labels the parts of its trace
 (a planner call, a Refiner pass, a skill program). The reasoning text itself is
@@ -67,10 +67,9 @@ cd viewer
 npm run replay-index
 ```
 
-Commit `replay.json` and `index.json`. Frames are gitignored (GridWorld's are
-synthetic, so they are committed), which means a bundle's frames must be on disk
-when you deploy from the CLI, and a fresh clone shows "Missing frame" until you
-regenerate them.
+Commit `replay.json` and `index.json`. Frames are gitignored, so a bundle's frames
+must be on disk when you deploy, and a fresh clone shows "Missing frame" until
+you regenerate them.
 
 Do not commit ROMs or save states. Replay bundles contain only frames the agent
 saw and post-step progress; confirm with the repository owner before publishing
