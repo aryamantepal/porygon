@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4173 --strictPort",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "replay-index": "node scripts/replay-index.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.52.0",

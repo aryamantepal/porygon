@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import filecmp
 import json
 import struct
 import subprocess
@@ -302,14 +301,3 @@ def test_committed_gridworld_fixture_is_valid_and_compact():
         assert (fixture_dir / step["frame"]).is_file()
     total_bytes = sum(p.stat().st_size for p in fixture_dir.rglob("*") if p.is_file())
     assert total_bytes < 1024 * 1024
-
-
-def test_viewer_copy_of_gridworld_fixture_matches():
-    root = Path(__file__).resolve().parents[1]
-    fixture = root / "viewer-fixtures" / "gridworld"
-    served = root / "viewer" / "public" / "replays" / "gridworld"
-    fixture_files = sorted(p.relative_to(fixture) for p in fixture.rglob("*") if p.is_file())
-    served_files = sorted(p.relative_to(served) for p in served.rglob("*") if p.is_file())
-    assert fixture_files == served_files
-    _, mismatch, errors = filecmp.cmpfiles(fixture, served, [str(p) for p in fixture_files], shallow=False)
-    assert mismatch == [] and errors == []

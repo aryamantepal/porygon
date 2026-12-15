@@ -6,13 +6,47 @@ import { expect, test } from "@playwright/test";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const VIEWER_ROOT = path.resolve(__dirname, "..");
 const DIST_REPLAYS = path.join(VIEWER_ROOT, "dist", "replays");
-const GRIDWORLD_REPLAY = JSON.parse(
-  fs.readFileSync(path.join(VIEWER_ROOT, "public", "replays", "gridworld", "replay.json"), "utf-8"),
-);
+// A small bundle for these tests only; the site does not serve it.
+const GRIDWORLD_DIR = path.resolve(VIEWER_ROOT, "..", "viewer-fixtures", "gridworld");
+const GRIDWORLD_REPLAY = JSON.parse(fs.readFileSync(path.join(GRIDWORLD_DIR, "replay.json"), "utf-8"));
+
+const INDEX = JSON.parse(fs.readFileSync(path.join(VIEWER_ROOT, "public", "replays", "index.json"), "utf-8")).replays;
+
+/** Serve a copy of the GridWorld bundle under another name, with its replay.json changed by `edit`. */
+async function withBundle(name: string, edit: (replay: any) => void, body: () => Promise<void>): Promise<void> {
+  const dir = path.join(DIST_REPLAYS, name);
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.cpSync(GRIDWORLD_DIR, dir, { recursive: true });
+  const replay = structuredClone(GRIDWORLD_REPLAY);
+  edit(replay);
+  fs.writeFileSync(path.join(dir, "replay.json"), JSON.stringify(replay));
+  try {
+    await body();
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 function stableEqual(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
+
+test.beforeEach(async ({ page }) => {
+  const gridworld = { name: "gridworld", game: "gridworld", agent: "react", model: GRIDWORLD_REPLAY.run.model };
+  await page.route("**/replays/index.json", (route) => route.fulfill({ json: { replays: [gridworld, ...INDEX] } }));
+  await page.route("**/replays/gridworld/**", (route) =>
+    route.fulfill({ path: path.join(GRIDWORLD_DIR, new URL(route.request().url()).pathname.replace("/replays/gridworld/", "")) }),
+  );
+});
+
+test("the site lists only its own bundles, with no switcher for a single one", async ({ page }) => {
+  await page.unrouteAll();
+  await page.goto("/");
+  await expect(page.locator(".replay-card")).toHaveCount(INDEX.length);
+  await page.goto(`/r/${INDEX[0].name}`);
+  await expect(page.getByTestId("run-metrics")).toBeVisible();
+  await expect(page.getByTestId("architecture-switcher").getByRole("link")).toHaveCount(INDEX.length > 1 ? INDEX.length : 0);
+});
 
 test("index lists replays and navigates to /r/gridworld", async ({ page }) => {
   await page.goto("/");
@@ -93,7 +127,7 @@ test("bundle with one deleted frame still renders previous frame and shows marke
   const tempName = "_e2e-missing-frame";
   const tempDir = path.join(DIST_REPLAYS, tempName);
   fs.rmSync(tempDir, { recursive: true, force: true });
-  fs.cpSync(path.join(VIEWER_ROOT, "public", "replays", "gridworld"), tempDir, { recursive: true });
+  fs.cpSync(GRIDWORLD_DIR, tempDir, { recursive: true });
   // Delete the frame referenced by steps 2..5
   fs.unlinkSync(path.join(tempDir, "frames", "000002.webp"));
 
@@ -126,5 +160,136 @@ test("bundle with one deleted frame still renders previous frame and shows marke
     expect(await frame.getAttribute("src")).toContain("frames/000006.webp");
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test("index cards and player headers show the metrics recorded in each replay.json", async ({ page }) => {
+  for (const entry of INDEX) {
+    const { run } = JSON.parse(
+      fs.readFileSync(path.join(VIEWER_ROOT, "public", "replays", entry.name, "replay.json"), "utf-8"),
+    );
+    const { outcome } = run;
+    const expected: Record<string, string> = {
+      steps: outcome.steps.toLocaleString("en-US"),
+      model_calls: outcome.model_calls.toLocaleString("en-US"),
+      tokens: (outcome.prompt_tokens + outcome.completion_tokens).toLocaleString("en-US"),
+    };
+    if (outcome.levels) expected.levels_reached = `${outcome.levels_reached} / ${outcome.levels.length}`;
+
+    await page.goto("/");
+    const card = page.getByTestId(`replay-card-${entry.name}`);
+    await expect(card).toContainText(run.model);
+    await expect(card).toContainText(outcome.success ? "GOAL MET" : "STOPPED");
+    await expect(card.locator("[data-metric]")).toHaveCount(Object.keys(expected).length);
+    for (const [key, value] of Object.entries(expected)) {
+      await expect(card.locator(`[data-metric="${key}"] dd`)).toHaveText(value);
+    }
+
+    await card.click();
+    const header = page.getByTestId("run-metrics");
+    await expect(header.locator("[data-metric]")).toHaveCount(Object.keys(expected).length);
+    for (const [key, value] of Object.entries(expected)) {
+      await expect(header.locator(`[data-metric="${key}"] dd`)).toHaveText(value);
+    }
+  }
+});
+
+test("switcher moves between architectures and loads only the bundle picked", async ({ page }) => {
+  const loaded: string[] = [];
+  page.on("request", (request) => {
+    const match = /\/replays\/([^/]+)\/replay\.json$/.exec(request.url());
+    if (match) loaded.push(match[1]);
+  });
+
+  await page.goto("/r/gridworld?step=3");
+  const switcher = page.getByTestId("architecture-switcher");
+  await expect(switcher.getByRole("link")).toHaveCount(INDEX.length + 1);
+  await expect(switcher.locator('[aria-current="page"]')).toContainText("ReAct");
+  await expect(page.getByTestId("run-agent")).toHaveText("ReAct");
+  expect(loaded).toEqual(["gridworld"]);
+
+  await page.getByTestId("switch-opus-first-badge").click();
+  await expect(page).toHaveURL(/\/r\/opus-first-badge\?step=0$/);
+  await expect(switcher.locator('[aria-current="page"]')).toContainText("Crystal harness");
+  await expect(page.getByTestId("run-agent")).toHaveText("Crystal harness");
+  expect(loaded).toEqual(["gridworld", "opus-first-badge"]);
+});
+
+test("a bundle that finishes loading after the visitor has switched away is dropped", async ({ page }) => {
+  let release = (): void => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/replays/opus-first-badge/replay.json", async (route) => {
+    await held;
+    await route.continue();
+  });
+
+  await page.goto("/r/opus-first-badge");
+  await page.getByTestId("switch-gridworld").click();
+  const readout = page.getByTestId("step-readout");
+  const lastIndex = GRIDWORLD_REPLAY.steps.length - 1;
+  await expect(readout).toHaveText(`Step 0 / ${lastIndex}`);
+
+  const late = page.waitForResponse("**/replays/opus-first-badge/replay.json");
+  release();
+  await (await late).finished();
+  await page.waitForTimeout(300);
+
+  await page.keyboard.press("ArrowRight");
+  await expect(readout).toHaveText(`Step 1 / ${lastIndex}`);
+  await expect(page).toHaveURL(/\/r\/gridworld\?step=1$/);
+  await expect(page.getByTestId("run-agent")).toHaveText("ReAct");
+});
+
+test("trace pane labels each architecture's own fields and keeps the text verbatim", async ({ page }) => {
+  const trace = page.getByTestId("step-reasoning");
+  const labels = trace.locator(".trace-label");
+  const texts = trace.locator(".reasoning-text");
+
+  await page.goto("/r/gridworld?step=3");
+  await expect(labels).toHaveText(["Thought"]);
+  await expect(texts).toHaveText([GRIDWORLD_REPLAY.steps[3].reasoning]);
+
+  const cases = [
+    {
+      agent: "crystal_harness",
+      reasoning: "[tool_end] arrived / blocked [2, 1] / [plan] Talk to the person first.",
+      labels: ["Tool result", "Planner"],
+      texts: ["arrived / blocked [2, 1]", "Talk to the person first."],
+    },
+    {
+      agent: "voyager",
+      reasoning: "[task] Talk to the person / [program] Walk right, then press A.",
+      labels: ["Curriculum task", "Skill program"],
+      texts: ["Talk to the person", "Walk right, then press A."],
+    },
+    {
+      agent: "continual",
+      reasoning: "[refine] scheduled / [plan] Try the door. / [new_event] from a newer player",
+      labels: ["Refiner pass", "Model turn", "New event"],
+      texts: ["scheduled", "Try the door.", "from a newer player"],
+    },
+    {
+      agent: "direct",
+      reasoning: "",
+      labels: [],
+      texts: ["No trace: this player is asked for the action alone."],
+    },
+  ];
+  for (const example of cases) {
+    const name = `_e2e-trace-${example.agent}`;
+    await withBundle(
+      name,
+      (replay) => {
+        replay.run.agent = example.agent;
+        replay.steps[0].reasoning = example.reasoning;
+      },
+      async () => {
+        await page.goto(`/r/${name}`);
+        await expect(labels).toHaveText(example.labels);
+        await expect(texts).toHaveText(example.texts);
+      },
+    );
   }
 });

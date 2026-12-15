@@ -1,4 +1,5 @@
 import "./styles.css";
+import { ARCHITECTURE_ORDER, architectureLabel, emptyTraceText, parseTrace, traceSummary } from "./architectures";
 import {
   computeProgressChangeIndices,
   diffProgressKeys,
@@ -6,12 +7,15 @@ import {
   findPrevProgressChange,
   formatValue,
   hasProgressChangedAt,
+  metricRows,
+  outcomeMetrics,
   parseBundle,
   parseIndex,
   parseStepParam,
   syncStepUrl,
   type ReplayBundle,
   type ReplayIndexEntry,
+  type RunMetrics,
 } from "./replay";
 
 const PRELOAD_AHEAD = 20;
@@ -23,6 +27,8 @@ type FrameStatus = "loading" | "ok" | "error";
 const app = document.getElementById("app")!;
 
 let cleanupCurrentView: (() => void) | null = null;
+// Bumped on every navigation, so a view whose fetch finishes after the visitor has left it stops there.
+let routeToken = 0;
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -53,7 +59,64 @@ function navigate(path: string): void {
   void renderRoute();
 }
 
+/** Follow a link inside the app on a plain click; modified clicks keep the browser's behaviour. */
+function routeLink<T extends HTMLAnchorElement>(link: T): T {
+  link.addEventListener("click", (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    navigate(link.pathname);
+  });
+  return link;
+}
+
+function replayHref(name: string): string {
+  return `/r/${encodeURIComponent(name)}`;
+}
+
+async function fetchIndex(): Promise<ReplayIndexEntry[]> {
+  const res = await fetch("/replays/index.json");
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status} loading /replays/index.json`);
+  }
+  const rank = (entry: ReplayIndexEntry): number => {
+    const index = ARCHITECTURE_ORDER.indexOf(entry.agent ?? "");
+    return index === -1 ? ARCHITECTURE_ORDER.length : index;
+  };
+  return parseIndex(await res.json()).sort((a, b) => rank(a) - rank(b));
+}
+
+function metricsList(metrics: RunMetrics): HTMLDListElement {
+  return el(
+    "dl",
+    { class: "metrics" },
+    metricRows(metrics).map(([key, label, value]) =>
+      el("div", { class: "metric", "data-metric": key }, [el("dt", {}, [label]), el("dd", {}, [value])]),
+    ),
+  );
+}
+
+/** Links to every listed bundle. Only the index is fetched; a bundle loads when its link is followed. */
+async function fillSwitcher(nav: HTMLElement, current: string): Promise<void> {
+  let entries: ReplayIndexEntry[];
+  try {
+    entries = await fetchIndex();
+  } catch {
+    return; // the player works without the switcher
+  }
+  if (entries.length < 2) return;
+  for (const entry of entries) {
+    const link = el("a", { class: "switch-link", href: replayHref(entry.name), "data-testid": `switch-${entry.name}` }, [
+      el("span", { class: "switch-agent" }, [entry.agent ? architectureLabel(entry.agent) : entry.name]),
+      el("span", { class: "switch-run" }, [[entry.game, entry.model].filter(Boolean).join(" · ")]),
+    ]);
+    if (entry.name === current) link.setAttribute("aria-current", "page");
+    nav.append(routeLink(link));
+  }
+  nav.classList.remove("hidden");
+}
+
 async function renderIndexView(): Promise<void> {
+  const token = routeToken;
   document.title = "Porygon Replay Viewer";
   app.innerHTML = "";
   const shell = el("main", { class: "shell" });
@@ -67,7 +130,7 @@ async function renderIndexView(): Promise<void> {
   const hero = el("section", { class: "hero" }, [
     el("h1", {}, ["Recorded Agent Replays"]),
     el("p", {}, [
-      "Step through exported agent runs: screen frames, verbatim reasoning, button presses, and post-step environment progress.",
+      "Pick an architecture and step through one of its recorded runs: screen frames, verbatim reasoning, button presses, and progress after each step.",
     ]),
   ]);
 
@@ -76,11 +139,8 @@ async function renderIndexView(): Promise<void> {
   app.append(shell);
 
   try {
-    const res = await fetch("/replays/index.json");
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status} loading /replays/index.json`);
-    }
-    const entries: ReplayIndexEntry[] = parseIndex(await res.json());
+    const entries = await fetchIndex();
+    if (token !== routeToken) return;
     status.remove();
 
     if (entries.length === 0) {
@@ -95,7 +155,6 @@ async function renderIndexView(): Promise<void> {
 
     const grid = el("section", { class: "replay-grid", "aria-label": "Available replays" });
     for (const entry of entries) {
-      const href = `/r/${encodeURIComponent(entry.name)}`;
       const outcomePill =
         entry.success === true
           ? el("span", { class: "pill pill-success" }, ["GOAL MET"])
@@ -104,28 +163,25 @@ async function renderIndexView(): Promise<void> {
             : null;
 
       const metaBadges: HTMLElement[] = [];
+      if (entry.agent) metaBadges.push(el("span", { class: "pill pill-accent" }, [architectureLabel(entry.agent)]));
       if (entry.game) metaBadges.push(el("span", { class: "pill" }, [entry.game]));
-      if (entry.agent) metaBadges.push(el("span", { class: "pill pill-accent" }, [entry.agent]));
       if (entry.model) metaBadges.push(el("span", { class: "pill" }, [entry.model]));
-      if (typeof entry.steps === "number") metaBadges.push(el("span", { class: "pill" }, [`${entry.steps} steps`]));
 
-      const card = el("a", { class: "replay-card", href, "data-testid": `replay-card-${entry.name}` }, [
+      const about = entry.summary || entry.goal;
+      const card = el("a", { class: "replay-card", href: replayHref(entry.name), "data-testid": `replay-card-${entry.name}` }, [
         el("div", { class: "replay-card-head" }, [
           el("h2", {}, [entry.title || entry.name]),
           ...(outcomePill ? [outcomePill] : []),
         ]),
-        ...(entry.goal ? [el("p", { class: "replay-card-goal" }, [entry.goal])] : []),
         el("div", { class: "replay-card-meta" }, metaBadges),
+        ...(about ? [el("p", { class: "replay-card-goal" }, [about])] : []),
+        metricsList(entry),
       ]);
-      card.addEventListener("click", (event) => {
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-        event.preventDefault();
-        navigate(href);
-      });
-      grid.append(card);
+      grid.append(routeLink(card));
     }
     shell.append(grid);
   } catch (err) {
+    if (token !== routeToken) return;
     status.classList.add("status-error");
     status.innerHTML = "";
     status.append(
@@ -136,16 +192,12 @@ async function renderIndexView(): Promise<void> {
 }
 
 async function renderReplayView(name: string): Promise<void> {
+  const token = routeToken;
   document.title = `${name} — Porygon Replay Viewer`;
   app.innerHTML = "";
   const shell = el("main", { class: "shell" });
 
-  const backLink = el("a", { class: "brand", href: "/" }, [el("span", { class: "brand-dot" }), "Porygon"]);
-  backLink.addEventListener("click", (event) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-    event.preventDefault();
-    navigate("/");
-  });
+  const backLink = routeLink(el("a", { class: "brand", href: "/" }, [el("span", { class: "brand-dot" }), "Porygon"]));
 
   const topbar = el("header", { class: "topbar" }, [
     el("div", { class: "brand-group" }, [
@@ -155,9 +207,11 @@ async function renderReplayView(name: string): Promise<void> {
     ]),
   ]);
 
+  const switcher = el("nav", { class: "switcher hidden", "aria-label": "Architecture", "data-testid": "architecture-switcher" });
   const status = el("div", { class: "status-box" }, [`Loading replay "${name}"...`]);
-  shell.append(topbar, status);
+  shell.append(topbar, switcher, status);
   app.append(shell);
+  void fillSwitcher(switcher, name);
 
   const baseUrl = `/replays/${encodeURIComponent(name)}`;
   let bundle: ReplayBundle;
@@ -167,7 +221,9 @@ async function renderReplayView(name: string): Promise<void> {
       throw new Error(`HTTP ${res.status} loading ${baseUrl}/replay.json`);
     }
     bundle = parseBundle(await res.json());
+    if (token !== routeToken) return;
   } catch (err) {
+    if (token !== routeToken) return;
     status.classList.add("status-error");
     status.innerHTML = "";
     status.append(
@@ -193,7 +249,7 @@ async function renderReplayView(name: string): Promise<void> {
   const metaBadges = el("div", { class: "meta-badges" });
   metaBadges.append(
     el("span", { class: "pill" }, [bundle.run.game]),
-    el("span", { class: "pill pill-accent" }, [bundle.run.agent]),
+    el("span", { class: "pill pill-accent", "data-testid": "run-agent" }, [architectureLabel(bundle.run.agent)]),
   );
   if (bundle.run.model) {
     metaBadges.append(el("span", { class: "pill" }, [bundle.run.model]));
@@ -230,6 +286,11 @@ async function renderReplayView(name: string): Promise<void> {
       ]),
     );
   }
+
+  const runMetrics = metricsList(outcomeMetrics(bundle.run.outcome ?? {}));
+  runMetrics.classList.add("metrics-bar");
+  runMetrics.dataset.testid = "run-metrics";
+  shell.append(runMetrics);
 
   // Stage (frame at top)
   const frameImg = el("img", {
@@ -327,12 +388,14 @@ async function renderReplayView(name: string): Promise<void> {
   // Step inspector: reasoning + action (left), progress key/value table (right)
   const actionEl = el("span", { class: "action-key", "data-testid": "step-action" });
   const diffBadge = el("span", { class: "pill pill-success hidden", "data-testid": "progress-changed-badge" });
-  const reasoningEl = el("p", { class: "reasoning-text", "data-testid": "step-reasoning" });
+  const reasoningEl = el("div", { class: "trace", "data-testid": "step-reasoning" });
+  const traceNote = traceSummary(bundle.run.agent);
 
   const reasoningPanel = el("section", { class: "panel", "aria-label": "Agent decision" }, [
     el("div", { class: "panel-head" }, [el("h2", { class: "panel-title" }, ["Action & Reasoning"])]),
     el("div", { class: "action-row" }, [actionEl, diffBadge]),
     reasoningEl,
+    ...(traceNote ? [el("p", { class: "trace-note" }, [`${architectureLabel(bundle.run.agent)}: ${traceNote}`])] : []),
   ]);
 
   const progressTbody = el("tbody", { "data-testid": "progress-table-body" });
@@ -533,12 +596,18 @@ async function renderReplayView(name: string): Promise<void> {
     }
 
     // Reasoning
-    if (step.reasoning && step.reasoning.trim().length > 0) {
-      reasoningEl.textContent = step.reasoning;
-      reasoningEl.classList.remove("reasoning-empty");
+    const trace = parseTrace(bundle.run.agent, step.reasoning ?? "");
+    if (trace.length > 0) {
+      reasoningEl.replaceChildren(
+        ...trace.map((entry) =>
+          el("div", { class: "trace-entry", "data-trace-type": entry.type }, [
+            el("h3", { class: "trace-label" }, [entry.label]),
+            el("p", { class: "reasoning-text" }, [entry.text]),
+          ]),
+        ),
+      );
     } else {
-      reasoningEl.textContent = "(no reasoning recorded for this step)";
-      reasoningEl.classList.add("reasoning-empty");
+      reasoningEl.replaceChildren(el("p", { class: "reasoning-text reasoning-empty" }, [emptyTraceText(bundle.run.agent)]));
     }
 
     // Progress table
@@ -715,6 +784,7 @@ async function renderReplayView(name: string): Promise<void> {
 }
 
 async function renderRoute(): Promise<void> {
+  routeToken += 1;
   if (cleanupCurrentView) {
     cleanupCurrentView();
     cleanupCurrentView = null;

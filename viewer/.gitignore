@@ -3,3 +3,6 @@ dist/
 test-results/
 playwright-report/
 .vercel/
+
+# Game frames stay out of git; README.md says how to regenerate them.
+public/replays/*/frames/
