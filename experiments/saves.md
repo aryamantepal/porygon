@@ -68,6 +68,8 @@ All 6,369 steps had the trial's `get_progress()`. Loaded, the state's `get_progr
 
 Adapter 17 adds `got_ss_ticket` and `got_hm_cut` to `events`, in the snapshot and in `get_progress()`. They are the game's flags 0x234 and 0x237, which the third-badge chain's first two levels read. What a press does is unchanged.
 
+Adapter 21 adds `party_levels`, `pokedex_seen` and `pokedex_caught` to `get_progress()`, and `parcel_fetched`, `elite_four_beaten` and `champion` to its `events`. No snapshot shows those three. `"events": false` in a config's environment block leaves `events` out of the snapshot altogether, and `get_progress()` still reports them. What a press does is unchanged.
+
 ## The mart clerk
 
 `saves/mart_clerk.state` is the second town's mart (map 5.3, (2, 5), facing UP), one `A` from the clerk's "May I help you?". It comes from step 2027 of trial 0 of the first-badge Opus run (`opus-chain3-crystal_harness`, the run with the shop loop), the step before that trial first talked to the clerk:

@@ -45,7 +45,7 @@ from agents.direct.player import build_prompt
 from agents.direct.prompts import SYSTEM
 from environments.protocol import Press
 from environments.roles import input_locked
-from evaluation.goals import Chain, Goal, Level, goal_from_dict
+from evaluation.goals import Chain, Goal, Level, goal_from_dict, matches
 from experiments.export_trajectory import export
 from experiments.run import make_environment
 
@@ -193,7 +193,7 @@ def main() -> None:
             before = env.observe().state
             env.step(Press(step["action"]))
             progress = dict(env.get_progress())
-            if progress != step["progress"]:
+            if not matches(step["progress"], progress):  # keys an adapter added since the recording can't differ from it
                 raise SystemExit(f"step {step['step']} ({step['action']}): progress {progress} != recorded {step['progress']}")
             goal = current_goal(step["step"], labels, label_met)
             sink.write(json.dumps({

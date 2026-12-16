@@ -15,6 +15,11 @@ With `auto_wait` set, the runner itself presses the adapter's wait key while the
 says input is locked (`environments.roles.input_locked`), up to `auto_wait` times in a row,
 instead of asking the player. Each such press is an environment step, counted in `steps`
 and `auto_waits` and logged as its own `auto_wait` line; it is not a decision or a model call.
+
+A run has one of three goal modes. A plain goal is one goal. A chain feeds the player
+its next subgoal as each is met. An open-ended run (a goal plus a `Ladder`) gives the
+player one goal for the whole trial and scores the ladder on the side, in the outcome
+only.
 """
 
 from __future__ import annotations
@@ -34,7 +39,9 @@ from environments.protocol import Action, Environment, Observation, Press, RamSt
 from environments.roles import input_locked
 from evaluation import checkpoint as checkpoints
 from evaluation.goals import Chain, Goal, Level
+from evaluation.ladder import Ladder, Spent
 from evaluation.ram_milestones import Milestone, OrderedMilestoneGrader
+from evaluation.scoreboard import Scoreboard
 
 
 @dataclass(frozen=True)
@@ -95,9 +102,11 @@ class TrialResult:
     # Chains only; None (and left out of the logs) for a plain goal.
     levels_reached: int | None = None  # levels met, in order
     levels: list[dict[str, Any]] | None = None  # per level: task_id, met, steps, decisions, model_calls, tokens, reason
-    # RAM-milestone grading (evaluation/ram_milestones.py), when the caller passes milestones and the
+    # What the trial's milestones came to: the scoreboard's report (evaluation/scoreboard.py) in an open-ended run,
+    # else RAM-milestone grading (evaluation/ram_milestones.py) when the caller passes milestones and the
     # environment exposes `ram_state`; None (and left out of the logs) otherwise.
     milestones: dict[str, Any] | None = None
+    coverage: dict[str, int] | None = None  # open-ended runs only: distinct maps and tiles visited
 
 
 def run(
@@ -109,7 +118,7 @@ def run(
     budgets: Budgets,
     trials: int = 1,
     config: Mapping[str, Any] | None = None,
-    milestones: Sequence[Milestone] | None = None,
+    milestones: Sequence[Milestone] | Ladder | None = None,
     checkpoint: bool = False,
     resume: bool = False,
     auto_wait: int = 0,
@@ -132,14 +141,27 @@ def run(
     `ram_state()` after every step, when the environment exposes one; the report lands
     in the trial's outcome and the met milestones in its logs. None grades nothing.
 
+    A `Ladder` there makes the run open-ended. The player gets the goal's text from
+    `start_trial` and nothing after it. The ladder is scored from `get_progress()` at the
+    reset and after every step (evaluation/scoreboard.py), and reaches only the logs. A
+    chain tells the player its subgoals, so a chain with a ladder is refused.
+
     `checkpoint` saves the trial after a decision (evaluation/checkpoint.py), except from one whose
     model calls all failed until a call succeeds, and except while the player says it cannot be saved
     (its `checkpoint` returns None): the last checkpoint then stays. `resume` goes on from it in an existing `run_dir`,
-    with a chain's level and the milestone grader as they were. Everything but the budgets and the code
+    with a chain's level and the milestone grader or scoreboard as they were. Everything but the budgets and the code
     must be what the run started with; the log's `resume` record says which of those it went on with.
     Both take one trial.
     """
     chain = goal if isinstance(goal, Chain) else None
+    ladder = milestones if isinstance(milestones, Ladder) else None
+    if chain and ladder:
+        raise ValueError(f"{chain.task_id!r} is a chain, which tells the player each subgoal; an open-ended run takes one goal")
+    scored: dict[str, Any] = {}
+    if ladder:
+        scored = {"goal_mode": "open_ended", "milestones": ladder.to_list()}
+    elif milestones:
+        scored = {"milestones": [m.name for m in milestones]}
     task_id = chain.task_id if chain else goal.task_id
     if checkpoint or resume:
         if trials != 1:
@@ -154,7 +176,7 @@ def run(
         "action_space": [asdict(action) for action in env.legal_actions()],
         "budgets": asdict(budgets),
         "trials": trials,
-        **({"milestones": [m.name for m in milestones]} if milestones else {}),
+        **scored,
         **({"checkpoint": True} if checkpoint or resume else {}),
         **({"auto_wait": auto_wait} if auto_wait else {}),
     }
@@ -206,7 +228,7 @@ def _run_trial(
     player: Player,
     goal: Goal | Chain,
     budgets: Budgets,
-    milestones: Sequence[Milestone] | None = None,
+    milestones: Sequence[Milestone] | Ladder | None = None,
     *,
     checkpoint: bool = False,
     resume: Mapping[str, Any] | None = None,  # the run config this process was started with
@@ -216,7 +238,8 @@ def _run_trial(
     chain = goal if isinstance(goal, Chain) else None
     levels = chain.levels if chain else (Level(goal),)
     result = TrialResult(trial=index, success=False, reason="", levels_reached=0 if chain else None, levels=[] if chain else None, auto_waits=0 if auto_wait else None)
-    grader = OrderedMilestoneGrader(milestones) if milestones and isinstance(env, RamStateSource) else None
+    scoreboard = Scoreboard(milestones) if isinstance(milestones, Ladder) else None
+    grader = OrderedMilestoneGrader(milestones) if milestones and not scoreboard and isinstance(env, RamStateSource) else None
     started = time.perf_counter()
     saved = discarded = None
     if resume is not None:
@@ -232,7 +255,11 @@ def _run_trial(
             log.flush()
 
         def grade() -> None:
-            """Feed the RAM-state grader, if any, and log each milestone as it is first met."""
+            """Feed the scoreboard or the RAM-state grader, if any, and log each milestone as it is first met."""
+            if scoreboard is not None:
+                spent = Spent(result.steps, result.model_calls, result.prompt_tokens + result.completion_tokens)
+                for name in scoreboard.observe(progress, spent):
+                    write({"kind": "milestone", "event": "met", "name": name, "step": spent.presses, "model_calls": spent.calls, "tokens": spent.tokens})
             if grader is None:
                 return
             for name in grader.observe(env.ram_state()).newly_met:  # type: ignore[attr-defined]
@@ -273,6 +300,7 @@ def _run_trial(
                 "level_start": asdict(level_start),
                 "player": player_state,
                 "grader": grader.checkpoint() if grader else None,
+                "scoreboard": scoreboard.checkpoint() if scoreboard else None,
             }
             checkpoints.save(trial_dir, env, state)
 
@@ -285,7 +313,7 @@ def _run_trial(
             begin()
             keep()
         else:
-            if (grader is None) != (saved["grader"] is None):
+            if (grader is None) != (saved["grader"] is None) or (scoreboard is None) != (saved.get("scoreboard") is None):
                 raise ValueError("the checkpoint and this run disagree on whether milestones are graded")
             observation = env.observe()
             player.restore(saved["player"])  # type: ignore[attr-defined]
@@ -293,6 +321,8 @@ def _run_trial(
             current, level_start = saved["current"], _Spent(**saved["level_start"])
             if grader:
                 grader.restore(saved["grader"])
+            if scoreboard:
+                scoreboard.restore(saved["scoreboard"])
             write({"kind": "resume", "step": result.steps, "time": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "discarded": discarded, "budgets": asdict(budgets), "code": resume.get("code")})
 
         waits_in_row = 0
@@ -383,7 +413,10 @@ def _run_trial(
         result.success = reason == "goal_met"
         result.reason = reason
         result.final_progress = dict(progress)
-        if grader is not None:
+        if scoreboard is not None:
+            result.milestones = scoreboard.report()
+            result.coverage = scoreboard.coverage.report()
+        elif grader is not None:
             result.milestones = grader.report().to_dict()
         review = player.end_trial(TrialOutcome(result.success, reason, result.steps))
         _count_calls(result, review.calls)
@@ -484,10 +517,9 @@ def _as_dict(result: TrialResult) -> dict[str, Any]:
     data = asdict(result)
     if result.levels is None:
         del data["levels"], data["levels_reached"]
-    if result.milestones is None:
-        del data["milestones"]
-    if result.auto_waits is None:
-        del data["auto_waits"]
+    for name in ("milestones", "coverage", "auto_waits"):
+        if data[name] is None:
+            del data[name]
     return data
 
 

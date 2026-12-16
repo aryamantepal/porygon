@@ -62,6 +62,8 @@ Every run config records:
 
 A goal may be a chain of levels, each judged from `get_progress()` in order within one trial, and a player's state carries from one level to the next.
 
+An open-ended run gives the player one goal for the whole trial. Its milestones are scored from `get_progress()` on every step and written to the outcome. No milestone, and no status of one, enters a prompt, a snapshot, or a call to the player.
+
 Record task success, game progression, environment steps, token usage and cost, recovery, skill reuse, and reliability across repeated trials. Persist prompts, model calls, trajectories, and checkpoints with the run. Ablations are configs for the same runner.
 
 ## Viewer

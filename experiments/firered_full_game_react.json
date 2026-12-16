@@ -1,0 +1,58 @@
+{
+  "environment": {
+    "name": "firered",
+    "rom": "roms/firered.gba",
+    "state": "saves/start.state",
+    "mode": "structured",
+    "door_kinds": true,
+    "events": false
+  },
+  "agent": {
+    "name": "react",
+    "reasoning_label": "Plan",
+    "history_turns": 10,
+    "action_interface": "tools",
+    "specialists": true
+  },
+  "model": {
+    "provider": "claude_code",
+    "id": "opus",
+    "effort": "medium",
+    "fast_effort": "low"
+  },
+  "goal": {
+    "task_id": "firered-full-game",
+    "text": "Play Pokémon FireRed and become the Pokémon League Champion (earn all 8 Gym Badges and defeat the Elite Four).",
+    "success": {
+      "events": {
+        "champion": true
+      }
+    }
+  },
+  "milestones": [
+    {"id": "downstairs", "text": "Leave the bedroom by the stairs.", "success": {"map": [4, 0]}},
+    {"id": "outside", "text": "Leave the house.", "success": {"map": [3, 0]}},
+    {"id": "starter", "text": "Get the first Pokémon.", "success": {"events": {"got_starter": true}}},
+    {"id": "route-1", "text": "Reach Route 1.", "success": {"map": [3, 19]}},
+    {"id": "parcel-fetched", "text": "Fetch Oak's parcel from the Viridian mart.", "success": {"events": {"parcel_fetched": true}}},
+    {"id": "parcel-delivered", "text": "Deliver the parcel to Oak.", "success": {"events": {"parcel_delivered": true}}},
+    {"id": "badge-1", "text": "Hold 1 badge.", "success": {"badge_count": 1}},
+    {"id": "badge-2", "text": "Hold 2 badges.", "success": {"badge_count": 2}},
+    {"id": "badge-3", "text": "Hold 3 badges.", "success": {"badge_count": 3}},
+    {"id": "badge-4", "text": "Hold 4 badges.", "success": {"badge_count": 4}},
+    {"id": "badge-5", "text": "Hold 5 badges.", "success": {"badge_count": 5}},
+    {"id": "badge-6", "text": "Hold 6 badges.", "success": {"badge_count": 6}},
+    {"id": "badge-7", "text": "Hold 7 badges.", "success": {"badge_count": 7}},
+    {"id": "badge-8", "text": "Hold 8 badges.", "success": {"badge_count": 8}},
+    {"id": "elite-four", "text": "Beat all four of the Elite Four.", "success": {"events": {"elite_four_beaten": true}}},
+    {"id": "champion", "text": "Enter the Hall of Fame.", "success": {"events": {"champion": true}}}
+  ],
+  "budgets": {
+    "max_steps": 100000,
+    "max_decisions": 200000,
+    "max_model_calls": 20000,
+    "max_tokens": 40000000,
+    "max_error_streak": 5
+  },
+  "trials": 2
+}
