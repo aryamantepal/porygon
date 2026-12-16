@@ -500,6 +500,22 @@ def test_objects_far_from_the_camera_are_listed_from_the_map_header(env):
         assert state["grid"][y][x] == "#"
 
 
+def test_item_notes_say_what_an_item_looks_like():
+    """The note names the sprite, only on items, and only when the switch is on."""
+    from environments.pokemon_firered import FireRedConfig, FireRedEnv
+
+    places = {}
+    for item_notes in (False, True):
+        env = FireRedEnv(FireRedConfig(Path(ROM), Path(STATE), ObservationMode.STRUCTURED, item_notes=item_notes))
+        env.reset()
+        for key in ESCORT_TO_THE_LAB[:102]:
+            state = env.step(Press(key)).observation.state
+        places[item_notes] = state["places"]
+    assert all("note" not in place for place in places[False])
+    assert [place for place in places[True] if "note" in place] == [{**place, "note": "looks like a ball"} for place in places[False] if place["role"] == "item"]
+    assert len(places[True]) == len(places[False]) and any("note" in place for place in places[True])
+
+
 def test_the_navigator_takes_a_ball_off_the_lab_table(env):
     """An item on a table cannot be stood on: go_to stops beside it, and talk_to there picks the starter."""
     from agents.harness.tools import tool_steps

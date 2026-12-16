@@ -109,7 +109,8 @@ def main() -> None:
     saves = {int(step): Path(path) for step, path in (item.split("=", 1) for item in args.save_at)}
     env = FireRedEnv(FireRedConfig(
         args.rom, state, mode, hold_frames=args.hold_frames, release_frames=args.release_frames,
-        door_kinds=environment.get("door_kinds", False), wait_for_input=environment.get("wait_for_input", False),
+        door_kinds=environment.get("door_kinds", False), item_notes=environment.get("item_notes", False),
+        wait_for_input=environment.get("wait_for_input", False),
     ))
     if args.frames_dir is not None:
         args.frames_dir.mkdir(parents=True, exist_ok=True)
