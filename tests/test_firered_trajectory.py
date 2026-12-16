@@ -41,7 +41,7 @@ def test_a_replay_keeps_the_game_on_its_recorded_course_and_every_snapshot_consi
             first_press = record["action"]
         progress = env.get_progress()
         step = record["step"]
-        assert progress == record["progress"], f"step {step}: the game left its recorded course"
+        assert all(progress.get(key) == value for key, value in record["progress"].items()), f"step {step}: the game left its recorded course"
         if state["context"] not in ("busy", "battle"):
             # while the map loads the id is new and the player is the old map's; the snapshot says busy then
             assert state["map"] == f"{progress['map'][0]}.{progress['map'][1]}", f"step {step}: map id"

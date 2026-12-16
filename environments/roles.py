@@ -40,7 +40,8 @@ them missing.
                with one the adapter cannot describe further
     events     {id: bool} progress the game itself records (its event flags, read from memory),
                under the adapter's own ids ("parcel_delivered"); a harness may show them and
-               notice one turning true, but must not branch on an id
+               notice one turning true, but must not branch on an id. An adapter may be told to
+               leave them out, for a run that hides its milestones from the player
     inventory  {pocket name: [{"id", "name", "count"}, ...]} the bag's pockets, each slot
                that holds something (an adapter may use other shapes; the fields a
                harness needs are the item's name and how many it has); a slot may
