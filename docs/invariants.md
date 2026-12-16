@@ -45,7 +45,7 @@ Bug fixes found in the log (62 commits, PRs and closed issues): 16 behaviour fix
 | Standing next to a person must use a standable tile | tools.py | **counterexample found, fixed** | `go_to` a person picked a wall beside them as the goal and failed with "cannot be entered": `['......','..##..','...#..','......']`, start `(4,2)`, person `(2,1)`. Adjacent goals are now filtered to walkable tiles (`test_go_to_a_person_or_object_stops_next_to_it`, mutant M17) | Talking to anyone with a wall next to them failed |
 | Expanding `press` yields exactly the counted number of presses (clamped to 1..20); `pick_option` presses `abs(index - cursor) + 1` | tools.py | property-tested; `pick_option` **proved** exhaustively for cursor and index in 0..40 | `test_press_expands_to_exactly_the_counted_number_of_presses`, `test_press_counts_are_exact_for_pick_option` | Steps are the cost-to-goal numbers |
 | Steps and decisions never exceed their caps; no decision starts once any budget (steps, decisions, calls, tokens) is used up | `evaluation/runner.py` | **bounded-checked** (CrossHair, `budget_gate`, `level_gate`: both directions of the gate, caps up to 50) and property-tested (stateful-style runs over random budgets and scripts) | `contracts.py`; `test_runner_never_starts_a_decision_past_a_budget` | Arms of a comparison must get equal budgets |
-| `max_model_calls` and `max_tokens` can be overshot by the last decision | runner | **counterexample found, filed** [#49](https://github.com/aryamantepal/porygon/issues/49) | A decision may make several calls; fixing it changes when experiments stop | Equal-budget comparisons |
+| `max_model_calls`, `max_tokens`, and `max_wall_seconds` are checked before the next decision. The decision that crosses them finishes, and `end_trial` review calls are counted after the stop | `evaluation/runner.py` `Budgets` | **documented** ([#49](https://github.com/aryamantepal/porygon/issues/49)); `test_call_and_token_caps_let_the_crossing_decision_and_the_review_finish` pins calls and tokens. Wall clock uses the same check and has no test | A hard stop inside `decide` would change when existing experiments end | Equal call, token, or wall-clock budgets are pre-decision checks |
 | Default decision budget is `2 * max_steps` | runner | **bounded-checked** (CrossHair) | `default_decision_budget` | Bounds invalid outputs |
 | Steps equal the non-invalid decisions | runner | property-tested | same test | Step counts come from presses |
 | Chain levels advance only when `get_progress()` meets the level, strictly in order, re-checked after advancing; per-level steps sum to the trial's | runner | **proved** exhaustively: every key sequence of length 1..6 over 3 keys on a 3-level chain (1,092 runs) against an independent model; property-tested beyond that | `test_chain_advance_exhaustive_over_every_short_key_sequence`, `test_chain_levels_advance_only_when_progress_says_so_and_in_order` | A claimed or skipped level would score progress never made |
@@ -68,11 +68,11 @@ Bug fixes found in the log (62 commits, PRs and closed issues): 16 behaviour fix
 
 ## Not checked
 
-The runner's wall-clock budget, the adapter (another agent owns `environments/pokemon_firered/`), and model-dependent behaviour. Hypothesis and bounded CrossHair results are empirical: they found nothing up to their limits and prove nothing beyond them.
+The runner's wall-clock budget (the same pre-decision check as calls and tokens, with no test of its own), the adapter (another agent owns `environments/pokemon_firered/`), and model-dependent behaviour. Hypothesis and bounded CrossHair results are empirical: they found nothing up to their limits and prove nothing beyond them.
 
 ## Counterexamples, summarised
 
 1. Wall tile chosen as the standing tile beside a person (real navigator bug, fixed).
 2. Empty goal success is met at step 0 (fixed by validation; no config affected).
 3. Place id ending in "." unreachable (filed #48).
-4. Model-call and token budgets overshoot by one decision (filed #49).
+4. Model-call and token budgets overshoot by the last decision, and the end-of-trial review can add more (documented on `Budgets`, #49). Wall clock matches that check and is not tested.

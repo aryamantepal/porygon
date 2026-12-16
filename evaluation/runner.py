@@ -30,6 +30,26 @@ from evaluation.ram_milestones import Milestone, OrderedMilestoneGrader
 
 @dataclass(frozen=True)
 class Budgets:
+    """Caps the runner checks before it asks for another decision.
+
+    Each decision adds one decision and at most one environment step, so
+    `max_steps` and `max_decisions` still hold when the trial ends.
+
+    `max_model_calls`, `max_tokens`, and `max_wall_seconds` are checked at that
+    same point. The decision already started is allowed to finish, and one
+    decision can make several model calls (Voyager's default cap is 12, the
+    harness's is 8) and spend many tokens, or run for a long time. `end_trial`
+    then counts its review calls, after the trial has already stopped. A trial can therefore
+    finish above those three caps: by whatever the last decision spent, plus the
+    review. Steps and decisions do not.
+
+    That is the comparison rule for equal call, token, or wall-clock budgets
+    (#49). A hard stop inside `decide` would change when existing experiments
+    end, so the runner does not do it. `evaluation.audit.BudgetedModel` can
+    refuse a later call once a cap is already reached, and `experiments/run.py`
+    does not install it.
+    """
+
     max_steps: int  # environment steps
     max_decisions: int | None = None  # defaults to 2 * max_steps; bounds invalid outputs
     max_model_calls: int | None = None

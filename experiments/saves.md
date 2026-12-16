@@ -67,3 +67,13 @@ python -m experiments.play experiments/firered_7b_chain2_crystal_harness_doorkin
 ```
 
 The config is the one the trajectory records. `play.py` saves the state after every step, so the session's state after a call is the state after that call's last step.
+
+## `saves/battle.state`
+
+`tests/test_firered_rom.py::test_battle_block_describes_the_rival_fight` loads this file and reads the first `observe()`, with no presses in between. The adapter lists a `bag` option only while the action menu is taking input (`environments/pokemon_firered/adapter.py`, `_battle_options`). The state has to be that menu of the rival fight, and the block the test reads is:
+
+- the player's Bulbasaur, level 5, 20/20 HP, Tackle (35 power, 35 uses) and Growl
+- a level-5 trainer Pokémon at 18/18 HP
+- an option with `id` `bag` and `kind` `item`
+
+The file stays out of git, with its `.state.json` sidecar. The test skips unless `PORYGON_BATTLE_STATE` is set. [#82](https://github.com/aryamantepal/porygon/issues/82) reports a local copy whose options omit `bag`. Recapture that state on the action menu and leave the test as it is. The milestone states in the table above are overworld, so they are the wrong source. The fake memory image in `tests/test_battle.py` covers the bag option without a ROM (`test_trainer_battles_offer_no_run_and_no_catch`).
