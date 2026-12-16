@@ -200,6 +200,12 @@ def make_player(spec: dict[str, Any], model: ChatModel):
             **knowledge(spec),
             **memory(spec),
         )
+    if name == "claude_code":
+        from agents.claude_code import ClaudeCodePlayer
+
+        # The model section picks the model; the player runs `claude` itself, so `model` is only read for its id and effort.
+        options = {key: spec[key] for key in ("max_cost_usd", "session_cost_usd", "session_presses", "request_timeout", "max_failed_sessions") if key in spec}
+        return ClaudeCodePlayer(notes_path=Path(spec["notes_path"]), model=model.model_id, effort=model.effort, **options)
     raise ValueError(f"unknown agent {name!r}")
 
 
@@ -336,6 +342,8 @@ def main() -> None:
     player = make_player(spec["agent"], model)  # before the environment: a missing backbone should not cost a ROM load
     env = make_environment(spec["environment"])
     goal = goal_from_dict(spec["goal"])
+    if hasattr(player, "read_progress"):  # a tool-driven player reads progress between steps, through the same adapter the runner uses
+        player.read_progress = env.get_progress
     run_dir = args.run_dir or Path("runs") / f"{time.strftime('%Y%m%d-%H%M%S')}-{goal.task_id}-{player.name}"
     milestones = None
     if spec["environment"]["name"] == "firered":
