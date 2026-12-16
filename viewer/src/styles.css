@@ -353,16 +353,6 @@ input:focus-visible {
   font-size: 11px;
   color: var(--muted);
 }
-/* One swipeable row on a phone, so the game screen stays near the top. */
-@media (max-width: 640px) {
-  .switcher {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
-  .switch-link {
-    flex: none;
-  }
-}
 
 .run-top {
   display: grid;
