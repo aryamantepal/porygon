@@ -14,7 +14,7 @@ from environments.protocol import Action, Observation, ObservationMode, Press, P
 from environments.pokemon_firered import ram_state, symbols as sym
 from environments.pokemon_firered.battle_state import BattleDecoder
 from environments.pokemon_firered.buttons import Button
-from environments.pokemon_firered.text import decode, ends_in_prompt, on_screen
+from environments.pokemon_firered.text import decode, on_screen
 from environments.pokemon_firered.emulator import Emulator, MgbaEmulator, rom_identity
 
 
@@ -23,7 +23,7 @@ WAIT = "WAIT"  # no button: let the game run for one tap's worth of frames
 # Which snapshot the adapter produces. Bump it with every change to what `observe()` reports,
 # what `get_progress()` returns, or what a step does, and record it with each run, so results
 # from before and after can be told apart.
-ADAPTER_VERSION = 11
+ADAPTER_VERSION = 12
 
 
 @dataclass(frozen=True)
@@ -269,16 +269,15 @@ class FireRedEnv:
         return "move" if handler in sym.CHOOSE_MOVE else None
 
     def _battle_input_ready(self) -> bool:
-        """Whether a press changes the game now: a menu is open, or a message waits for a confirm.
+        """Whether a press changes the game now: a menu is open, or the message printer waits for a button.
 
-        False while the game draws, animates or prints a message that goes on by itself;
-        a press then is dropped.
+        False while the game draws, animates, or prints a message (or pauses between texts); a press
+        then is dropped.
         """
         if self._battle_menu():
             return True
-        if self._read_u32(self._symbols.controller_func) == sym.BATTLE_TEXT_WAIT:
-            return ends_in_prompt(self._emulator.read(self._symbols.battle_text, sym.BATTLE_TEXT_MAX))
-        return False
+        printer = self._emulator.read(self._symbols.text_printer + sym.PRINTER_ACTIVE, 2)
+        return printer[0] == 1 and printer[1] in sym.PRINTER_WAIT_STATES
 
     def _battle_options(self, moves: list[dict[str, Any]], trainer: bool) -> list[dict[str, Any]]:
         """Each option carries the exact keys that choose it from the menu on screen.
