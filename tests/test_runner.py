@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from agents.common import parse_action, render_observation
-from agents.models import Message, OllamaChat, ScriptedModel
+from agents.models import Message, ModelCall, OllamaChat, ScriptedModel
 from agents.protocol import Decision, Review, TrialOutcome
 from environments.lineworld import LineWorld, LineWorldConfig
 from environments.protocol import Environment, ObservationMode, Press
@@ -61,6 +61,63 @@ def test_runner_stops_when_goal_met(tmp_path):
     results = run(run_dir=tmp_path / "run", env=LineWorld(), player=player, goal=REACH_END, budgets=Budgets(max_steps=50))
     assert results[0].success and results[0].steps == 9 and results[0].reason == "goal_met"
     assert player.outcomes == [TrialOutcome(True, "goal_met", 9)]
+
+
+class SeveralCalls:
+    """One decision of several model calls, then a review with its own calls."""
+
+    name = "several-calls"
+
+    def __init__(self, decision_calls: int, review_calls: int, prompt_tokens: int) -> None:
+        self.decision_calls = decision_calls
+        self.review_calls = review_calls
+        self.prompt_tokens = prompt_tokens
+        self.decisions = 0
+
+    def mechanisms(self):
+        return {}
+
+    def start_trial(self, goal: str) -> None:
+        pass
+
+    def decide(self, observation, legal_actions):
+        self.decisions += 1
+        calls = tuple(ModelCall("m", [], "", None, self.prompt_tokens, 0, 0.0) for _ in range(self.decision_calls))
+        return Decision(Press("RIGHT"), None, calls)
+
+    def end_trial(self, outcome):
+        calls = tuple(ModelCall("m", [], "", None, self.prompt_tokens, 0, 0.0) for _ in range(self.review_calls))
+        return Review(calls=calls)
+
+
+def test_call_and_token_caps_let_the_crossing_decision_and_the_review_finish(tmp_path):
+    """#49: call and token caps stop the next decision. The one that crossed them, and end_trial, still count."""
+    player = SeveralCalls(decision_calls=3, review_calls=2, prompt_tokens=5)
+    result = run(
+        run_dir=tmp_path / "calls",
+        env=LineWorld(),
+        player=player,
+        goal=REACH_END,
+        budgets=Budgets(max_steps=50, max_model_calls=1, max_tokens=1),
+    )[0]
+    assert player.decisions == 1
+    assert result.reason == "max_model_calls"
+    assert result.steps == 1 and result.decisions == 1
+    assert result.model_calls == 5  # 3 in the decision, 2 in the review
+    assert result.prompt_tokens == 25
+
+    tokens = SeveralCalls(decision_calls=1, review_calls=4, prompt_tokens=10)
+    token_result = run(
+        run_dir=tmp_path / "tokens",
+        env=LineWorld(),
+        player=tokens,
+        goal=REACH_END,
+        budgets=Budgets(max_steps=50, max_tokens=1),
+    )[0]
+    assert tokens.decisions == 1
+    assert token_result.reason == "max_tokens"
+    assert token_result.model_calls == 5
+    assert token_result.prompt_tokens == 50
 
 
 def test_runner_stops_on_step_budget(tmp_path):
