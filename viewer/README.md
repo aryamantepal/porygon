@@ -80,22 +80,41 @@ Do not commit ROMs or save states. Replay bundles contain only frames the agent
 saw and post-step progress; confirm with the repository owner before publishing
 a real FireRed run.
 
-### `opus-first-badge`
+### Regenerating the frames of the listed bundles
 
-The run is structured-mode, so its frames come from replaying its presses. It was
-recorded on adapter 11 (commit `658c528`, #92), and an older adapter reports
-different progress, so replay it with that commit's `environments/`. From the
-repo root:
+Every bundle except `opus-route-1-direct` comes from a structured-mode run, so its
+frames come from replaying its presses. An adapter version other than the one a
+run was recorded on can report different progress, so replay each run with the
+`environments/` of the commit below.
+
+| Bundle | Run | Trial | Adapter | Commit |
+| --- | --- | --- | --- | --- |
+| `opus-first-badge` | `opus-chain3-rerun-20261213` | 0 | 11 | `658c528` |
+| `opus-first-badge-2` | `opus-chain3-rerun-20261213` | 1 | 11 | `658c528` |
+| `opus-first-badge-3` | `opus-chain3-viridian-fix` | 0 | 9 | `dfec960` |
+| `opus-route-1-direct` | `opus-chain2b-direct` | 0 | 6 | `a01c259` |
+| `opus-route-1-reflexion` | `opus-chain2r120-reflexion_insights_tools` | 1 | 6 | `634c042` |
+| `opus-route-1-voyager` | `opus-chain2-voyager_tools_params` | 0 | 6 | `634c042` |
+| `opus-route-1-continual` | `opus-chain2-continual` | 0 | 6 | `634c042` |
+
+The Voyager and Continual Harness runs were recorded from a checkout with
+uncommitted changes. Their presses still replay to the recorded progress at every
+step, but the commit may not hold the exact agent code that played.
+
+From the repo root, for `opus-first-badge`:
 
 ```sh
-mkdir -p /tmp/adapter11/experiments
-git archive 658c528 environments | tar -x -C /tmp/adapter11
-cp experiments/replay_check.py /tmp/adapter11/experiments/
-PYTHONPATH=/tmp/adapter11 uv run python /tmp/adapter11/experiments/replay_check.py \
+mkdir -p /tmp/adapter/experiments
+git archive 658c528 environments | tar -x -C /tmp/adapter
+cp experiments/replay_check.py /tmp/adapter/experiments/
+PYTHONPATH=/tmp/adapter uv run python /tmp/adapter/experiments/replay_check.py \
   runs/opus-chain3-rerun-20261213/trials/000/steps.jsonl --frames-dir /tmp/opus-frames
 uv run --group replay python -m evaluation.replay_export runs/opus-chain3-rerun-20261213 --trial 0 \
   --out viewer/public/replays/opus-first-badge/ --replay-frames /tmp/opus-frames
 ```
+
+`opus-route-1-direct` recorded its screens, so it needs only the last command,
+without `--replay-frames`.
 
 ## Deploying to Vercel
 

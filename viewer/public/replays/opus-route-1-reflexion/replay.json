@@ -1,0 +1,8169 @@
+{
+  "format": "porygon-replay",
+  "version": 1,
+  "run": {
+    "game": "firered",
+    "agent": "reflexion",
+    "model": "opus",
+    "config_hash": "1971694219341422602c7deaaf369d1bfaea5b46703d2dc090809be73df663a3",
+    "trial": 1,
+    "outcome": {
+      "success": false,
+      "reason": "level_max_steps",
+      "steps": 302,
+      "decisions": 311,
+      "invalid_decisions": 9,
+      "model_calls": 27,
+      "prompt_tokens": 81838,
+      "completion_tokens": 1306,
+      "wall_seconds": 114.48595520900562,
+      "frames": 7248,
+      "final_progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      },
+      "levels_reached": 3,
+      "levels": [
+        {
+          "task_id": "firered-downstairs",
+          "met": true,
+          "steps": 16,
+          "decisions": 17,
+          "model_calls": 3,
+          "reason": "goal_met"
+        },
+        {
+          "task_id": "firered-leave-house",
+          "met": true,
+          "steps": 16,
+          "decisions": 21,
+          "model_calls": 11,
+          "reason": "goal_met"
+        },
+        {
+          "task_id": "firered-starter",
+          "met": true,
+          "steps": 150,
+          "decisions": 153,
+          "model_calls": 9,
+          "reason": "goal_met"
+        },
+        {
+          "task_id": "firered-reach-route-1",
+          "met": false,
+          "steps": 120,
+          "decisions": 120,
+          "model_calls": 3,
+          "reason": "level_max_steps"
+        }
+      ]
+    },
+    "task_id": "firered-starter-chain",
+    "goal": "Leave your bedroom by going down the stairs. -> Leave the house and step outside. -> Get your first Pok\u00e9mon. -> Follow the road north out of town to the first route.",
+    "frames_source": "replay"
+  },
+  "steps": [
+    {
+      "i": 0,
+      "frame": "frames/000000.webp",
+      "action": null,
+      "reasoning": "[invalid_tool_call] '' is not a tool call",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 6,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 1,
+      "frame": "frames/000001.webp",
+      "action": "RIGHT",
+      "reasoning": "The last turn sent \"(nothing)\", which isn't a valid action, so nothing happened. I'm in the bedroom on map 4.1 and the stairs are door_0 at [10, 2], leading to 4.0. Walking to door_0 should take me downstairs.",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 6,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 2,
+      "frame": "frames/000002.webp",
+      "action": "RIGHT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 7,
+        "y": 6,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 3,
+      "frame": "frames/000003.webp",
+      "action": "UP",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 7,
+        "y": 6,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 4,
+      "frame": "frames/000004.webp",
+      "action": "UP",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 7,
+        "y": 5,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 5,
+      "frame": "frames/000005.webp",
+      "action": "UP",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 6,
+      "frame": "frames/000006.webp",
+      "action": "RIGHT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 7,
+      "frame": "frames/000007.webp",
+      "action": "RIGHT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 8,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 8,
+      "frame": "frames/000008.webp",
+      "action": "RIGHT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 9,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 9,
+      "frame": "frames/000009.webp",
+      "action": "RIGHT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 10,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 10,
+      "frame": "frames/000010.webp",
+      "action": "UP",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 10,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 11,
+      "frame": "frames/000011.webp",
+      "action": "UP",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 10,
+        "y": 3,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 12,
+      "frame": "frames/000012.webp",
+      "action": "UP",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 10,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 13,
+      "frame": "frames/000012.webp",
+      "action": "UP",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 10,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 14,
+      "frame": "frames/000012.webp",
+      "action": "UP",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 10,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 15,
+      "frame": "frames/000015.webp",
+      "action": "LEFT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 10,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 16,
+      "frame": "frames/000016.webp",
+      "action": "WAIT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          0
+        ],
+        "x": 10,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 17,
+      "frame": "frames/000017.webp",
+      "action": "WAIT",
+      "reasoning": "[busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          0
+        ],
+        "x": 10,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 18,
+      "frame": "frames/000018.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          0
+        ],
+        "x": 10,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 19,
+      "frame": "frames/000018.webp",
+      "action": null,
+      "reasoning": "[tool_end] pressed WAIT x1 / [invalid_tool_call] '' is not a tool call",
+      "progress": {
+        "map": [
+          4,
+          0
+        ],
+        "x": 10,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 20,
+      "frame": "frames/000018.webp",
+      "action": null,
+      "reasoning": "[invalid_tool_call] '' is not a tool call",
+      "progress": {
+        "map": [
+          4,
+          0
+        ],
+        "x": 10,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 21,
+      "frame": "frames/000018.webp",
+      "action": null,
+      "reasoning": "[invalid_tool_call] '' is not a tool call",
+      "progress": {
+        "map": [
+          4,
+          0
+        ],
+        "x": 10,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 22,
+      "frame": "frames/000018.webp",
+      "action": null,
+      "reasoning": "[invalid_tool_call] '' is not a tool call",
+      "progress": {
+        "map": [
+          4,
+          0
+        ],
+        "x": 10,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 23,
+      "frame": "frames/000018.webp",
+      "action": null,
+      "reasoning": "[invalid_tool_call] '' is not a tool call",
+      "progress": {
+        "map": [
+          4,
+          0
+        ],
+        "x": 10,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 24,
+      "frame": "frames/000024.webp",
+      "action": "LEFT",
+      "reasoning": "I'm downstairs on map 4.0, standing at [10, 2]. The exit is door_1 at [4, 8], and it leads outside to 3.0. Walking to door_1 should take me out of the house.",
+      "progress": {
+        "map": [
+          4,
+          0
+        ],
+        "x": 9,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 25,
+      "frame": "frames/000025.webp",
+      "action": "LEFT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          0
+        ],
+        "x": 8,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 26,
+      "frame": "frames/000026.webp",
+      "action": "LEFT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          0
+        ],
+        "x": 7,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 27,
+      "frame": "frames/000027.webp",
+      "action": "LEFT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          0
+        ],
+        "x": 6,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 28,
+      "frame": "frames/000028.webp",
+      "action": "LEFT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          0
+        ],
+        "x": 5,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 29,
+      "frame": "frames/000029.webp",
+      "action": "LEFT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          0
+        ],
+        "x": 4,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 30,
+      "frame": "frames/000030.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          0
+        ],
+        "x": 4,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 31,
+      "frame": "frames/000031.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          0
+        ],
+        "x": 4,
+        "y": 3,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 32,
+      "frame": "frames/000032.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          0
+        ],
+        "x": 4,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 33,
+      "frame": "frames/000033.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          0
+        ],
+        "x": 4,
+        "y": 5,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 34,
+      "frame": "frames/000034.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          0
+        ],
+        "x": 4,
+        "y": 6,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 35,
+      "frame": "frames/000035.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          0
+        ],
+        "x": 4,
+        "y": 7,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 36,
+      "frame": "frames/000036.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          0
+        ],
+        "x": 4,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 37,
+      "frame": "frames/000037.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 6,
+        "y": 7,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 38,
+      "frame": "frames/000038.webp",
+      "action": "WAIT",
+      "reasoning": "[busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 6,
+        "y": 7,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 39,
+      "frame": "frames/000039.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 6,
+        "y": 7,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 40,
+      "frame": "frames/000040.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 41,
+      "frame": "frames/000041.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 42,
+      "frame": "frames/000041.webp",
+      "action": null,
+      "reasoning": "[tool_end] pressed WAIT x1 / [invalid_tool_call] '' is not a tool call",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 43,
+      "frame": "frames/000041.webp",
+      "action": null,
+      "reasoning": "[invalid_tool_call] '' is not a tool call",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 44,
+      "frame": "frames/000041.webp",
+      "action": null,
+      "reasoning": "[invalid_tool_call] '' is not a tool call",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 45,
+      "frame": "frames/000045.webp",
+      "action": "RIGHT",
+      "reasoning": "I'm outside in town on map 3.0 at [6, 8]. The several \"(nothing)\" turns before this did nothing. trigger_0 at [12, 1] sits next to the north exit and should start the Oak event, so I'll walk there.",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 46,
+      "frame": "frames/000046.webp",
+      "action": "RIGHT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 7,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 47,
+      "frame": "frames/000047.webp",
+      "action": "RIGHT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 8,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 48,
+      "frame": "frames/000048.webp",
+      "action": "RIGHT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 9,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 49,
+      "frame": "frames/000049.webp",
+      "action": "RIGHT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 10,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 50,
+      "frame": "frames/000050.webp",
+      "action": "UP",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 10,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 51,
+      "frame": "frames/000051.webp",
+      "action": "UP",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 10,
+        "y": 7,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 52,
+      "frame": "frames/000052.webp",
+      "action": "UP",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 10,
+        "y": 6,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 53,
+      "frame": "frames/000053.webp",
+      "action": "UP",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 10,
+        "y": 5,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 54,
+      "frame": "frames/000054.webp",
+      "action": "UP",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 10,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 55,
+      "frame": "frames/000055.webp",
+      "action": "UP",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 10,
+        "y": 3,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 56,
+      "frame": "frames/000056.webp",
+      "action": "UP",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 10,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 57,
+      "frame": "frames/000057.webp",
+      "action": "RIGHT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 10,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 58,
+      "frame": "frames/000058.webp",
+      "action": "RIGHT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 11,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 59,
+      "frame": "frames/000059.webp",
+      "action": "RIGHT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 60,
+      "frame": "frames/000060.webp",
+      "action": "UP",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 61,
+      "frame": "frames/000061.webp",
+      "action": "UP",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 62,
+      "frame": "frames/000061.webp",
+      "action": "WAIT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 63,
+      "frame": "frames/000063.webp",
+      "action": "WAIT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 64,
+      "frame": "frames/000064.webp",
+      "action": "A",
+      "reasoning": "[tool_end] the game switched to dialogue",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 65,
+      "frame": "frames/000065.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 66,
+      "frame": "frames/000066.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 67,
+      "frame": "frames/000066.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 68,
+      "frame": "frames/000066.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 69,
+      "frame": "frames/000069.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 70,
+      "frame": "frames/000070.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed A x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 71,
+      "frame": "frames/000070.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 72,
+      "frame": "frames/000072.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 73,
+      "frame": "frames/000073.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 74,
+      "frame": "frames/000074.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 75,
+      "frame": "frames/000075.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 76,
+      "frame": "frames/000076.webp",
+      "action": "B",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] still busy after 6 waits; backing out",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 77,
+      "frame": "frames/000076.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed B x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 78,
+      "frame": "frames/000078.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 79,
+      "frame": "frames/000079.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed WAIT x1",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 80,
+      "frame": "frames/000080.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 81,
+      "frame": "frames/000081.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 82,
+      "frame": "frames/000082.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 83,
+      "frame": "frames/000083.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 84,
+      "frame": "frames/000084.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 85,
+      "frame": "frames/000085.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 86,
+      "frame": "frames/000086.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 87,
+      "frame": "frames/000087.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 88,
+      "frame": "frames/000088.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 89,
+      "frame": "frames/000089.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 90,
+      "frame": "frames/000090.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 1,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 91,
+      "frame": "frames/000091.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed A x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 2,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 92,
+      "frame": "frames/000092.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 11,
+        "y": 3,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 93,
+      "frame": "frames/000093.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 11,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 94,
+      "frame": "frames/000094.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 11,
+        "y": 6,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 95,
+      "frame": "frames/000095.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 11,
+        "y": 7,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 96,
+      "frame": "frames/000096.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 11,
+        "y": 9,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 97,
+      "frame": "frames/000097.webp",
+      "action": "B",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] still busy after 6 waits; backing out",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 11,
+        "y": 10,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 98,
+      "frame": "frames/000098.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed B x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 11,
+        "y": 12,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 99,
+      "frame": "frames/000099.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 11,
+        "y": 13,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 100,
+      "frame": "frames/000100.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 12,
+        "y": 14,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 101,
+      "frame": "frames/000101.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 13,
+        "y": 14,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 102,
+      "frame": "frames/000102.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 15,
+        "y": 14,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 103,
+      "frame": "frames/000103.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 15,
+        "y": 14,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 104,
+      "frame": "frames/000104.webp",
+      "action": "B",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] still busy after 6 waits; backing out",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 16,
+        "y": 13,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 105,
+      "frame": "frames/000105.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed B x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 16,
+        "y": 13,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 106,
+      "frame": "frames/000106.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          3,
+          0
+        ],
+        "x": 16,
+        "y": 13,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 107,
+      "frame": "frames/000107.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 12,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 108,
+      "frame": "frames/000108.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 12,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 109,
+      "frame": "frames/000109.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 12,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 110,
+      "frame": "frames/000110.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 12,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 111,
+      "frame": "frames/000111.webp",
+      "action": "B",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] still busy after 6 waits; backing out",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 12,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 112,
+      "frame": "frames/000112.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed B x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 12,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 113,
+      "frame": "frames/000113.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 10,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 114,
+      "frame": "frames/000114.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 9,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 115,
+      "frame": "frames/000115.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 7,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 116,
+      "frame": "frames/000116.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 6,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 117,
+      "frame": "frames/000117.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 118,
+      "frame": "frames/000118.webp",
+      "action": "B",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] still busy after 6 waits; backing out",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 119,
+      "frame": "frames/000119.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed B x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 120,
+      "frame": "frames/000120.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 121,
+      "frame": "frames/000121.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 122,
+      "frame": "frames/000122.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 123,
+      "frame": "frames/000123.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 124,
+      "frame": "frames/000124.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 125,
+      "frame": "frames/000124.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed A x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 126,
+      "frame": "frames/000126.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 127,
+      "frame": "frames/000127.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed WAIT x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 128,
+      "frame": "frames/000128.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 129,
+      "frame": "frames/000129.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 130,
+      "frame": "frames/000130.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 131,
+      "frame": "frames/000131.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 132,
+      "frame": "frames/000132.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 133,
+      "frame": "frames/000133.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 134,
+      "frame": "frames/000134.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 135,
+      "frame": "frames/000135.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 136,
+      "frame": "frames/000136.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 137,
+      "frame": "frames/000137.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 138,
+      "frame": "frames/000138.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 139,
+      "frame": "frames/000139.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 140,
+      "frame": "frames/000140.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 141,
+      "frame": "frames/000141.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 142,
+      "frame": "frames/000142.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 143,
+      "frame": "frames/000143.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 144,
+      "frame": "frames/000144.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 145,
+      "frame": "frames/000145.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 146,
+      "frame": "frames/000146.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 147,
+      "frame": "frames/000147.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 148,
+      "frame": "frames/000148.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 149,
+      "frame": "frames/000149.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 150,
+      "frame": "frames/000150.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 151,
+      "frame": "frames/000151.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 152,
+      "frame": "frames/000152.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 153,
+      "frame": "frames/000153.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 154,
+      "frame": "frames/000154.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 155,
+      "frame": "frames/000155.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 156,
+      "frame": "frames/000156.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 157,
+      "frame": "frames/000157.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 158,
+      "frame": "frames/000157.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed A x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 159,
+      "frame": "frames/000159.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 160,
+      "frame": "frames/000160.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed WAIT x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 161,
+      "frame": "frames/000161.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 162,
+      "frame": "frames/000162.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 163,
+      "frame": "frames/000163.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 164,
+      "frame": "frames/000164.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 165,
+      "frame": "frames/000165.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 166,
+      "frame": "frames/000166.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 167,
+      "frame": "frames/000167.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 168,
+      "frame": "frames/000168.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 169,
+      "frame": "frames/000169.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 170,
+      "frame": "frames/000170.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 171,
+      "frame": "frames/000171.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 172,
+      "frame": "frames/000172.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 173,
+      "frame": "frames/000173.webp",
+      "action": "RIGHT",
+      "reasoning": "I'm in Oak's lab (map 4.3) and the intro dialogue is done. The three Pok\u00e9 Balls are item_5, item_6 and item_7. I'll talk to item_5 to pick Bulbasaur.",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 174,
+      "frame": "frames/000174.webp",
+      "action": "RIGHT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 175,
+      "frame": "frames/000175.webp",
+      "action": "A",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 176,
+      "frame": "frames/000176.webp",
+      "action": "A",
+      "reasoning": "[tool_end] standing next to [8, 4], facing it; started a conversation",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 177,
+      "frame": "frames/000177.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 178,
+      "frame": "frames/000178.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 179,
+      "frame": "frames/000179.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 180,
+      "frame": "frames/000180.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 181,
+      "frame": "frames/000181.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 182,
+      "frame": "frames/000182.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 183,
+      "frame": "frames/000183.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 184,
+      "frame": "frames/000184.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 185,
+      "frame": "frames/000185.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 186,
+      "frame": "frames/000186.webp",
+      "action": "A",
+      "reasoning": "A yes/no menu is open asking whether I want Bulbasaur, and the cursor is on YES. Pressing A confirms the choice.",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 187,
+      "frame": "frames/000187.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 188,
+      "frame": "frames/000188.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 189,
+      "frame": "frames/000189.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0
+      }
+    },
+    {
+      "i": 190,
+      "frame": "frames/000190.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 191,
+      "frame": "frames/000191.webp",
+      "action": "A",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 192,
+      "frame": "frames/000192.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 193,
+      "frame": "frames/000193.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 194,
+      "frame": "frames/000194.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 195,
+      "frame": "frames/000194.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 196,
+      "frame": "frames/000194.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 197,
+      "frame": "frames/000194.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 198,
+      "frame": "frames/000194.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 199,
+      "frame": "frames/000194.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 200,
+      "frame": "frames/000194.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 201,
+      "frame": "frames/000201.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 202,
+      "frame": "frames/000202.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 203,
+      "frame": "frames/000203.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 204,
+      "frame": "frames/000204.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 205,
+      "frame": "frames/000205.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 206,
+      "frame": "frames/000206.webp",
+      "action": "DOWN",
+      "reasoning": "The game is asking whether to nickname Bulbasaur, and the cursor is on YES. I'll press DOWN to move it to NO, then confirm.",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 207,
+      "frame": "frames/000207.webp",
+      "action": "A",
+      "reasoning": "The cursor is on NO in the nickname prompt. Pressing A will confirm it and skip the nickname.",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 208,
+      "frame": "frames/000208.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed A x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 209,
+      "frame": "frames/000209.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 210,
+      "frame": "frames/000210.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 211,
+      "frame": "frames/000211.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 212,
+      "frame": "frames/000212.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 213,
+      "frame": "frames/000213.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed WAIT x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 214,
+      "frame": "frames/000214.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 215,
+      "frame": "frames/000215.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 216,
+      "frame": "frames/000216.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 217,
+      "frame": "frames/000217.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 218,
+      "frame": "frames/000218.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 219,
+      "frame": "frames/000219.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 220,
+      "frame": "frames/000220.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 221,
+      "frame": "frames/000220.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 222,
+      "frame": "frames/000220.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 223,
+      "frame": "frames/000220.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 224,
+      "frame": "frames/000220.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 225,
+      "frame": "frames/000220.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 226,
+      "frame": "frames/000220.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 227,
+      "frame": "frames/000227.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 228,
+      "frame": "frames/000228.webp",
+      "action": "LEFT",
+      "reasoning": "I have Bulbasaur and I'm back in the overworld inside the lab. Next I'll head for door_0 to leave. If the rival battle interrupts, I'll press A through it.",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 7,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 229,
+      "frame": "frames/000229.webp",
+      "action": "LEFT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 230,
+      "frame": "frames/000230.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 4,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 231,
+      "frame": "frames/000231.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 5,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 232,
+      "frame": "frames/000232.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 6,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 233,
+      "frame": "frames/000233.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 7,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 234,
+      "frame": "frames/000234.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 235,
+      "frame": "frames/000235.webp",
+      "action": "WAIT",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 236,
+      "frame": "frames/000236.webp",
+      "action": "A",
+      "reasoning": "[tool_end] the game switched to dialogue",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 237,
+      "frame": "frames/000237.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 238,
+      "frame": "frames/000238.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 239,
+      "frame": "frames/000239.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 240,
+      "frame": "frames/000240.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 241,
+      "frame": "frames/000241.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 242,
+      "frame": "frames/000242.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 243,
+      "frame": "frames/000243.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 244,
+      "frame": "frames/000244.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 245,
+      "frame": "frames/000245.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 246,
+      "frame": "frames/000246.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed A x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 247,
+      "frame": "frames/000247.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 248,
+      "frame": "frames/000248.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 249,
+      "frame": "frames/000249.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 250,
+      "frame": "frames/000250.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 251,
+      "frame": "frames/000251.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 252,
+      "frame": "frames/000252.webp",
+      "action": "B",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] still busy after 6 waits; backing out",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 253,
+      "frame": "frames/000253.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed B x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 254,
+      "frame": "frames/000253.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 255,
+      "frame": "frames/000255.webp",
+      "action": "WAIT",
+      "reasoning": "[tool_end] pressed WAIT x1 / [busy] waiting for the game to take input again",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 256,
+      "frame": "frames/000256.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed WAIT x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 257,
+      "frame": "frames/000257.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 258,
+      "frame": "frames/000258.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 259,
+      "frame": "frames/000259.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 260,
+      "frame": "frames/000260.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 261,
+      "frame": "frames/000261.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 262,
+      "frame": "frames/000262.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 263,
+      "frame": "frames/000263.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 264,
+      "frame": "frames/000264.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 265,
+      "frame": "frames/000265.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 266,
+      "frame": "frames/000266.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 267,
+      "frame": "frames/000267.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 268,
+      "frame": "frames/000268.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 269,
+      "frame": "frames/000269.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 270,
+      "frame": "frames/000269.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 271,
+      "frame": "frames/000271.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 272,
+      "frame": "frames/000272.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 273,
+      "frame": "frames/000273.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 274,
+      "frame": "frames/000274.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 275,
+      "frame": "frames/000275.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 276,
+      "frame": "frames/000276.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 277,
+      "frame": "frames/000277.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 278,
+      "frame": "frames/000278.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 279,
+      "frame": "frames/000279.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 280,
+      "frame": "frames/000280.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 281,
+      "frame": "frames/000281.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 282,
+      "frame": "frames/000282.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 283,
+      "frame": "frames/000283.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 284,
+      "frame": "frames/000284.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 285,
+      "frame": "frames/000285.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 286,
+      "frame": "frames/000286.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 287,
+      "frame": "frames/000287.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 288,
+      "frame": "frames/000288.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 289,
+      "frame": "frames/000289.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 290,
+      "frame": "frames/000290.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 291,
+      "frame": "frames/000291.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 292,
+      "frame": "frames/000292.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 293,
+      "frame": "frames/000293.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 294,
+      "frame": "frames/000294.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 295,
+      "frame": "frames/000295.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 296,
+      "frame": "frames/000296.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 297,
+      "frame": "frames/000297.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 298,
+      "frame": "frames/000298.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 299,
+      "frame": "frames/000299.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 300,
+      "frame": "frames/000300.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 301,
+      "frame": "frames/000301.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 302,
+      "frame": "frames/000302.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 303,
+      "frame": "frames/000303.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 304,
+      "frame": "frames/000304.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 305,
+      "frame": "frames/000305.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 306,
+      "frame": "frames/000306.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 307,
+      "frame": "frames/000307.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 308,
+      "frame": "frames/000308.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 309,
+      "frame": "frames/000309.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    },
+    {
+      "i": 310,
+      "frame": "frames/000310.webp",
+      "action": "A",
+      "reasoning": "[tool_end] pressed A x1",
+      "progress": {
+        "map": [
+          4,
+          3
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 1
+      }
+    }
+  ]
+}

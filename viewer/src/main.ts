@@ -117,6 +117,8 @@ function renderSwitcher(nav: HTMLElement, entries: ReplayIndexEntry[], current: 
     nav.append(routeLink(link));
   }
   nav.classList.remove("hidden");
+  const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
+  if (active) nav.scrollLeft = active.offsetLeft - nav.offsetLeft;
 }
 
 function outcomeWords(success: boolean | undefined): string | null {
