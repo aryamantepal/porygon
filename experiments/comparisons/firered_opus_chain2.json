@@ -1,0 +1,13 @@
+{
+  "comparison": "firered-opus-chain2",
+  "ladder": "experiments/ladders/firered.json",
+  "note": "Issue #81. Six Opus players on chain v2 from saves/start.state. This file names the configs. Scores are printed from run directories, after the word-editor fix (#77, PR #91) is on the adapter they share.",
+  "configs": [
+    "experiments/opus/firered_opus_chain2_direct.json",
+    "experiments/opus/firered_opus_chain2_react_tools.json",
+    "experiments/opus/firered_opus_chain2_reflexion_insights_tools.json",
+    "experiments/opus/firered_opus_chain2_voyager_tools_params.json",
+    "experiments/opus/firered_opus_chain2_crystal_harness.json",
+    "experiments/opus/firered_opus_chain2_continual.json"
+  ]
+}

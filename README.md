@@ -9,7 +9,7 @@ The question is how those architectures change an agent's ability to explore, pl
 - **Six players, one runner.** Direct policy, ReAct, Reflexion, Voyager, the Crystal harness and Continual Harness all play through the same `reset` / `observe` / `step` interface, with the budgets each run config declares.
 - **Progress comes from the game, never the model.** Whether a goal or milestone was met is read from emulator state, so "I reached the stairs" counts only if the position says so.
 - **Every run is reproducible.** Each run saves its config, prompts, model calls and every press, plus a SHA-256 of the ROM, saved state and memory files it started from.
-- **Fair comparisons.** Each run declares its scaffolding (state access, tools, memory, feedback, fine-tuning) in the [PokéAgent Challenge](https://pokeagent.github.io/track2.html) format, and a [milestone ladder](docs/ladder.md) scores how far each trial got.
+- **Fair comparisons.** Each run declares its scaffolding (state access, tools, memory, feedback, fine-tuning) in the [PokéAgent Challenge](https://pokeagent.github.io/track2.html) format, and a [milestone ladder](docs/ladder.md) scores how far each trial got. A named set of configs is checked before that table is printed ([docs/comparison.md](docs/comparison.md)).
 - **Checked before the game.** Two toy environments, LineWorld and GridWorld, run every player with no emulator.
 
 ## Recorded result
