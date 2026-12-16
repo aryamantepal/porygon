@@ -23,6 +23,7 @@ from agents import battle as battle_decisions
 from agents.common import first_json_object
 from agents.harness import battle as battle_rules
 from agents.harness import prompts, tools
+from agents.controls import Control, option_choices
 from agents.models import ChatModel, Message, ModelCall
 
 
@@ -35,8 +36,9 @@ class Handled:
 
 
 class Specialists:
-    def __init__(self, model: ChatModel, *, busy_wait_limit: int = 6) -> None:
+    def __init__(self, model: ChatModel, *, busy_wait_limit: int = 6, control: Control | None = None) -> None:
         self.model = model
+        self.control = control
         self.busy_wait_limit = busy_wait_limit
         self._busy_streak = 0
 
@@ -79,7 +81,7 @@ class Specialists:
         run = tools.ToolRun("busy", "press", {"key": key}, tools.press(key, 1), state)
         return Handled(run, [{"type": "busy", "press": key, "reason": reason}])
 
-    def battle(self, state: Mapping[str, Any], keys: Mapping[str, str], goal: str = "defeat") -> Handled:
+    def battle(self, state: Mapping[str, Any], keys: Mapping[str, str], goal: str = "defeat", goal_text: str = "") -> Handled:
         battle = state["battle"]
         events: list[dict[str, Any]] = []
         calls: list[ModelCall] = []
@@ -101,7 +103,10 @@ class Specialists:
             return Handled(tools.ToolRun("battle", "press", {"key": key}, tools.press(key, 1), state), events)
         why = "only legal option"
         choice = allowed[0]["id"]
-        if len(allowed) > 1:
+        if len(allowed) > 1 and self.control:
+            choice = allowed[self.control.pick(goal_text, option_choices(allowed))]["id"]
+            why = f"{self.control.name} control"
+        elif len(allowed) > 1:
             call = self.model.chat(
                 [Message("system", prompts.BATTLE), Message("user", battle_rules.choose_prompt(battle, allowed, goal, removed))],
                 think=False,
