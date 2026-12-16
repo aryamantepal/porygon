@@ -34,6 +34,7 @@ class FireRedConfig:
     hold_frames: int = 8  # frames a tap holds the button
     release_frames: int = 16  # frames after release, so the game reads the input
     door_kinds: bool = False  # add leads_to_kind ("outdoors" | "indoors" | "other") to each door
+    item_notes: bool = False  # add note "looks like a ball" to each item: the sprite is all the adapter knows about it
     # Off by default: a press is one tap, whatever the game is doing. On, a press made in a battle that
     # is not taking input yet first lets the game run until it does (at most `max_input_wait_frames`),
     # so a tap is not lost to a menu still drawing. Those frames are in `frames_advanced` and in
@@ -203,7 +204,10 @@ class FireRedEnv:
             if obj["local_id"] == sym.PLAYER_LOCAL_ID:
                 continue
             role = _object_role(obj["graphics"])
-            places.append({"id": f"{role}_{obj['local_id']}", "role": role, "position": obj["position"]})
+            place = {"id": f"{role}_{obj['local_id']}", "role": role, "position": obj["position"]}
+            if role == "item" and self.config.item_notes:
+                place["note"] = "looks like a ball"
+            places.append(place)
             x, y = obj["position"]
             if 0 <= y < len(grid) and 0 <= x < len(grid[y]):
                 grid[y] = grid[y][:x] + "#" + grid[y][x + 1 :]
