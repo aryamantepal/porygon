@@ -61,15 +61,15 @@
             19
           ]
         },
-        "max_steps": 600,
-        "note": "Route 1; read from get_progress() on saves/route1.state. Budget 600: Claude's own play took 413 steps from the starter to Route 1, rival battle included; 120 was too short."
+        "max_steps": 1200,
+        "note": "Route 1; read from get_progress() on saves/route1.state. Budget 1200, the same level cap as the 7B chain2 configs and the Opus chain3 config. The previous 600 bound before the trial cap: the first three levels cap at 520 presses, so a trial of 1200 left at least 680, and this level stopped at 600. The trial cap is 1720, the sum of the level caps, so this 1200 can be spent. The 7B chain2 note records that a 120-step cap ran out 59 steps into the rival battle on both Opus trials of 2026-12-09."
       }
     ]
   },
   "budgets": {
-    "max_steps": 1200,
-    "max_decisions": 2400,
-    "max_model_calls": 1500,
+    "max_steps": 1720,
+    "max_decisions": 3440,
+    "max_model_calls": 1720,
     "max_error_streak": 5
   },
   "trials": 2
