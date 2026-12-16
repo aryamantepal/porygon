@@ -279,3 +279,54 @@ def test_call_free_decisions_do_not_reset_the_error_streak(tmp_path):
     assert results[0].reason == "model_unavailable"
     with pytest.raises(ValueError):
         Budgets(max_steps=5, max_error_streak=0)
+
+
+class LockedLine(LineWorld):
+    """LineWorld whose first `locked` steps say input is locked; WAIT presses nothing."""
+
+    KEYS = (*LineWorld.KEYS, "WAIT")
+
+    def __init__(self, locked: int) -> None:
+        super().__init__(LineWorldConfig(mode=ObservationMode.STRUCTURED))
+        self.locked = locked
+        self.steps = 0
+
+    def reset(self):
+        self.steps = 0
+        return super().reset()
+
+    def step(self, action):
+        self.steps += 1
+        if action.key == "WAIT":
+            self._frames += 1
+            return StepResultFor(self.observe(), action)
+        return super().step(action)
+
+    def _state(self):
+        return {**super()._state(), "context": "busy" if self.steps < self.locked else "overworld", "controls": {"wait": "WAIT"}}
+
+
+def StepResultFor(observation, action):
+    from environments.protocol import StepResult
+
+    return StepResult(observation, action, frames_advanced=1, wall_seconds=0.0)
+
+
+def test_auto_wait_presses_wait_while_locked_and_logs_it(tmp_path):
+    player = Always("RIGHT")
+    results = run(run_dir=tmp_path / "run", env=LockedLine(locked=3), player=player, goal=REACH_END, budgets=Budgets(max_steps=50), auto_wait=10)
+    assert results[0].success and results[0].auto_waits == 3 and results[0].steps == 12 and results[0].decisions == 9
+    lines = [json.loads(line) for line in (tmp_path / "run/trials/000/steps.jsonl").open()]
+    assert [line["kind"] for line in lines[1:4]] == ["auto_wait"] * 3
+    assert lines[1]["expansion"] == [{"key": "WAIT", "hold_frames": None}]
+    assert json.loads((tmp_path / "run/config.json").read_text())["auto_wait"] == 10
+
+
+def test_auto_wait_hands_back_to_the_player_past_its_cap(tmp_path):
+    results = run(run_dir=tmp_path / "run", env=LockedLine(locked=5), player=Always("RIGHT"), goal=REACH_END, budgets=Budgets(max_steps=50), auto_wait=2)
+    assert results[0].auto_waits == 2 and results[0].decisions == 9
+
+
+def test_auto_wait_is_off_by_default(tmp_path):
+    results = run(run_dir=tmp_path / "run", env=LockedLine(locked=3), player=Always("RIGHT"), goal=REACH_END, budgets=Budgets(max_steps=50))
+    assert results[0].auto_waits is None and results[0].steps == 9
