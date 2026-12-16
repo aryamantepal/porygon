@@ -50,6 +50,18 @@ python -m experiments.replay_check runs/opus-chain3-crystal_harness/trials/000/s
 
 The shop-menu tests in `tests/test_firered_rom.py` use it and skip without it.
 
+## The Easy Chat word editor
+
+`saves/easy_chat.state` is map 6.5 (12, 2), in the dialogue "What's your profile?", one `A` from the profile word editor. It comes from step 2990 of trial 1 of `opus-chain3-viridian-fix`, the step before the `A` that opened the editor, where that trial stalled until step 4581:
+
+```
+python -m experiments.replay_check runs/opus-chain3-viridian-fix/trials/001/steps.jsonl --state saves/start.state --limit 3002 --save-at 2990=saves/easy_chat.state
+```
+
+The replay matched `get_progress()` at every step (adapter 9, 3,001 steps checked). `--state` is given because the run's own state path is relative.
+
+Adapter 10 reads the editor from `gMain.callback2` (`CB2_EasyChatScreen`, 0x080FEC0D) with its run task (`Task_RunEasyChat`, 0x080FEC91) live. It reports `context: menu` with `menu.name` `easy_chat`, one option `QUIT`, `exit` 0 and `exit_keys` `["B", "UP", "A"]`: B opens "Quit editing?" with the cursor on NO, UP moves to YES, A confirms. With a prompt up the menu is `easy_chat_quit` ("Quit editing?", `YES` / `NO`, `exit` 0) or `easy_chat_confirm` ("Your profile is as shown. Okay?", opened by START). Which one comes from a byte in the editor's own screen struct (the `sEasyChatScreen` pointer at 0x02003204, offset 0x14: 0 editing, 4 quit, 6 confirm), not from the yes/no cursor bytes, which keep the last prompt's values after it closes. The word-editor tests in `tests/test_firered_rom.py` use the state and skip without it.
+
 ## Checks
 
 `tests/test_firered_rom.py::test_a_milestone_state_observes_the_same_on_every_load` loads each state twice into one environment, with a press between the two loads, and once into a fresh environment. All three loads must give an identical `observe()`: screen, frame count and snapshot. It skips a state that isn't there and runs with the other ROM tests:

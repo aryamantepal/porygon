@@ -22,7 +22,7 @@ WAIT = "WAIT"  # no button: let the game run for one tap's worth of frames
 
 # Which snapshot the adapter produces. Bump it with every change to what `observe()` reports or
 # to what a step does, and record it with each run, so results from before and after can be told apart.
-ADAPTER_VERSION = 9
+ADAPTER_VERSION = 10
 
 
 @dataclass(frozen=True)
@@ -303,6 +303,8 @@ class FireRedEnv:
         if self._read_u8(self._symbols.main_flags) & sym.IN_BATTLE_BIT:
             # the battle has begun but its Pokémon are not loaded: the last battle's would show
             return "busy" if self._read_u32(self._symbols.battle_main_func) in sym.BATTLE_DATA_LOADING else "battle"
+        if self._easy_chat_open():
+            return "menu"
         if self._read_u32(self._symbols.main_callback1) != sym.CB1_OVERWORLD:
             return "busy"  # a warp is loading the new map: its id is read, its player and objects are not
         if self._text_box_drawn():
@@ -322,8 +324,34 @@ class FireRedEnv:
         """The mart clerk's menu takes input: its task runs and sMenu holds its three slots."""
         return self._task_running(sym.TASK_SHOP_MENU) and self._read_u8(self._symbols.yes_no_cursor + sym.MENU_LAST_SLOT) == len(sym.SHOP_OPTIONS) - 1
 
+    def _easy_chat_open(self) -> bool:
+        """The word editor takes input: its screen callback is set and its run task (not the init task) is live."""
+        return self._read_u32(self._symbols.main_callback2) == sym.CB2_EASY_CHAT and self._task_running(sym.TASK_EASY_CHAT)
+
+    def _easy_chat_prompt_state(self) -> int:
+        """The editor's own state byte; read through its screen struct, so it cannot outlive the editor."""
+        screen = self._read_u32(self._symbols.easy_chat_screen)
+        if not 0x02000000 <= screen < 0x02040000 - sym.EASY_CHAT_PROMPT_STATE:
+            return 0
+        return self._read_u8(screen + sym.EASY_CHAT_PROMPT_STATE)
+
+    def _easy_chat_menu(self) -> dict[str, Any]:
+        """The editor itself leaves through B, which asks "Quit editing?"; UP moves the cursor from NO to YES, A confirms.
+
+        With a prompt up, the editor is a yes/no whose YES is the way out. Without it, the one option is to quit,
+        and `exit_keys` are the presses that do it from here. Whether a prompt is up comes from the editor's state, never
+        from the yes/no cursor bytes, which keep the last prompt's values after it is gone.
+        """
+        state = self._easy_chat_prompt_state()
+        if state in (sym.EASY_CHAT_QUIT_STATE, sym.EASY_CHAT_CONFIRM_STATE):
+            name, prompt = ("easy_chat_quit", "Quit the word editor?") if state == sym.EASY_CHAT_QUIT_STATE else ("easy_chat_confirm", "Keep the phrase as shown?")
+            return {"name": name, "prompt": prompt, "options": ["YES", "NO"], "cursor": self._read_u8(self._symbols.yes_no_cursor), "exit": 0}
+        return {"name": "easy_chat", "prompt": "The word editor (a phrase-writing screen)", "options": ["QUIT"], "cursor": 0, "exit": 0, "exit_keys": ["B", "UP", "A"]}
+
     def _menu(self) -> dict[str, Any]:
         """The menu under the question the text box shows; `exit` is the option that leaves without choosing anything."""
+        if self._easy_chat_open():
+            return self._easy_chat_menu()
         cursor = self._read_u8(self._symbols.yes_no_cursor)
         if self._task_running(sym.TASK_YES_NO):
             return {"name": "yes_no", "prompt": self._dialogue()["text"], "options": ["YES", "NO"], "cursor": cursor, "exit": 1}

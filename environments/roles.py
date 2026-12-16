@@ -33,9 +33,10 @@ them missing.
                ids are stable within a run so a planner can name them
     dialogue   {"text", "more"?} while context is "dialogue": the text the box shows now, and
                whether more screens of the same message follow (a press pages it)
-    menu       {"prompt", "options": [str], "cursor": int, "name"?, "exit"?} while context is "menu";
-               "exit", when the adapter knows it, is the index of the option that leaves the menu
-               without choosing anything (NO, quit)
+    menu       {"prompt", "options": [str], "cursor": int, "name"?, "exit"?, "exit_keys"?} while
+               context is "menu"; "exit", when the adapter knows it, is the index of the option that
+               leaves the menu without choosing anything (NO, quit); "exit_keys", when the way out is
+               not a cursor walk to that option, are the action keys that take it ("B", "UP", "A")
     screen     name of the menu open (in the adapter's words) while context is "busy"
                with one the adapter cannot describe further
     events     {id: bool} progress the game itself records (its event flags, read from memory),
