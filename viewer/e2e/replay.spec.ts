@@ -39,13 +39,19 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-test("the site lists only its own bundles, with no switcher for a single one", async ({ page }) => {
+test("the site lists only its own bundles, and the switcher tells runs of one architecture apart", async ({ page }) => {
   await page.unrouteAll();
   await page.goto("/");
   await expect(page.locator(".replay-card")).toHaveCount(INDEX.length);
   await page.goto(`/r/${INDEX[0].name}`);
   await expect(page.getByTestId("run-metrics")).toBeVisible();
-  await expect(page.getByTestId("architecture-switcher").getByRole("link")).toHaveCount(INDEX.length > 1 ? INDEX.length : 0);
+  const links = page.getByTestId("architecture-switcher").getByRole("link");
+  await expect(links).toHaveCount(INDEX.length > 1 ? INDEX.length : 0);
+  if (INDEX.length > 1) {
+    for (const entry of INDEX) await expect(page.getByTestId(`switch-${entry.name}`)).toContainText(entry.title);
+    const labels = await links.allTextContents();
+    expect(new Set(labels).size).toBe(labels.length);
+  }
 });
 
 test("index lists replays and navigates to /r/gridworld", async ({ page }) => {
@@ -102,6 +108,7 @@ test("step, skip, scrub, and deep-link controls on /r/gridworld", async ({ page 
 
   // Drag scrubber to the far right end -> lands on last step
   const scrubber = page.getByTestId("scrubber");
+  await scrubber.scrollIntoViewIfNeeded();
   const box = await scrubber.boundingBox();
   expect(box).not.toBeNull();
   await page.mouse.move(box!.x + box!.width * 0.1, box!.y + box!.height / 2);

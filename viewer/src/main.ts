@@ -107,12 +107,14 @@ async function fillSwitcher(nav: HTMLElement, current: string): Promise<void> {
   for (const entry of entries) {
     const link = el("a", { class: "switch-link", href: replayHref(entry.name), "data-testid": `switch-${entry.name}` }, [
       el("span", { class: "switch-agent" }, [entry.agent ? architectureLabel(entry.agent) : entry.name]),
-      el("span", { class: "switch-run" }, [[entry.game, entry.model].filter(Boolean).join(" · ")]),
+      el("span", { class: "switch-run" }, [entry.title || [entry.game, entry.model].filter(Boolean).join(" · ")]),
     ]);
     if (entry.name === current) link.setAttribute("aria-current", "page");
     nav.append(routeLink(link));
   }
   nav.classList.remove("hidden");
+  const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
+  if (active) nav.scrollLeft = active.offsetLeft - nav.offsetLeft;
 }
 
 async function renderIndexView(): Promise<void> {
