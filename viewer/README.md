@@ -13,6 +13,11 @@ button presses, and post-step progress.
 Once two or more bundles are listed, the player links to each of them, so a
 visitor can switch architectures. A bundle's `replay.json` and frames load only when it is opened.
 
+The index is a paper page: a serif headline, one dithered still, and the runs
+in a table. A run page shows one dithered still per ladder level. The screen
+you step through is the original frame, undithered, and its filename sits under
+the picture. Badges and event flags are written out in words.
+
 `src/architectures.ts` names each architecture and labels the parts of its trace
 (a planner call, a Refiner pass, a skill program). The reasoning text itself is
 shown verbatim.
