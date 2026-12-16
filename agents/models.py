@@ -292,6 +292,72 @@ def _codex_output_tokens(usage: dict[str, Any]) -> int | None:
 
 
 @dataclass
+class OpenAICompatibleChat:
+    """A model behind an OpenAI-compatible /v1/chat/completions endpoint (vLLM, for example).
+
+    `think` is accepted for the protocol and ignored: the served models used here have no
+    separate reasoning channel, so the reply is the decision.
+    """
+
+    model_id: str
+    host: str = "http://localhost:8000"
+    temperature: float = 0.0
+    max_tokens: int = 512
+    seed: int | None = 0  # same convention as OllamaChat: each call adds one
+    timeout_seconds: float = 600.0
+    context_length: int | None = None  # set by the server (vLLM --max-model-len); recorded when given
+    _calls: int = field(default=0, init=False, repr=False)
+
+    def chat(self, messages: Sequence[Message], *, think: bool, stop: Sequence[str] = ()) -> ModelCall:
+        seed = None if self.seed is None else self.seed + self._calls
+        self._calls += 1
+        body = {
+            "model": self.model_id,
+            "messages": [_openai_message(m) for m in messages],
+            "temperature": self.temperature,
+            "max_tokens": self.max_tokens,
+            **({"seed": seed} if seed is not None else {}),
+            **({"stop": list(stop)} if stop else {}),
+        }
+        request = urllib.request.Request(
+            f"{self.host}/v1/chat/completions",
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        started = time.perf_counter()
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout_seconds) as response:
+                reply = json.load(response)
+        except Exception as error:  # logged, not raised: a failed call is a data point
+            return ModelCall(
+                self.model_id, loggable(messages), "", None, None, None,
+                time.perf_counter() - started, error=f"{type(error).__name__}: {error}",
+            )
+        usage = reply.get("usage") or {}
+        return ModelCall(
+            model=self.model_id,
+            messages=loggable(messages),
+            output=reply["choices"][0]["message"].get("content") or "",
+            thinking=None,
+            prompt_tokens=usage.get("prompt_tokens"),
+            completion_tokens=usage.get("completion_tokens"),
+            latency_seconds=time.perf_counter() - started,
+            context_length=self.context_length,
+        )
+
+
+def _openai_message(message: Message) -> dict[str, Any]:
+    if not message.images:
+        return {"role": message.role, "content": message.content}
+    parts: list[dict[str, Any]] = [{"type": "text", "text": message.content}]
+    parts += [
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(image).decode()}}
+        for image in message.images
+    ]
+    return {"role": message.role, "content": parts}
+
+
+@dataclass
 class ScriptedModel:
     """A stand-in model for tests: replies come from a function of the messages."""
 

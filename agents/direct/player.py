@@ -26,6 +26,15 @@ from agents.protocol import Decision, Review, TrialOutcome
 from environments.protocol import Action, Observation
 
 
+def build_prompt(goal: str, snapshot: str, legal_actions: Sequence[Action], *, shots: str = "", section: str = "") -> str:
+    """The user message of one decision. Training data is built with this too, so it matches play exactly."""
+    return (
+        f"{shots}Goal: {goal}\n{section}{snapshot}\n"
+        f"Legal actions: {describe_actions(legal_actions)}\n"
+        "Reply with exactly one action name and nothing else."
+    )
+
+
 class DirectPolicy:
     name = "direct"
 
@@ -49,11 +58,7 @@ class DirectPolicy:
         shots = f"{EXAMPLES}\n\n{self._examples}\n\nNow your task.\n" if self._examples else ""
         shown = self.knowledge.show(self._goal, snapshot) if self.knowledge else None
         section = f"{shown.text}\n" if shown and shown.text else ""
-        prompt = (
-            f"{shots}Goal: {self._goal}\n{section}{snapshot}\n"
-            f"Legal actions: {describe_actions(legal_actions)}\n"
-            "Reply with exactly one action name and nothing else."
-        )
+        prompt = build_prompt(self._goal, snapshot, legal_actions, shots=shots, section=section)
         call = self.model.chat([Message("system", SYSTEM), Message("user", prompt, images)], think=False)
         action = parse_action(call.output, legal_actions, require_label=False)
         return Decision(action=action, trace={"knowledge": shown.event()} if shown else None, calls=(call,))
