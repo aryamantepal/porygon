@@ -171,7 +171,7 @@ def test_progress_counts_the_party(env):
 
 
 # States saved at milestones of a replayed trajectory (experiments/saves.md); gitignored like every state
-MILESTONES = ("starter", "rival_beaten", "second_town", "parcel_delivered", "forest", "third_town", "gym_leader")
+MILESTONES = ("starter", "rival_beaten", "second_town", "parcel_delivered", "forest", "third_town", "gym_leader", "brock")
 
 
 @pytest.mark.parametrize("name", MILESTONES)
