@@ -1,11 +1,11 @@
 import "./styles.css";
 import { ARCHITECTURE_ORDER, architectureLabel, emptyTraceText, parseTrace, traceSummary } from "./architectures";
+import { countWord, ladderRungs, levelNumber, rungNote } from "./ladder";
 import {
   computeProgressChangeIndices,
   diffProgressKeys,
   findNextProgressChange,
   findPrevProgressChange,
-  formatValue,
   hasProgressChangedAt,
   metricRows,
   outcomeMetrics,
@@ -17,6 +17,14 @@ import {
   type ReplayIndexEntry,
   type RunMetrics,
 } from "./replay";
+import { paintClearStill, paintCrisp, paintDither } from "./stills";
+import { formatProgress, progressLabel } from "./words";
+
+// The print sample's hero is step 190 of the long first-badge run: Oak's lab, starter balls still on the table.
+const HERO_STEP = 190;
+const PROJECT_URL = "https://aryamantepal.com/projects/porygon";
+const GITHUB_URL = "https://github.com/aryamantepal/porygon";
+const SITE_URL = "https://porygon.aryamantepal.com";
 
 const PRELOAD_AHEAD = 20;
 const BASE_STEP_MS = 600;
@@ -95,19 +103,15 @@ function metricsList(metrics: RunMetrics): HTMLDListElement {
   );
 }
 
-/** Links to every listed bundle. Only the index is fetched; a bundle loads when its link is followed. */
-async function fillSwitcher(nav: HTMLElement, current: string): Promise<void> {
-  let entries: ReplayIndexEntry[];
-  try {
-    entries = await fetchIndex();
-  } catch {
-    return; // the player works without the switcher
-  }
+/** Links to every listed bundle. A bundle's replay.json loads only when its link is followed. */
+function renderSwitcher(nav: HTMLElement, entries: ReplayIndexEntry[], current: string): void {
   if (entries.length < 2) return;
+  nav.replaceChildren();
   for (const entry of entries) {
+    const detail = entry.title || [entry.game, entry.model].filter(Boolean).join(" · ");
     const link = el("a", { class: "switch-link", href: replayHref(entry.name), "data-testid": `switch-${entry.name}` }, [
       el("span", { class: "switch-agent" }, [entry.agent ? architectureLabel(entry.agent) : entry.name]),
-      el("span", { class: "switch-run" }, [[entry.game, entry.model].filter(Boolean).join(" · ")]),
+      el("span", { class: "switch-run" }, [detail]),
     ]);
     if (entry.name === current) link.setAttribute("aria-current", "page");
     nav.append(routeLink(link));
@@ -115,26 +119,90 @@ async function fillSwitcher(nav: HTMLElement, current: string): Promise<void> {
   nav.classList.remove("hidden");
 }
 
+function outcomeWords(success: boolean | undefined): string | null {
+  if (success === true) return "goal met";
+  if (success === false) return "stopped";
+  return null;
+}
+
+function featuredEntry(entries: ReplayIndexEntry[]): ReplayIndexEntry | null {
+  let best: ReplayIndexEntry | null = null;
+  for (const entry of entries) {
+    if (!best || (entry.steps ?? -1) > (best.steps ?? -1)) best = entry;
+  }
+  return best;
+}
+
+function frameFile(step: number, ext: string): string {
+  return `frames/${String(step).padStart(6, "0")}.${ext}`;
+}
+
+function siteFooter(): HTMLElement {
+  return el("footer", { class: "site-footer" }, [
+    el("span", {}, ["progress read from RAM, never from the model"]),
+    el("a", { href: SITE_URL }, ["porygon.aryamantepal.com"]),
+  ]);
+}
+
+function openingThumb(name: string): HTMLCanvasElement {
+  const base = `/replays/${encodeURIComponent(name)}`;
+  const canvas = el("canvas", { class: "thumb-frame", "aria-hidden": "true" });
+  void (async () => {
+    if (await paintCrisp(canvas, `${base}/${frameFile(0, "webp")}`)) return;
+    if (await paintCrisp(canvas, `${base}/${frameFile(0, "png")}`)) return;
+    canvas.remove();
+  })();
+  return canvas;
+}
+
+async function paintHero(canvas: HTMLCanvasElement, caption: HTMLElement, entry: ReplayIndexEntry, token: number): Promise<void> {
+  const step = (entry.steps ?? 0) > HERO_STEP ? HERO_STEP : 0;
+  const base = `/replays/${encodeURIComponent(entry.name)}`;
+  const candidates = [
+    { step, file: frameFile(step, "webp") },
+    { step, file: frameFile(step, "png") },
+  ];
+  if (step !== 0) {
+    candidates.push({ step: 0, file: frameFile(0, "webp") }, { step: 0, file: frameFile(0, "png") });
+  }
+  for (const candidate of candidates) {
+    const ok = await paintDither(canvas, `${base}/${candidate.file}`);
+    if (token !== routeToken) return;
+    if (!ok) continue;
+    canvas.classList.add("is-ready");
+    caption.textContent = `step ${candidate.step.toLocaleString("en-US")} · dithered still`;
+    return;
+  }
+  if (token !== routeToken) return;
+  caption.textContent = "no frame on disk · dithered still";
+}
+
 async function renderIndexView(): Promise<void> {
   const token = routeToken;
   document.title = "Porygon Replay Viewer";
   app.innerHTML = "";
   const shell = el("main", { class: "shell" });
-  const topbar = el("header", { class: "topbar" }, [
-    el("div", { class: "brand-group" }, [
-      el("a", { class: "brand", href: "/" }, [el("span", { class: "brand-dot" }), "Porygon Replay Viewer"]),
+  const topbar = el("header", { class: "site-header" }, [
+    el("div", { class: "brand-lockup" }, [
+      routeLink(el("a", { class: "brand-name", href: "/" }, ["Porygon"])),
+      el("span", { class: "brand-rest" }, ["replay viewer"]),
     ]),
-    el("div", { class: "meta-badges" }, [el("span", { class: "pill" }, ["porygon-replay v1"])]),
+    el("div", { class: "header-side" }, [
+      el("a", { href: PROJECT_URL }, ["aryamantepal.com/projects/porygon"]),
+      " · ",
+      el("a", { href: GITHUB_URL }, ["github"]),
+    ]),
   ]);
 
-  const hero = el("section", { class: "hero" }, [
+  const heroCopy = el("div", {}, [
     el("h1", {}, ["Recorded Agent Replays"]),
-    el("p", {}, [
+    el("p", { class: "lede" }, [
       "Pick an architecture and step through one of its recorded runs: screen frames, verbatim reasoning, button presses, and progress after each step.",
     ]),
   ]);
-
-  const status = el("div", { class: "status-box" }, ["Loading replay index..."]);
+  const heroFigure = el("figure", { class: "hero-figure" });
+  const hero = el("section", { class: "hero" }, [heroCopy, heroFigure]);
+  const status = el("p", { class: "status-line" }, ["Loading replay index…"]);
   shell.append(topbar, hero, status);
   app.append(shell);
 
@@ -145,46 +213,72 @@ async function renderIndexView(): Promise<void> {
 
     if (entries.length === 0) {
       shell.append(
-        el("div", { class: "status-box" }, [
+        el("div", { class: "status-line" }, [
           el("h2", {}, ["No replays listed"]),
           el("p", {}, ["Add exported bundles under public/replays/<name>/ and register them in public/replays/index.json."]),
         ]),
+        siteFooter(),
       );
       return;
     }
 
-    const grid = el("section", { class: "replay-grid", "aria-label": "Available replays" });
-    for (const entry of entries) {
-      const outcomePill =
-        entry.success === true
-          ? el("span", { class: "pill pill-success" }, ["GOAL MET"])
-          : entry.success === false
-            ? el("span", { class: "pill pill-warn" }, ["STOPPED"])
-            : null;
-
-      const metaBadges: HTMLElement[] = [];
-      if (entry.agent) metaBadges.push(el("span", { class: "pill pill-accent" }, [architectureLabel(entry.agent)]));
-      if (entry.game) metaBadges.push(el("span", { class: "pill" }, [entry.game]));
-      if (entry.model) metaBadges.push(el("span", { class: "pill" }, [entry.model]));
-
-      const about = entry.summary || entry.goal;
-      const card = el("a", { class: "replay-card", href: replayHref(entry.name), "data-testid": `replay-card-${entry.name}` }, [
-        el("div", { class: "replay-card-head" }, [
-          el("h2", {}, [entry.title || entry.name]),
-          ...(outcomePill ? [outcomePill] : []),
-        ]),
-        el("div", { class: "replay-card-meta" }, metaBadges),
-        ...(about ? [el("p", { class: "replay-card-goal" }, [about])] : []),
-        metricsList(entry),
-      ]);
-      grid.append(routeLink(card));
+    const featured = featuredEntry(entries);
+    if (featured) {
+      const caption = el("span", { "data-testid": "hero-caption" }, ["dithered still"]);
+      const canvas = el("canvas", { class: "dither dither-hero", "data-testid": "hero-still", "aria-hidden": "true" });
+      heroFigure.append(
+        canvas,
+        el("figcaption", {}, [caption, el("span", {}, [featured.name])]),
+      );
+      void paintHero(canvas, caption, featured, token);
     }
-    shell.append(grid);
+
+    const metricKeys = ["steps", "model_calls", "tokens", "levels_reached"] as const;
+    const head = el("tr", {}, [
+      el("th", { scope: "col" }, [""]),
+      el("th", { scope: "col" }, ["run"]),
+      el("th", { scope: "col" }, ["architecture"]),
+      el("th", { scope: "col" }, ["model"]),
+      ...metricKeys.map((key) => el("th", { class: "num", scope: "col" }, [key === "levels_reached" ? "levels" : key === "model_calls" ? "model calls" : key])),
+      el("th", { class: "num", scope: "col" }, ["outcome"]),
+    ]);
+    const body = el("tbody");
+    for (const entry of entries) {
+      const href = replayHref(entry.name);
+      const title = entry.title || entry.name;
+      const link = routeLink(el("a", { class: "run-name", href }, [title]));
+      const outcome = outcomeWords(entry.success);
+      const values = new Map(metricRows(entry).map(([key, , value]) => [key, value]));
+      const row = el("tr", { "data-testid": `replay-card-${entry.name}` }, [
+        el("td", { class: "thumb" }, [openingThumb(entry.name)]),
+        el("td", {}, [link]),
+        el("td", {}, [entry.agent ? architectureLabel(entry.agent) : ""]),
+        el("td", {}, [entry.model ?? ""]),
+        ...metricKeys.map((key) => {
+          const value = values.get(key);
+          const cell = el("td", { class: "num" }, [value ?? ""]);
+          if (value !== undefined) {
+            cell.setAttribute("data-metric", key);
+            cell.setAttribute("data-label", key === "levels_reached" ? "levels" : key === "model_calls" ? "model calls" : key);
+          }
+          return cell;
+        }),
+        el("td", { class: outcome === "goal met" ? "num tag" : "num", "data-label": "outcome" }, [outcome ?? ""]),
+      ]);
+      row.addEventListener("click", (event) => {
+        if ((event.target as HTMLElement | null)?.closest("a")) return;
+        navigate(href);
+      });
+      body.append(row);
+    }
+    shell.append(
+      el("h2", { class: "section-label" }, ["runs"]),
+      el("div", { class: "runs-scroll" }, [el("table", { class: "runs" }, [el("thead", {}, [head]), body])]),
+      siteFooter(),
+    );
   } catch (err) {
     if (token !== routeToken) return;
-    status.classList.add("status-error");
-    status.innerHTML = "";
-    status.append(
+    status.replaceChildren(
       el("h2", {}, ["Could not load replay index"]),
       el("p", {}, [err instanceof Error ? err.message : String(err)]),
     );
@@ -195,23 +289,25 @@ async function renderReplayView(name: string): Promise<void> {
   const token = routeToken;
   document.title = `${name} — Porygon Replay Viewer`;
   app.innerHTML = "";
-  const shell = el("main", { class: "shell" });
-
-  const backLink = routeLink(el("a", { class: "brand", href: "/" }, [el("span", { class: "brand-dot" }), "Porygon"]));
-
-  const topbar = el("header", { class: "topbar" }, [
-    el("div", { class: "brand-group" }, [
-      backLink,
-      el("span", { class: "crumb-sep", "aria-hidden": "true" }, ["/"]),
-      el("span", { class: "run-title" }, [name]),
+  const shell = el("main", { class: "shell shell-run" });
+  const headerSide = el("div", { class: "header-side" });
+  const topbar = el("header", { class: "site-header" }, [
+    el("div", { class: "brand-lockup" }, [
+      routeLink(el("a", { class: "brand-name", href: "/" }, ["Porygon"])),
+      el("span", { class: "brand-rest" }, [`/ ${name}`]),
     ]),
+    headerSide,
   ]);
 
-  const switcher = el("nav", { class: "switcher hidden", "aria-label": "Architecture", "data-testid": "architecture-switcher" });
-  const status = el("div", { class: "status-box" }, [`Loading replay "${name}"...`]);
+  const switcher = el("nav", { class: "switcher hidden", "aria-label": "Recorded runs", "data-testid": "architecture-switcher" });
+  const status = el("p", { class: "status-line" }, [`Loading replay "${name}"…`]);
   shell.append(topbar, switcher, status);
   app.append(shell);
-  void fillSwitcher(switcher, name);
+  const indexPromise = fetchIndex().catch(() => [] as ReplayIndexEntry[]);
+  void indexPromise.then((entries) => {
+    if (token !== routeToken) return;
+    renderSwitcher(switcher, entries, name);
+  });
 
   const baseUrl = `/replays/${encodeURIComponent(name)}`;
   let bundle: ReplayBundle;
@@ -224,9 +320,7 @@ async function renderReplayView(name: string): Promise<void> {
     if (token !== routeToken) return;
   } catch (err) {
     if (token !== routeToken) return;
-    status.classList.add("status-error");
-    status.innerHTML = "";
-    status.append(
+    status.replaceChildren(
       el("h2", {}, [`Could not load replay "${name}"`]),
       el("p", {}, [err instanceof Error ? err.message : String(err)]),
     );
@@ -237,7 +331,7 @@ async function renderReplayView(name: string): Promise<void> {
 
   if (bundle.steps.length === 0) {
     shell.append(
-      el("div", { class: "status-box" }, [
+      el("div", { class: "status-line" }, [
         el("h2", {}, ["Empty replay"]),
         el("p", {}, ["This replay bundle contains zero steps."]),
       ]),
@@ -245,70 +339,58 @@ async function renderReplayView(name: string): Promise<void> {
     return;
   }
 
-  // Header metadata badges
-  const metaBadges = el("div", { class: "meta-badges" });
-  metaBadges.append(
-    el("span", { class: "pill" }, [bundle.run.game]),
-    el("span", { class: "pill pill-accent", "data-testid": "run-agent" }, [architectureLabel(bundle.run.agent)]),
-  );
-  if (bundle.run.model) {
-    metaBadges.append(el("span", { class: "pill" }, [bundle.run.model]));
-  }
-  if (typeof bundle.run.outcome?.success === "boolean") {
-    metaBadges.append(
-      el(
-        "span",
-        { class: bundle.run.outcome.success ? "pill pill-success" : "pill pill-warn" },
-        [bundle.run.outcome.success ? "GOAL MET" : (bundle.run.outcome.reason || "STOPPED").toUpperCase()],
-      ),
-    );
-  }
-  const copyBtn = el("button", { type: "button", class: "copy-btn" }, ["Copy link"]);
-  copyBtn.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      copyBtn.textContent = "Copied!";
-      window.setTimeout(() => {
-        copyBtn.textContent = "Copy link";
-      }, 1500);
-    } catch {
-      copyBtn.textContent = window.location.search || "?step=0";
-    }
-  });
-  metaBadges.append(copyBtn);
-  topbar.append(metaBadges);
+  const indexEntries = await indexPromise;
+  if (token !== routeToken) return;
+  renderSwitcher(switcher, indexEntries, name);
+  const listed = indexEntries.find((entry) => entry.name === name);
+  const title = listed?.title || name;
+  document.title = `${title} — Porygon Replay Viewer`;
 
-  if (bundle.run.goal) {
-    shell.append(
-      el("div", { class: "goal-banner" }, [
-        el("div", {}, [el("span", { class: "goal-label" }, ["Goal"]), el("span", { class: "goal-text" }, [bundle.run.goal])]),
-        el("span", { class: "pill" }, [`trial ${bundle.run.trial}`]),
+  const appendMeta = (node: Node): void => {
+    if (headerSide.childNodes.length > 0) headerSide.append(" · ");
+    headerSide.append(node);
+  };
+  if (bundle.run.game) appendMeta(document.createTextNode(bundle.run.game));
+  appendMeta(el("span", { "data-testid": "run-agent" }, [architectureLabel(bundle.run.agent)]));
+  if (bundle.run.model) appendMeta(document.createTextNode(bundle.run.model));
+  const outcome = outcomeWords(bundle.run.outcome?.success);
+  if (outcome) appendMeta(el("span", { class: outcome === "goal met" ? "ink" : "" }, [outcome]));
+  appendMeta(document.createTextNode(`trial ${bundle.run.trial}`));
+
+  const rungs = ladderRungs(bundle.run.goal, bundle.run.outcome?.levels, bundle.steps.length);
+  const summary = listed?.summary || (rungs.length === 0 ? bundle.run.goal : "") || "";
+  shell.append(
+    el("div", { class: "run-top" }, [
+      el("div", { class: "run-head" }, [
+        el("h1", {}, [title]),
+        el("div", { class: "sub" }, [
+          `trial ${bundle.run.trial} · ${architectureLabel(bundle.run.agent)}${bundle.run.model ? ` · ${bundle.run.model}` : ""}`,
+        ]),
       ]),
-    );
-  }
+      ...(summary ? [el("p", { class: "summary" }, [summary])] : []),
+    ]),
+  );
 
   const runMetrics = metricsList(outcomeMetrics(bundle.run.outcome ?? {}));
-  runMetrics.classList.add("metrics-bar");
   runMetrics.dataset.testid = "run-metrics";
   shell.append(runMetrics);
 
-  // Stage (frame at top)
   const frameImg = el("img", {
     class: "stage-frame hidden",
     alt: "Game frame",
     decoding: "async",
     "data-testid": "replay-frame",
   });
-  const placeholder = el("div", { class: "stage-placeholder" }, ["Loading frame..."]);
+  frameImg.setAttribute("aria-describedby", "frame-caption");
+  const placeholder = el("div", { class: "stage-placeholder" }, ["Loading frame…"]);
   const missingMarker = el("div", {
     class: "missing-marker hidden",
     role: "status",
     "data-testid": "missing-frame-marker",
   });
-  const stageHud = el("div", { class: "stage-hud", "data-testid": "stage-hud" });
-
-  const stageCard = el("section", { class: "stage-card", "aria-label": "Game screen" }, [
-    el("div", { class: "stage-viewport" }, [frameImg, placeholder, missingMarker, stageHud]),
+  const frameCaption = el("span", { class: "frame-note", id: "frame-caption", "data-testid": "frame-caption" });
+  const stage = el("section", { class: "stage", "aria-label": "Game screen" }, [
+    el("div", { class: "stage-viewport" }, [frameImg, placeholder]),
   ]);
 
   // Controls & scrubber
@@ -331,31 +413,34 @@ async function renderReplayView(name: string): Promise<void> {
 
   const tickTrack = el("div", { class: "tick-track", "aria-hidden": "true" });
   if (maxIndex > 0) {
+    let lastPct = -1;
     for (const idx of progressChangeIndices) {
       const pct = (idx / maxIndex) * 100;
+      if (lastPct >= 0 && pct - lastPct < 0.7) continue;
+      lastPct = pct;
       tickTrack.append(el("span", { class: "tick", style: `left: ${pct}%` }));
     }
   }
 
-  const btnFirst = el("button", { type: "button", class: "ctrl-btn", title: "First step (Home)", "aria-label": "First step" }, ["|◀"]);
+  const btnFirst = el("button", { type: "button", class: "ctrl-btn", title: "First step (Home)", "aria-label": "First step" }, ["First"]);
   const btnSkipBack = el(
     "button",
-    { type: "button", class: "ctrl-btn ctrl-btn-skip", title: "Previous progress change ([)", "data-testid": "btn-skip-back" },
-    ["⟪ Skip"],
+    { type: "button", class: "ctrl-btn", title: "Previous progress change ([)", "data-testid": "btn-skip-back" },
+    ["Back"],
   );
-  const btnPrev = el("button", { type: "button", class: "ctrl-btn", title: "Previous step (Left arrow)", "data-testid": "btn-prev" }, ["◀ Prev"]);
+  const btnPrev = el("button", { type: "button", class: "ctrl-btn", title: "Previous step (Left arrow)", "data-testid": "btn-prev" }, ["Prev"]);
   const btnPlay = el(
     "button",
     { type: "button", class: "ctrl-btn ctrl-btn-primary", title: "Play / Pause (Space)", "data-testid": "btn-play" },
-    ["▶ Play"],
+    ["Play"],
   );
-  const btnNext = el("button", { type: "button", class: "ctrl-btn", title: "Next step (Right arrow)", "data-testid": "btn-next" }, ["Next ▶"]);
+  const btnNext = el("button", { type: "button", class: "ctrl-btn", title: "Next step (Right arrow)", "data-testid": "btn-next" }, ["Next"]);
   const btnSkipFwd = el(
     "button",
-    { type: "button", class: "ctrl-btn ctrl-btn-skip", title: "Next progress change (])", "data-testid": "btn-skip-forward" },
-    ["Skip ⟫"],
+    { type: "button", class: "ctrl-btn", title: "Next progress change (])", "data-testid": "btn-skip-forward" },
+    ["Skip"],
   );
-  const btnLast = el("button", { type: "button", class: "ctrl-btn", title: "Last step (End)", "aria-label": "Last step" }, ["▶|"]);
+  const btnLast = el("button", { type: "button", class: "ctrl-btn", title: "Last step (End)", "aria-label": "Last step" }, ["Last"]);
 
   const transportButtons = el("div", { class: "btn-group" }, [
     btnFirst,
@@ -379,41 +464,116 @@ async function renderReplayView(name: string): Promise<void> {
     speedGroup.append(b);
   }
 
-  const controlsCard = el("section", { class: "controls-card", "aria-label": "Playback controls" }, [
-    el("div", { class: "scrubber-header" }, [stepReadout, changeHint]),
+  const copyBtn = el("button", { type: "button", class: "copy-btn" }, ["Copy link"]);
+  copyBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      copyBtn.textContent = "Copied";
+      window.setTimeout(() => {
+        copyBtn.textContent = "Copy link";
+      }, 1500);
+    } catch {
+      copyBtn.textContent = window.location.search || "?step=0";
+    }
+  });
+
+  const controls = el("section", { class: "controls", "aria-label": "Playback controls" }, [
+    el("div", { class: "scrubber-header" }, [el("span", {}, ["Playback"]), changeHint]),
     el("div", { class: "scrubber-wrap" }, [scrubber, tickTrack]),
-    el("div", { class: "transport-row" }, [transportButtons, speedGroup]),
+    el("div", { class: "transport-row" }, [transportButtons, el("div", { class: "btn-group" }, [speedGroup, copyBtn])]),
   ]);
 
-  // Step inspector: reasoning + action (left), progress key/value table (right)
   const actionEl = el("span", { class: "action-key", "data-testid": "step-action" });
-  const diffBadge = el("span", { class: "pill pill-success hidden", "data-testid": "progress-changed-badge" });
+  const diffBadge = el("span", { class: "changed-line hidden", "data-testid": "progress-changed-badge" });
   const reasoningEl = el("div", { class: "trace", "data-testid": "step-reasoning" });
   const traceNote = traceSummary(bundle.run.agent);
+  const progressTbody = el("tbody", { "data-testid": "progress-table-body" });
 
-  const reasoningPanel = el("section", { class: "panel", "aria-label": "Agent decision" }, [
-    el("div", { class: "panel-head" }, [el("h2", { class: "panel-title" }, ["Action & Reasoning"])]),
-    el("div", { class: "action-row" }, [actionEl, diffBadge]),
+  const decision = el("div", { "aria-label": "Agent decision" }, [
+    el("h2", { class: "panel-label" }, ["Action & reasoning"]),
+    actionEl,
+    diffBadge,
     reasoningEl,
     ...(traceNote ? [el("p", { class: "trace-note" }, [`${architectureLabel(bundle.run.agent)}: ${traceNote}`])] : []),
+    el("div", { class: "progress-block", "aria-label": "Progress after step" }, [
+      el("h2", { class: "panel-label" }, ["Progress after this step"]),
+      el("table", { class: "progress-table" }, [progressTbody]),
+    ]),
   ]);
 
-  const progressTbody = el("tbody", { "data-testid": "progress-table-body" });
-  const progressPanel = el("section", { class: "panel", "aria-label": "Progress after step" }, [
-    el("div", { class: "panel-head" }, [el("h2", { class: "panel-title" }, ["Progress After Step"])]),
-    el("table", { class: "progress-table" }, [progressTbody]),
-  ]);
+  if (rungs.length > 0) {
+    const strip = el("div", { class: "strip", "data-testid": "level-strip" });
+    strip.style.gridTemplateColumns =
+      rungs.length < 5
+        ? `repeat(${rungs.length}, minmax(140px, 200px))`
+        : `repeat(${rungs.length}, minmax(0, 1fr))`;
+    const noun = rungs.length === 1 ? "level" : "levels";
+    shell.append(el("h2", { class: "ladder-label" }, [`ladder · ${countWord(rungs.length)} ${noun}, dithered stills`]), strip);
+    rungs.forEach((rung, rungIndex) => {
+      const opened = bundle.steps[rung.stillIndex];
+      const canvas = el("canvas", { class: "dither dither-strip", "aria-hidden": "true" });
+      const note = el("span", { class: "st" }, [rungNote(rung, opened?.i ?? rung.stillIndex)]);
+      const jump = el(
+        "button",
+        { type: "button", "data-step": String(opened?.i ?? rung.stillIndex), "aria-label": rung.text },
+        [canvas],
+      );
+      jump.addEventListener("click", () => {
+        const step = Number(jump.dataset.step);
+        if (!Number.isFinite(step)) return;
+        stopPlayback();
+        renderStep(step);
+      });
+      strip.append(
+        el("figure", {}, [
+          jump,
+          el("figcaption", {}, [
+            el("span", { class: "num" }, [levelNumber(rung.number, rung.total)]),
+            el("span", { class: "goal" }, [rung.text]),
+            note,
+          ]),
+        ]),
+      );
+      const nextStart = rungIndex + 1 < rungs.length ? rungs[rungIndex + 1].stillIndex : bundle.steps.length;
+      const last = Math.min(nextStart, rung.stillIndex + 31, bundle.steps.length);
+      const candidates = [];
+      for (let s = rung.stillIndex; s < last; s += 1) {
+        const rel = bundle.steps[s]?.frame;
+        if (!rel) continue;
+        candidates.push({ step: bundle.steps[s].i, url: `${baseUrl}/${rel}` });
+      }
+      void paintClearStill(canvas, candidates).then((used) => {
+        if (used === null || token !== routeToken || !canvas.isConnected) return;
+        canvas.classList.add("is-ready");
+        jump.dataset.step = String(used);
+        note.textContent = rungNote(rung, used);
+      });
+    });
+  }
 
-  const inspectorGrid = el("div", { class: "inspector-grid" }, [reasoningPanel, progressPanel]);
-
-  const shortcutsBar = el("footer", { class: "shortcuts-bar" }, [
-    el("span", {}, [el("kbd", {}, ["Space"]), "Play / Pause"]),
-    el("span", {}, [el("kbd", {}, ["←"]), el("kbd", {}, ["→"]), "Step"]),
-    el("span", {}, [el("kbd", {}, ["["]), el("kbd", {}, ["]"]), "Skip progress"]),
-    el("span", {}, [el("kbd", {}, ["Home"]), el("kbd", {}, ["End"]), "Start / End"]),
-  ]);
-
-  shell.append(stageCard, controlsCard, inspectorGrid, shortcutsBar);
+  shell.append(
+    el("div", { class: "below" }, [
+      el("div", {}, [stage, el("div", { class: "srow" }, [stepReadout, frameCaption]), missingMarker, controls]),
+      decision,
+    ]),
+    el("p", { class: "keys" }, [
+      el("kbd", {}, ["Space"]),
+      " play  ",
+      el("kbd", {}, ["←"]),
+      " ",
+      el("kbd", {}, ["→"]),
+      " step  ",
+      el("kbd", {}, ["["]),
+      " ",
+      el("kbd", {}, ["]"]),
+      " skip progress  ",
+      el("kbd", {}, ["Home"]),
+      " ",
+      el("kbd", {}, ["End"]),
+      " start / end",
+    ]),
+    siteFooter(),
+  );
 
   // Playback & frame state
   let currentIndex = parseStepParam(window.location.search, maxIndex);
@@ -423,12 +583,21 @@ async function renderReplayView(name: string): Promise<void> {
   let renderToken = 0;
 
   const frameStatus = new Map<string, FrameStatus>();
-  let lastGoodFrame: { url: string; stepIndex: number } | null = null;
+  let lastGoodFrame: { url: string; stepIndex: number; rel: string } | null = null;
 
   function frameUrlFor(index: number): string | null {
     const rel = bundle.steps[index]?.frame;
     if (!rel) return null;
     return `${baseUrl}/${rel}`;
+  }
+
+  function showPicture(url: string, rel: string, stepIndex: number): void {
+    frameImg.src = url;
+    frameImg.alt = `Game frame after step ${stepIndex}`;
+    frameImg.classList.remove("hidden");
+    placeholder.classList.add("hidden");
+    lastGoodFrame = { url, stepIndex, rel };
+    frameCaption.textContent = `${rel} · original pixels`;
   }
 
   function preloadAhead(fromIndex: number): void {
@@ -458,9 +627,7 @@ async function renderReplayView(name: string): Promise<void> {
     };
 
     if (lastGoodFrame && lastGoodFrame.stepIndex < stepIndex) {
-      frameImg.src = lastGoodFrame.url;
-      frameImg.classList.remove("hidden");
-      placeholder.classList.add("hidden");
+      showPicture(lastGoodFrame.url, lastGoodFrame.rel, lastGoodFrame.stepIndex);
       setMarker(lastGoodFrame.stepIndex);
       return;
     }
@@ -470,14 +637,13 @@ async function renderReplayView(name: string): Promise<void> {
       if (token !== renderToken) return;
       if (candidate < 0) {
         if (lastGoodFrame) {
-          frameImg.src = lastGoodFrame.url;
-          frameImg.classList.remove("hidden");
-          placeholder.classList.add("hidden");
+          showPicture(lastGoodFrame.url, lastGoodFrame.rel, lastGoodFrame.stepIndex);
           setMarker(lastGoodFrame.stepIndex);
         } else {
           frameImg.classList.add("hidden");
           placeholder.textContent = `Frame unavailable for step ${stepIndex}`;
           placeholder.classList.remove("hidden");
+          frameCaption.textContent = "no frame";
           setMarker(null);
         }
         return;
@@ -488,10 +654,7 @@ async function renderReplayView(name: string): Promise<void> {
         return;
       }
       if (frameStatus.get(url) === "ok") {
-        lastGoodFrame = { url, stepIndex: candidate };
-        frameImg.src = url;
-        frameImg.classList.remove("hidden");
-        placeholder.classList.add("hidden");
+        showPicture(url, bundle.steps[candidate]?.frame ?? "", candidate);
         setMarker(candidate);
         return;
       }
@@ -499,10 +662,7 @@ async function renderReplayView(name: string): Promise<void> {
       probe.onload = () => {
         frameStatus.set(url, "ok");
         if (token !== renderToken) return;
-        lastGoodFrame = { url, stepIndex: candidate };
-        frameImg.src = url;
-        frameImg.classList.remove("hidden");
-        placeholder.classList.add("hidden");
+        showPicture(url, bundle.steps[candidate]?.frame ?? "", candidate);
         setMarker(candidate);
       };
       probe.onerror = () => {
@@ -525,14 +685,11 @@ async function renderReplayView(name: string): Promise<void> {
       return;
     }
 
+    const rel = bundle.steps[index]?.frame ?? "";
     const statusNow = frameStatus.get(url);
     if (statusNow === "ok") {
-      frameImg.src = url;
-      frameImg.alt = `Game frame after step ${index}`;
-      frameImg.classList.remove("hidden");
-      placeholder.classList.add("hidden");
+      showPicture(url, rel, index);
       missingMarker.classList.add("hidden");
-      lastGoodFrame = { url, stepIndex: index };
       return;
     }
     if (statusNow === "error") {
@@ -545,12 +702,8 @@ async function renderReplayView(name: string): Promise<void> {
     loader.onload = () => {
       frameStatus.set(url, "ok");
       if (token !== renderToken) return;
-      frameImg.src = url;
-      frameImg.alt = `Game frame after step ${index}`;
-      frameImg.classList.remove("hidden");
-      placeholder.classList.add("hidden");
+      showPicture(url, rel, index);
       missingMarker.classList.add("hidden");
-      lastGoodFrame = { url, stepIndex: index };
     };
     loader.onerror = () => {
       frameStatus.set(url, "error");
@@ -576,20 +729,20 @@ async function renderReplayView(name: string): Promise<void> {
         ? `${progressChangeIndices.length} progress changes · next at step ${nextProgress}`
         : `${progressChangeIndices.length} progress changes · at final change`;
 
-    stageHud.textContent = step.frame ? `${step.frame}` : "no frame";
+    frameCaption.textContent = step.frame ? `${step.frame} · original pixels` : "no frame";
 
-    // Action & diff pills
     if (step.action) {
       actionEl.textContent = step.action;
       actionEl.classList.remove("action-key-invalid");
     } else {
-      actionEl.textContent = "INVALID";
+      actionEl.textContent = "invalid";
       actionEl.classList.add("action-key-invalid");
     }
 
     const changedKeys = diffProgressKeys(prevStep ? prevStep.progress : null, step.progress);
     if (hasProgressChangedAt(bundle.steps, currentIndex)) {
-      diffBadge.textContent = `Δ ${Array.from(changedKeys).join(", ")}`;
+      const names = Array.from(changedKeys).map(progressLabel);
+      diffBadge.textContent = names.length > 0 ? `${names.join(", ")} changed` : "progress changed";
       diffBadge.classList.remove("hidden");
     } else {
       diffBadge.classList.add("hidden");
@@ -620,12 +773,12 @@ async function renderReplayView(name: string): Promise<void> {
         const isChanged = changedKeys.has(key);
         const valueCell = el("td");
         if (isChanged && prevStep) {
-          valueCell.append(el("span", { class: "delta-prev" }, [`${formatValue(prevStep.progress[key])} →`]));
+          valueCell.append(el("span", { class: "delta-prev" }, [`${formatProgress(key, prevStep.progress[key])} →`]));
         }
-        valueCell.append(document.createTextNode(formatValue(value)));
+        valueCell.append(document.createTextNode(formatProgress(key, value)));
         progressTbody.append(
           el("tr", { class: isChanged ? "progress-row-changed" : "", "data-progress-key": key }, [
-            el("th", { scope: "row" }, [key]),
+            el("th", { scope: "row" }, [progressLabel(key)]),
             valueCell,
           ]),
         );
@@ -650,7 +803,7 @@ async function renderReplayView(name: string): Promise<void> {
       window.clearInterval(timerId);
       timerId = null;
     }
-    btnPlay.textContent = "▶ Play";
+    btnPlay.textContent = "Play";
   }
 
   function startPlayback(): void {
@@ -658,7 +811,7 @@ async function renderReplayView(name: string): Promise<void> {
       renderStep(0);
     }
     playing = true;
-    btnPlay.textContent = "⏸ Pause";
+    btnPlay.textContent = "Pause";
     if (timerId !== null) {
       window.clearInterval(timerId);
     }

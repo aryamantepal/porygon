@@ -42,7 +42,7 @@ test.beforeEach(async ({ page }) => {
 test("the site lists only its own bundles, with no switcher for a single one", async ({ page }) => {
   await page.unrouteAll();
   await page.goto("/");
-  await expect(page.locator(".replay-card")).toHaveCount(INDEX.length);
+  await expect(page.locator("[data-testid^='replay-card-']")).toHaveCount(INDEX.length);
   await page.goto(`/r/${INDEX[0].name}`);
   await expect(page.getByTestId("run-metrics")).toBeVisible();
   await expect(page.getByTestId("architecture-switcher").getByRole("link")).toHaveCount(INDEX.length > 1 ? INDEX.length : 0);
@@ -102,6 +102,7 @@ test("step, skip, scrub, and deep-link controls on /r/gridworld", async ({ page 
 
   // Drag scrubber to the far right end -> lands on last step
   const scrubber = page.getByTestId("scrubber");
+  await scrubber.scrollIntoViewIfNeeded();
   const box = await scrubber.boundingBox();
   expect(box).not.toBeNull();
   await page.mouse.move(box!.x + box!.width * 0.1, box!.y + box!.height / 2);
@@ -179,17 +180,17 @@ test("index cards and player headers show the metrics recorded in each replay.js
     await page.goto("/");
     const card = page.getByTestId(`replay-card-${entry.name}`);
     await expect(card).toContainText(run.model);
-    await expect(card).toContainText(outcome.success ? "GOAL MET" : "STOPPED");
+    await expect(card).toContainText(outcome.success ? "goal met" : "stopped");
     await expect(card.locator("[data-metric]")).toHaveCount(Object.keys(expected).length);
     for (const [key, value] of Object.entries(expected)) {
-      await expect(card.locator(`[data-metric="${key}"] dd`)).toHaveText(value);
+      await expect(card.locator(`[data-metric="${key}"]`)).toContainText(value);
     }
 
     await card.click();
     const header = page.getByTestId("run-metrics");
     await expect(header.locator("[data-metric]")).toHaveCount(Object.keys(expected).length);
     for (const [key, value] of Object.entries(expected)) {
-      await expect(header.locator(`[data-metric="${key}"] dd`)).toHaveText(value);
+      await expect(header.locator(`[data-metric="${key}"]`)).toContainText(value);
     }
   }
 });
@@ -292,4 +293,88 @@ test("trace pane labels each architecture's own fields and keeps the text verbat
       },
     );
   }
+});
+
+test("the index is a paper table", async ({ page }) => {
+  await page.unrouteAll();
+  await page.goto("/");
+  await expect(page.locator("table.runs")).toBeVisible();
+  await expect(page.locator(".pill, .replay-card, .brand-dot")).toHaveCount(0);
+  await expect(page.getByTestId("hero-still")).toBeAttached();
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(250, 249, 246)");
+});
+
+test("the frame filename sits under the screen and the screen stays the original image", async ({ page }) => {
+  await page.goto("/r/gridworld");
+  const frame = page.getByTestId("replay-frame");
+  await expect(frame).toBeVisible();
+  expect(await frame.evaluate((img: HTMLImageElement) => img.tagName)).toBe("IMG");
+  const src = await frame.getAttribute("src");
+  expect(src).toContain("frames/");
+  expect(src?.startsWith("data:")).toBe(false);
+  await expect(page.locator(".stage-viewport")).not.toContainText("frames/");
+  await expect(page.getByTestId("frame-caption")).toContainText("frames/");
+  await expect(page.getByTestId("frame-caption")).toContainText("original pixels");
+  await expect(page.locator(".pill")).toHaveCount(0);
+});
+
+test("badges and events read as words", async ({ page }) => {
+  await withBundle(
+    "_e2e-words",
+    (replay) => {
+      replay.steps[0].progress = {
+        ...replay.steps[0].progress,
+        badges: [true, false, false, false, false, false, false, false],
+        events: { got_starter: true, parcel_delivered: false },
+      };
+    },
+    async () => {
+      await page.goto("/r/_e2e-words");
+      const badges = page.locator('[data-progress-key="badges"] td');
+      const events = page.locator('[data-progress-key="events"] td');
+      await expect(badges).toContainText("Boulder");
+      await expect(badges).not.toContainText("[");
+      await expect(events).toContainText("got the starter");
+      await expect(events).toContainText("has not delivered the parcel");
+      await expect(events).not.toContainText("{");
+      await expect(events).not.toContainText("true");
+    },
+  );
+});
+
+test("ladder stills are dithered and the playable frame is not", async ({ page }) => {
+  await withBundle(
+    "_e2e-ladder",
+    (replay) => {
+      replay.run.goal = "Talk to the person. -> Go outside. -> Catch it.";
+      replay.run.outcome.levels = [
+        { task_id: "talk", met: true, steps: 4 },
+        { task_id: "out", met: true, steps: 5 },
+        { task_id: "catch", met: false, steps: 2 },
+      ];
+      replay.run.outcome.levels_reached = 2;
+    },
+    async () => {
+      await page.goto("/r/_e2e-ladder");
+      const strip = page.getByTestId("level-strip");
+      await expect(strip.locator("figure")).toHaveCount(3);
+      await expect(strip).toContainText("Talk to the person.");
+      await expect(strip).toContainText("level met at step 4");
+      await expect(strip).toContainText("not met");
+      const canvas = strip.locator("canvas").first();
+      await expect.poll(async () => canvas.evaluate((node: HTMLCanvasElement) => node.width)).toBeGreaterThan(0);
+      const frame = page.getByTestId("replay-frame");
+      await expect(frame).toBeVisible();
+      expect(await frame.getAttribute("src")).toContain("frames/");
+      const ink = await canvas.evaluate((node: HTMLCanvasElement) => {
+        const data = node.getContext("2d")?.getImageData(0, 0, node.width, node.height).data;
+        if (!data) return false;
+        for (let i = 0; i < data.length; i += 16) {
+          if (data[i] === 31 && data[i + 1] === 45 && data[i + 2] === 143) return true;
+        }
+        return false;
+      });
+      expect(ink).toBe(true);
+    },
+  );
 });
