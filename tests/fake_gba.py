@@ -11,6 +11,7 @@ from environments.pokemon_firered.buttons import Button
 
 SYMBOLS = sym.TABLES[("BPRE", 0)]
 SAVE_BLOCK1 = 0x02025000
+SAVE_BLOCK2 = 0x0202A000
 MAP_EVENTS = 0x02030000  # struct MapEvents, then one warp
 MAP_CELLS = 0x02030100  # collision cells for a 5x3 map plus the 7-tile border
 MAP_W, MAP_H = 5, 3
@@ -32,6 +33,7 @@ class FakeGBA:
         self._keys = 0
         self._held_last_frame = 0
         self._write(SYMBOLS.save_block1_ptr, struct.pack("<I", SAVE_BLOCK1))
+        self._write(SYMBOLS.save_block2_ptr, struct.pack("<I", SAVE_BLOCK2))
         self._write(SAVE_BLOCK1 + sym.SB1_MAP_GROUP, bytes([3, 0]))
         self._write(SAVE_BLOCK1 + sym.SB1_POS_X, struct.pack("<hh", 5, 7))
         self._write(SYMBOLS.main_callback1, struct.pack("<I", sym.CB1_OVERWORLD))  # the map is stable
@@ -95,6 +97,11 @@ class FakeGBA:
         for slot, item_id in enumerate(item_ids[: sym.KEY_ITEM_SLOTS]):
             struct.pack_into("<HH", raw, slot * sym.ITEM_SLOT_SIZE, item_id, 1)
         self._write(SAVE_BLOCK1 + sym.SB1_KEY_ITEMS, bytes(raw))
+
+    def set_dex(self, seen: int, owned: int) -> None:
+        """Mark the first `seen` and the first `owned` species in the Pokédex."""
+        for offset, count in ((sym.SB2_DEX_SEEN, seen), (sym.SB2_DEX_OWNED, owned)):
+            self._write(SAVE_BLOCK2 + offset, ((1 << count) - 1).to_bytes(sym.DEX_FLAG_BYTES, "little"))
 
     def _sync_player_object(self) -> None:
         x, y = struct.unpack("<hh", self.read(SAVE_BLOCK1 + sym.SB1_POS_X, 4))

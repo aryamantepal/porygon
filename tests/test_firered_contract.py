@@ -10,6 +10,7 @@ import pytest
 
 from environments.protocol import Environment, ObservationMode, Press
 from environments.pokemon_firered import FireRedConfig, FireRedEnv
+from environments.pokemon_firered import symbols as sym
 from environments.recording import RecordingEnvironment
 from tests.fake_gba import FakeGBA
 
@@ -102,6 +103,29 @@ def test_progress_survives_save_and_reload(tmp_path):
     assert env.get_progress() == saved
     assert saved["badge_count"] == 1
     assert saved["map"] == [3, 0]
+
+
+def test_progress_reports_what_only_the_scorer_reads(tmp_path):
+    env, fake = make_env(tmp_path, ObservationMode.STRUCTURED)
+    env.reset()
+    assert env.get_progress()["events"] == {"got_starter": False, "parcel_delivered": False, "parcel_fetched": False, "elite_four_beaten": False, "champion": False}
+    fake.set_dex(seen=11, owned=3)
+    fake.give_mon(1, species=16, level=9)
+    fake.set_key_items([5, sym.ITEM_OAKS_PARCEL])
+    progress = env.get_progress()
+    assert (progress["pokedex_seen"], progress["pokedex_caught"], progress["party_levels"]) == (11, 3, [5, 9])
+    assert progress["events"]["parcel_fetched"] and not progress["events"]["parcel_delivered"]
+    # the parcel leaves the bag on delivery, and was still fetched
+    fake.set_key_items([5])
+    fake.set_flag(sym.FLAG_SYS_POKEDEX_GET)
+    assert env.get_progress()["events"]["parcel_fetched"] and env.get_progress()["events"]["parcel_delivered"]
+    for flag in sym.FLAGS_DEFEATED_ELITE_FOUR[:3]:
+        fake.set_flag(flag)
+    assert not env.get_progress()["events"]["elite_four_beaten"]  # three of the four
+    fake.set_flag(sym.FLAGS_DEFEATED_ELITE_FOUR[3])
+    fake.set_flag(sym.FLAG_SYS_GAME_CLEAR)
+    assert env.get_progress()["events"]["elite_four_beaten"] and env.get_progress()["events"]["champion"]
+    assert env.observe().state["events"] == {"got_starter": False, "parcel_delivered": True}  # the snapshot is not told the rest
 
 
 def test_rejects_state_from_another_revision(tmp_path):

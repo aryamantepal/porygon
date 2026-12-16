@@ -78,6 +78,10 @@ class Ladder:
     def load(cls, path: Path) -> Ladder:
         return cls.from_dict(json.loads(Path(path).read_text()))
 
+    def to_list(self) -> list[dict[str, Any]]:
+        """The milestones as data, the `milestones` list `from_dict` reads."""
+        return [{"id": m.task_id, "text": m.text, "success": dict(m.success)} for m in self.milestones]
+
     @property
     def ids(self) -> tuple[str, ...]:
         return tuple(m.task_id for m in self.milestones)

@@ -20,6 +20,7 @@ from agents.models import ChatModel, ClaudeCodeChat, CodexCliChat, OllamaChat
 from agents.retrieval import MemoryParams
 from environments.protocol import Environment, ObservationMode
 from evaluation.goals import goal_from_dict
+from evaluation.ladder import Ladder
 from evaluation.runner import Budgets, run
 
 
@@ -36,7 +37,8 @@ def make_environment(spec: dict[str, Any]) -> Environment:
     if spec["name"] == "firered":
         from environments.pokemon_firered import FireRedConfig, FireRedEnv
 
-        return FireRedEnv(FireRedConfig(rom_path=Path(spec["rom"]), initial_state=Path(spec["state"]), mode=mode, door_kinds=spec.get("door_kinds", False)))
+        options = {"door_kinds": spec.get("door_kinds", False), "events": spec.get("events", True)}
+        return FireRedEnv(FireRedConfig(rom_path=Path(spec["rom"]), initial_state=Path(spec["state"]), mode=mode, **options))
     raise ValueError(f"unknown environment {spec['name']!r}")
 
 
@@ -248,6 +250,8 @@ def file_hashes(spec: dict[str, Any]) -> dict[str, str | None]:
 EMULATOR_ENVIRONMENTS = {"firered"}
 # Agents whose programs are executed by code whatever their switches say: Voyager writes skill programs.
 CODE_SKILL_AGENTS = {"voyager"}
+# Environments whose snapshot has quest flags (`events`) that their adapter can leave out.
+EVENT_ENVIRONMENTS = {"firered"}
 KNOWLEDGE_LEVELS = ("manual", "walkthrough", "mapped", "generated")
 
 
@@ -267,6 +271,34 @@ def knowledge_level(agent: dict[str, Any]) -> str:
     if method.startswith("spring"):
         return "generated"
     return next((level for level, words in (("manual", ("manual-level",)), ("walkthrough", ("walkthrough",))) if any(w in method for w in words)), "unspecified")
+
+
+def goal_mode(spec: dict[str, Any]) -> str:
+    """How the player learns what to do: "open_ended" (one goal for the whole trial, milestones hidden from it),
+    "chained" (the next subgoal each time one is met), or "single" (one goal, nothing else scored)."""
+    if spec.get("milestones"):
+        return "open_ended"
+    return "chained" if "chain" in spec.get("goal", {}) else "single"
+
+
+def hidden_ladder(spec: dict[str, Any], player) -> Ladder | None:
+    """The config's `milestones` list as the ladder an open-ended run is scored on; None for any other run.
+
+    Refuses a config that would show the player what the ladder scores: a chain of subgoals, the environment's
+    verdict in the prompt (`goal_status`), or quest flags in the snapshot (`events`).
+    """
+    if goal_mode(spec) != "open_ended":
+        return None
+    env = spec["environment"]
+    leaks = {
+        "the goal is a chain, which names each subgoal": "chain" in spec["goal"],
+        "goal_status puts the environment's verdict in the prompt": player.mechanisms().get("goal_status"),
+        'the snapshot carries quest flags; set "events": false in the environment': env["name"] in EVENT_ENVIRONMENTS and env.get("events", True),
+    }
+    found = [why for why, leaks_now in leaks.items() if leaks_now]
+    if found:
+        raise ValueError("`milestones` are hidden from the player, but " + "; ".join(found))
+    return Ladder.from_dict({"ladder": spec["goal"]["task_id"], "milestones": spec["milestones"]})
 
 
 def scaffolding(spec: dict[str, Any], player) -> dict[str, Any]:
@@ -299,6 +331,7 @@ def scaffolding(spec: dict[str, Any], player) -> dict[str, Any]:
         if on
     ]
     return {
+        "goal": goal_mode(spec),
         "state": {"mode": mode, "privileged_memory": env["name"] in EMULATOR_ENVIRONMENTS and mode in ("structured", "both")},
         "tools": tools,
         "memory": memory,
@@ -334,11 +367,11 @@ def main() -> None:
 
     model = make_model(spec["model"])
     player = make_player(spec["agent"], model)  # before the environment: a missing backbone should not cost a ROM load
+    milestones = hidden_ladder(spec, player)
     env = make_environment(spec["environment"])
     goal = goal_from_dict(spec["goal"])
     run_dir = args.run_dir or Path("runs") / f"{time.strftime('%Y%m%d-%H%M%S')}-{goal.task_id}-{player.name}"
-    milestones = None
-    if spec["environment"]["name"] == "firered":
+    if milestones is None and spec["environment"]["name"] == "firered":
         from experiments.ram_milestones import FIRERED_MILESTONES  # lazy: pulls in the FireRed adapter
 
         milestones = FIRERED_MILESTONES
@@ -356,6 +389,8 @@ def main() -> None:
         line = {"trial": result.trial, "success": result.success, "reason": result.reason, "steps": result.steps, "invalid": result.invalid_decisions, "model_calls": result.model_calls}
         if result.levels_reached is not None:
             line["levels_reached"] = result.levels_reached
+        if result.coverage is not None:  # open-ended
+            line["milestones_reached"], line["highest_milestone"] = result.milestones["reached"], result.milestones["highest"]
         print(json.dumps(line))
     print(f"run written to {run_dir}")
 

@@ -66,7 +66,8 @@ def replay(env: FireRedEnv, records: Iterable[tuple[int, list[Press], dict]], *,
         for press in presses:
             env.step(press)
         progress = dict(env.get_progress())
-        if progress != recorded:
+        # keys added to progress after the trajectory was recorded (adapter 11's `events`) can't differ from it
+        if any(progress.get(key) != value for key, value in recorded.items()):
             raise SystemExit(f"step {step} ({[p.key for p in presses]}): progress {progress} != recorded {recorded}")
         if pairs is not None:
             pairs.write(json.dumps({
@@ -108,7 +109,7 @@ def main() -> None:
     saves = {int(step): Path(path) for step, path in (item.split("=", 1) for item in args.save_at)}
     env = FireRedEnv(FireRedConfig(
         args.rom, state, mode, hold_frames=args.hold_frames, release_frames=args.release_frames,
-        door_kinds=environment.get("door_kinds", False), wait_for_input=environment.get("wait_for_input", False),
+        door_kinds=environment.get("door_kinds", False), events=environment.get("events", True), wait_for_input=environment.get("wait_for_input", False),
     ))
     if args.frames_dir is not None:
         args.frames_dir.mkdir(parents=True, exist_ok=True)

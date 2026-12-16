@@ -38,7 +38,7 @@ Every state is in `context: overworld`, so a player has control from the first s
 | third_town | [3, 2] | 23, 39 | 1 |
 | gym_leader | [6, 2] | 6, 4 | 1 |
 
-`get_progress()` doesn't change when the parcel is delivered. `parcel_delivered` differs from `starter` and `rival_beaten` only in position. The game's own record of the errand is in the state, but not in progress. Since adapter 9 the snapshot's `events.parcel_delivered` reads it (flag `FLAG_SYS_POKEDEX_GET`): false through `second_town`, true from `parcel_delivered` on.
+The fields in this table don't change when the parcel is delivered. `parcel_delivered` differs from `starter` and `rival_beaten` only in position. The game's own record of the errand is an event flag. Since adapter 13 `get_progress()` reports it under `events`, with `parcel_fetched`, `elite_four_beaten` and `champion`, which no snapshot shows. Since adapter 9 the snapshot's `events.parcel_delivered` reads it (flag `FLAG_SYS_POKEDEX_GET`): false through `second_town`, true from `parcel_delivered` on.
 
 ## The mart clerk
 

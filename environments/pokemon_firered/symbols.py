@@ -66,6 +66,11 @@ SB1_KEY_ITEMS = 0x03B8
 ITEM_SLOT_SIZE = 4
 KEY_ITEM_SLOTS = 30  # BAG_KEYITEMS_COUNT
 
+# Offsets inside SaveBlock2 (include/global.h): struct Pokedex sits at 0x18, its `owned` bits at 0x10, its `seen` bits at 0x44.
+SB2_DEX_OWNED = 0x0028  # u8[52], one bit per species
+SB2_DEX_SEEN = 0x005C  # u8[52]
+DEX_FLAG_BYTES = 52
+
 # Flag ids (include/constants/flags.h).
 FLAG_BADGE01_GET = 0x820
 NUM_BADGES = 8
@@ -76,6 +81,13 @@ FLAG_SYS_POKEDEX_GET = 0x829  # set when Oak takes the parcel and hands over the
 # set in PalletTown_ProfessorOaksLab_EventScript_ReceiveDexScene (data/maps/PalletTown_ProfessorOaksLab/scripts.inc:656),
 # the same script that takes the parcel at line 606, so it marks the parcel delivered (pret master ce6406d).
 SNAPSHOT_EVENTS = {"got_starter": FLAG_SYS_POKEMON_GET, "parcel_delivered": FLAG_SYS_POKEDEX_GET}
+# Progress that only `get_progress()` reports, for scoring; never in a snapshot, so no player is told of it.
+# All from pret/pokefirered master: ids in include/constants/flags.h and items.h, the uses below in data/ and src/.
+# The four Elite Four flags are set as each member is beaten and cleared when the player loses or enters the Hall of
+# Fame (EventScript_ResetEliteFour), so all four hold together only between the last member and the Champion.
+FLAGS_DEFEATED_ELITE_FOUR = (0x4B8, 0x4B9, 0x4BA, 0x4BB)  # Lorelei, Bruno, Agatha, Lance
+FLAG_SYS_GAME_CLEAR = 0x82C  # set on entering the Hall of Fame (src/post_battle_event_funcs.c)
+ITEM_OAKS_PARCEL = 349  # a key item: given by the Viridian mart's clerk, taken by the script that sets the Pokédex flag
 
 # struct Pokemon is 100 bytes; these fields sit outside the encrypted part.
 PARTY_SIZE = 6
