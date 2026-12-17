@@ -17,7 +17,8 @@ from agents.reflexion import Reflexion
 from agents.voyager import Voyager
 from environments.gridworld import GridWorld
 from environments.lineworld import LineWorld
-from environments.pokemon_firered.milestones import MT_MOON_MAPS
+from environments.pokemon_firered.milestones import FIRERED_MILESTONES, MT_MOON_MAPS
+from environments.pokemon_firered.symbols import SNAPSHOT_EVENTS
 from environments.protocol import Press
 from evaluation import results as results_module
 from evaluation import trace
@@ -444,3 +445,15 @@ def test_the_second_badge_chain_is_the_first_badge_chain_from_the_next_save():
     cave, badge = (dict(level.goal.success) for level in goal_from_dict(second["goal"]).levels)
     assert tuple(cave["map"]) in MT_MOON_MAPS
     assert badge == {"badges": [True, True] + [False] * 6}
+
+
+def test_the_third_badge_chain_is_the_second_badge_chain_from_the_next_save():
+    second, third = (read_json(ROOT / f"experiments/opus/firered_opus_chain_badge{n}_crystal_harness.json") for n in (2, 3))
+    assert third["environment"] == {**second["environment"], "state": "saves/misty.state"}
+    assert {k: third[k] for k in third if k not in ("environment", "goal")} == {k: second[k] for k in second if k not in ("environment", "goal")}
+    ticket, captain, badge = (dict(level.goal.success) for level in goal_from_dict(third["goal"]).levels)
+    assert [ticket, captain] == [{"events": {"got_ss_ticket": True}}, {"events": {"got_hm_cut": True}}]
+    assert {"got_ss_ticket", "got_hm_cut"} <= set(SNAPSHOT_EVENTS)
+    bits = sum(won << i for i, won in enumerate(badge["badges"]))
+    met = {name for name, check in FIRERED_MILESTONES if name in ("brock", "misty", "surge") and check({"badges": bits})}
+    assert bits == 0b111 and met == {"brock", "misty", "surge"}

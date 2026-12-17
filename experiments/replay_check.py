@@ -36,6 +36,7 @@ from pathlib import Path
 
 from environments.pokemon_firered import ADAPTER_VERSION, FireRedConfig, FireRedEnv
 from environments.protocol import ObservationMode, Press
+from evaluation.goals import matches
 
 
 def steps(lines: Iterable[str]) -> Iterator[tuple[int, list[Press], dict]]:
@@ -66,8 +67,8 @@ def replay(env: FireRedEnv, records: Iterable[tuple[int, list[Press], dict]], *,
         for press in presses:
             env.step(press)
         progress = dict(env.get_progress())
-        # keys added to progress after the trajectory was recorded (adapter 11's `events`) can't differ from it
-        if any(progress.get(key) != value for key, value in recorded.items()):
+        # keys added to progress after the trajectory was recorded (adapter 11's `events`, adapter 17's two new ones in it) can't differ from it
+        if not matches(recorded, progress):
             raise SystemExit(f"step {step} ({[p.key for p in presses]}): progress {progress} != recorded {recorded}")
         if pairs is not None:
             pairs.write(json.dumps({
