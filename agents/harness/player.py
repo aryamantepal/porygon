@@ -85,7 +85,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -96,11 +96,11 @@ from agents.harness import plan as planning
 from agents.harness import prompts, tools
 from agents.harness.memory import Journal, KnowledgeGraph
 from agents.harness.specialists import Handled, Specialists
-from agents.harness.stuck import RUNGS, HandlerCycles, StuckLadder, signature
+from agents.harness.stuck import RUNGS, Attempt, HandlerCycles, StuckLadder, signature
 from agents.controls import Control, option_choices, planner_choices
 from agents.models import ChatModel, Message, ModelCall
 from agents.protocol import Decision, Review, TrialOutcome
-from agents.retrieval import MemoryParams, Policy, trace_event
+from agents.retrieval import MemoryParams, Policy, Stats, trace_event
 from environments.protocol import Action, Observation
 
 
@@ -185,6 +185,7 @@ class CrystalHarness:
         self._events: dict[str, bool] | None = None  # the snapshot's `events` as last seen; None before the first
         self._new_events: tuple[list[str], str] | None = None  # (events just turned true, the intention they outdated)
         self._running: tools.ToolRun | None = None
+        self._advanced: Action | tools.ToolEnd | None = None  # what `_running` answered to the observation a checkpoint was taken at, until `decide` uses it
         self._intention = ""
         self._intention_age = 0
         self._bad_reply: str | None = None
@@ -206,7 +207,7 @@ class CrystalHarness:
     def next_goal(self, goal: str) -> None:
         """A chain's next level: the journal, notes, and stuck ladder stay; the running tool, plan, and intention belonged to the old goal."""
         self._goal = goal
-        self._running = None
+        self._running = self._advanced = None
         self._plan_run = None
         self._intention = ""
         self._intention_age = 0
@@ -225,6 +226,114 @@ class CrystalHarness:
             summary += f" Plans made: {stats['plans']}, steps failed: {stats['plan_failures']}. Explain-and-replan calls: {stats['replans']}."
         self.knowledge.add_run(summary)
         return Review(trace={"summary": summary, "journal": self._journal.entries})
+
+    def checkpoint(self, observation: Observation | None = None) -> dict[str, Any] | None:
+        """All the per-trial state the next `decide` depends on, as JSON data for `restore`, or None when it cannot be saved now.
+
+        A running tool is a generator and is never saved. `decide` clears `_running` only on the press after a tool's last
+        one, when the tool's generator sees the observation that followed it, so after every press a tool is still
+        "running". Given the observation the next `decide` will get, this advances that generator now and keeps its answer
+        for `decide` (`_advanced`), which is what `decide` would have asked it first, so play is unchanged. A tool that
+        answers with another press is mid-run: None, and the runner keeps its previous checkpoint. One that ended is saved as
+        its finished record (what `decide` still has to book about it), with no generator.
+
+        A resume therefore goes back to the end of the last tool that finished. It loses the presses of the tool that was
+        running (a tool stops at about MAX_TOOL_PRESSES, with the dialogue-closing presses a walk may add on top) and the
+        model calls that chose it, at most `max_calls_per_decision`.
+
+        Raises ValueError for a setup it cannot save: a subclass, a no-model control, `plan`, `explain_replan` (a plan run
+        holds running tools too), and `knowledge_path` (a file shared between runs).
+        The dict shares its lists and dicts with the player, so serialise it before the player decides again.
+        """
+        self._check_checkpointable()
+        running = self._running
+        if running is not None:
+            if self._advanced is None and observation is not None:
+                self._advanced = running.advance(observation)
+            if not isinstance(self._advanced, tools.ToolEnd):
+                return None
+        stats = self._stats
+        return {
+            "trial": self._trial,
+            "clock": self._clock,
+            "goal": self._goal,
+            "tick": self._tick,
+            "journal": {"entries": self._journal.entries, "stats": [_stats_of(self._journal._stats.get(id(entry))) for entry in self._journal.entries]},
+            "knowledge": {"data": self.knowledge.data, "stats": {key: asdict(value) for key, value in self.knowledge.stats.items()}},
+            "shown_notes": list(self._shown_notes),
+            "chosen_notes": list(self._chosen_notes),
+            "ladder": {"seen": dict(self._ladder.seen), "rung": self._ladder.rung, "failures": [asdict(attempt) for attempt in self._ladder.failures]},
+            "cycles": {
+                "last": self._cycles._last,
+                "seen": [list(pair) for pair in self._cycles._seen],
+                "revisits": [[*pair, count] for pair, count in self._cycles._revisits.items()],
+            },
+            "handback": self._handback,
+            "cycle_screen": self._cycle_screen,
+            "menu_choices": [[map_, position, list(options)] for map_, position, options in sorted(self._menu_choices, key=repr)],
+            "events": self._events,
+            "new_events": None if self._new_events is None else list(self._new_events),
+            "running": None if running is None else _running_to_json(running, self._advanced),
+            "intention": self._intention,
+            "intention_age": self._intention_age,
+            "bad_reply": self._bad_reply,
+            "battle_goal": self._battle_goal,
+            "kept_option": self._kept_option,
+            "bad_plan": None if self._bad_plan is None else list(self._bad_plan),
+            "replans": dict(self._replans),
+            "summarized": sorted(self._summarized),
+            "busy_streak": self._specialists._busy_streak,
+            "stats": {**stats, "maps": sorted(stats["maps"], key=repr)},
+        }
+
+    def restore(self, saved: dict[str, Any]) -> None:
+        """Put what `checkpoint` returned in a fresh player built from the same config (the runner checks the config)."""
+        self._check_checkpointable()
+        self._reset_trial(saved["goal"])
+        self._trial, self._clock, self._tick = saved["trial"], saved["clock"], saved["tick"]
+        self.knowledge.clock = self._clock
+        self._journal.entries = saved["journal"]["entries"]
+        for entry, stats in zip(self._journal.entries, saved["journal"]["stats"], strict=True):
+            if stats is not None:
+                self._journal._stats[id(entry)] = Stats(**stats)
+        self.knowledge.data = saved["knowledge"]["data"]
+        self.knowledge.stats = {key: Stats(**value) for key, value in saved["knowledge"]["stats"].items()}
+        self._shown_notes, self._chosen_notes = tuple(saved["shown_notes"]), tuple(saved["chosen_notes"])
+        ladder = saved["ladder"]
+        self._ladder.seen, self._ladder.rung = Counter(ladder["seen"]), ladder["rung"]
+        self._ladder.failures = [Attempt(**attempt) for attempt in ladder["failures"]]
+        cycles = saved["cycles"]
+        self._cycles._last = None if cycles["last"] is None else tuple(cycles["last"])
+        self._cycles._seen = {tuple(pair): None for pair in cycles["seen"]}
+        self._cycles._revisits = Counter({(signature_, key): count for signature_, key, count in cycles["revisits"]})
+        self._handback, self._cycle_screen = saved["handback"], saved["cycle_screen"]
+        self._menu_choices = {(map_, position, tuple(options)) for map_, position, options in saved["menu_choices"]}
+        self._events = saved["events"]
+        self._new_events = None if saved["new_events"] is None else tuple(saved["new_events"])
+        if saved["running"] is not None:
+            self._running, self._advanced = _running_from_json(saved["running"])
+        self._intention, self._intention_age = saved["intention"], saved["intention_age"]
+        self._bad_reply, self._battle_goal, self._kept_option = saved["bad_reply"], saved["battle_goal"], saved["kept_option"]
+        self._bad_plan = None if saved["bad_plan"] is None else tuple(saved["bad_plan"])
+        self._replans = Counter(saved["replans"])
+        self._summarized = set(saved["summarized"])
+        self._specialists._busy_streak = saved["busy_streak"]
+        self._stats = {**saved["stats"], "maps": set(saved["stats"]["maps"])}
+
+    def _check_checkpointable(self) -> None:
+        unsupported = [
+            why
+            for why, bad in (
+                ("a subclass", type(self) is not CrystalHarness),
+                ("a no-model control", self.control is not None),
+                ("plan", self.plan),
+                ("explain_replan", self.explain_replan),
+                ("a knowledge_path", self.knowledge.path is not None),
+            )
+            if bad
+        ]
+        if unsupported:
+            raise ValueError(f"the Crystal harness cannot be checkpointed with {', '.join(unsupported)}: its state would not be saved whole")
 
     # Routing
 
@@ -317,7 +426,8 @@ class CrystalHarness:
 
     def _advance(self, observation: Observation, turn: _Turn) -> Action | None:
         running = self._running
-        step = running.advance(observation)
+        step = self._advanced if self._advanced is not None else running.advance(observation)
+        self._advanced = None
         if not isinstance(step, tools.ToolEnd):
             return step
         outcome, result = step.outcome, step.result
@@ -787,6 +897,27 @@ class CrystalHarness:
         if self._plan_run is not None:
             trace["plan"] = {"step": self._plan_run.index, "of": len(self._plan_run.steps), "source": self._plan_run.source}
         return trace
+
+
+def _stats_of(stats: Stats | None) -> dict[str, Any] | None:
+    return None if stats is None else asdict(stats)
+
+
+def _running_to_json(running: tools.ToolRun, end: Action | tools.ToolEnd | None) -> dict[str, Any]:
+    """A finished tool's record: what `_advance` still reads from it, and how it ended."""
+    return {
+        "handler": running.handler, "tool": running.tool, "args": running.args, "start_state": running.start_state, "presses": running.presses, "chosen": running.chosen,
+        "end": [end.outcome, end.result],
+    }
+
+
+def _running_from_json(saved: dict[str, Any]) -> tuple[tools.ToolRun, tools.ToolEnd]:
+    def finished() -> tools.Step:  # the generator is spent; `_advanced` holds its end
+        return ""
+        yield
+
+    run = tools.ToolRun(saved["handler"], saved["tool"], saved["args"], finished(), saved["start_state"], saved["presses"], True, saved["chosen"])
+    return run, tools.ToolEnd(*saved["end"])
 
 
 def _tool_names(state) -> list[str]:
