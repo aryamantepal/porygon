@@ -75,6 +75,8 @@ python -m experiments.replay_check runs/opus-chain-badge2-20261216/trials/000/st
 
 Adapter 13 adds `battle.learn_move`, the prompt with a `forget` option for each known move and `skip`, each with its keys, and a `struggle` option (kind `fallback`) on the action menu once no move has uses left. `get_progress()` and what a press does are unchanged: the 3,023 steps above matched. The tests at the end of `tests/test_firered_rom.py` use both states and skip without them.
 
+Adapter 14 reports the same prompt when a TM or an evolution brings it up. After a battle it is `battle.learn_move` again; from the party menu it is `learn_move` at the top of the snapshot, with `context: menu`. No recorded run has met either, so there is no save of them: the tests start from `saves/brock.state` with the leader's TM changed in memory to one the starter can learn, and from `saves/learn_move.state` with the starter changed to a Metapod, which evolves when the battle ends.
+
 ## The Easy Chat word editor
 
 `saves/easy_chat.state` is map 6.5 (12, 2), in the dialogue "What's your profile?", one `A` from the profile word editor. It comes from step 2990 of trial 1 of `opus-chain3-viridian-fix`, the step before the `A` that opened the editor, where that trial stalled until step 4581:

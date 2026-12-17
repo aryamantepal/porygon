@@ -53,11 +53,7 @@ them missing.
                  kind is "attack", "status" (a move that does no damage), "catch", "item", "flee", or
                "fallback" (what the game does by itself once no move has uses left; it does damage);
                "keys", when the adapter gives them, are the action keys that choose the option from the screen
-               "learn_move", while the game asks to forget a known move for a new one, is
-                 {"new": {"id", ...}, "options": [{"id", "kind", "power"?, "uses_left"?, "keys"}]}
-               kind is "forget" or "skip" (keep the known moves); "keys" lead from the screen open now
-               towards that answer, which may take several screens, and "options" is empty while none
-               of them takes input
+               "learn_move" (below) is in here when a fight, or what follows it, brings the prompt up
                an adapter may add "menu" (which menu is open, in its own words),
                "cursor" (that menu's cursor slot), "message" (the battle's text
                now) and "input_ready" (whether a press changes the game now;
@@ -71,6 +67,12 @@ them missing.
                   "opponent": {...}}
                which describes the fight without `options`; a harness then cannot
                pick a move and only confirms
+    learn_move while the game asks to forget a known move for a new one:
+                 {"new": {"id", ...}, "options": [{"id", "kind", "power"?, "uses_left"?, "keys"}]}
+               kind is "forget" or "skip" (keep the known moves); "keys" lead from the screen open now
+               towards that answer, which may take several screens, and "options" is empty while none
+               of them takes input. It sits inside `battle` while context is "battle"; anywhere else
+               (a move taught from a menu) context is "menu" and there is no `menu`
 
 Keys the harness uses to act come from `legal_actions()`. The adapter says
 which button does what through `controls` (all optional):

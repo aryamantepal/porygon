@@ -23,7 +23,7 @@ WAIT = "WAIT"  # no button: let the game run for one tap's worth of frames
 # Which snapshot the adapter produces. Bump it with every change to what `observe()` reports,
 # what `get_progress()` returns, or what a step does, and record it with each run, so results
 # from before and after can be told apart.
-ADAPTER_VERSION = 13
+ADAPTER_VERSION = 14
 
 
 @dataclass(frozen=True)
@@ -211,9 +211,11 @@ class FireRedEnv:
             places.append({"id": f"trigger_{index}", "role": "trigger", "position": [x, y]})
         context = self._context()
         roles = {"battle": self._battle()} if context == "battle" else {}
+        if context == "busy" and not self._in_battle() and (learn := self._learn_move()) is not None:
+            context, roles = "menu", {"learn_move": learn}
         if context == "dialogue":
             roles["dialogue"] = self._dialogue()
-        elif context == "menu":
+        elif context == "menu" and "learn_move" not in roles:
             roles["menu"] = self._menu()
         elif context == "busy" and (screen := self._screen()):
             roles["screen"] = screen
@@ -264,35 +266,70 @@ class FireRedEnv:
         return battle
 
     def _learn_move(self) -> dict[str, Any] | None:
-        """The prompt to forget a move for a new one, from "Delete a move?" to the answer; None when it is not up.
+        """The prompt to forget a move for a new one, from the question to the answer; None when it is not up.
 
         Each option's `keys` lead from the screen open now towards that answer: onto YES or NO in a yes/no box, onto
-        the move in the list. An answer takes more than one screen, so the keys of the next screen finish it.
-        `options` is empty while no screen of the prompt takes input.
+        the move in the list, past a text that waits. An answer takes more than one screen, so the keys of the next
+        screen finish it. `options` is empty while no screen of the prompt takes input.
         """
-        at = self._read_u32(self._symbols.battle_script)
-        if not sym.LEARN_MOVE_ASK <= at <= sym.LEARN_MOVE_STOP:
+        found = self._learn_move_at_evolution() or (self._learn_move_in_battle() if self._in_battle() else self._learn_move_in_party_menu())
+        if found is None:
             return None
+        slot, move_id, screen, cursor = found
         decoder = BattleDecoder(self._emulator.read, self._symbols)
-        slot = self._read_u8(self._read_u32(self._symbols.battle_struct) + sym.BATTLE_STRUCT_EXP_GETTER)
         known = ram_state.party_moves(self._emulator, self._symbols, slot)
-        new = decoder.move(self._read_u16(self._symbols.move_to_learn))
+        new = decoder.move(move_id)
         prompt = {"new": {"id": new["id"], "power": new["power"], "type_name": type_name(new["type"]), "uses": new["pp"]}, "options": []}
-        if at in (sym.LEARN_MOVE_ASK, sym.LEARN_MOVE_STOP) and self._read_u8(self._symbols.learn_move_state) == sym.LEARN_MOVE_BOX_OPEN:
-            cursor = self._read_u8(self._symbols.battle_yes_no_cursor)
-            forget, skip = (0, 1) if at == sym.LEARN_MOVE_ASK else (1, 0)  # "Delete a move?" or "Stop learning?"
-            rows = [forget] * len(known)
-        elif self._move_list_ready():
-            cursor = self._read_u8(self._symbols.move_list_cursor)
-            rows, skip = list(range(len(known))), sym.MOVE_LIST_NEW
-        else:
+        if screen is None and self._move_list_ready():
+            screen, cursor = "list", self._read_u8(self._symbols.move_list_cursor)
+        if screen is None:
             return prompt
-        for (move_id, uses_left), row in zip(known, rows):
-            if move_id not in sym.HM_MOVES:
-                move = decoder.move(move_id)
+        # the row each answer is on: YES or NO to "Delete a move?" and "Stop learning?", and one for each move in the list
+        forget, skip = {"ask": ([0] * len(known), 1), "stop": ([1] * len(known), 0), "text": ([0] * len(known), 0), "list": (range(len(known)), sym.MOVE_LIST_NEW)}[screen]
+        for (known_id, uses_left), row in zip(known, forget):
+            if known_id not in sym.HM_MOVES:
+                move = decoder.move(known_id)
                 prompt["options"].append({"id": move["id"], "kind": "forget", "power": move["power"], "type_name": type_name(move["type"]), "uses_left": uses_left, "keys": _column_keys(cursor, row) + ["A"]})
         prompt["options"].append({"id": "skip", "kind": "skip", "keys": _column_keys(cursor, skip) + ["A"]})
         return prompt
+
+    # Where the prompt comes up. Each returns (the learner's party slot, the new move, the screen that takes input, its
+    # cursor), or None when the prompt is not there. The screen is "ask" ("Delete a move?"), "stop" ("Stop learning?"),
+    # "text" (a message that waits for a press), or None while nothing but the move list could take input.
+
+    def _learn_move_in_battle(self) -> tuple[int, int, str | None, int] | None:
+        at = self._read_u32(self._symbols.battle_script)
+        if not sym.LEARN_MOVE_ASK <= at <= sym.LEARN_MOVE_STOP:
+            return None
+        box_open = at in (sym.LEARN_MOVE_ASK, sym.LEARN_MOVE_STOP) and self._read_u8(self._symbols.learn_move_state) == sym.LEARN_MOVE_BOX_OPEN
+        screen = ("ask" if at == sym.LEARN_MOVE_ASK else "stop") if box_open else None
+        slot = self._read_u8(self._read_u32(self._symbols.battle_struct) + sym.BATTLE_STRUCT_EXP_GETTER)
+        return slot, self._read_u16(self._symbols.move_to_learn), screen, self._read_u8(self._symbols.battle_yes_no_cursor)
+
+    def _learn_move_at_evolution(self) -> tuple[int, int, str | None, int] | None:
+        data = self._tasks().get(sym.TASK_EVOLUTION)
+        if data is None or data[sym.EVO_STATE] != sym.EVO_REPLACE_MOVE or not sym.EVO_LEARN_PRINT <= data[sym.EVO_LEARN_STATE] <= sym.EVO_LEARN_LIST:
+            return None
+        screen = ("stop" if data[sym.EVO_YES_STATE] == sym.EVO_YES_STOPS else "ask") if data[sym.EVO_LEARN_STATE] == sym.EVO_LEARN_BOX else None
+        return data[sym.EVO_PARTY_SLOT], self._read_u16(self._symbols.move_to_learn), screen, self._read_u8(self._symbols.battle_yes_no_cursor)
+
+    def _learn_move_in_party_menu(self) -> tuple[int, int, str | None, int] | None:
+        tasks, callback = self._tasks(), self._read_u32(self._symbols.main_callback2)
+        menu, summary = self._read_u32(self._symbols.party_menu_internal), self._read_u32(self._symbols.summary_screen)
+        screen, cursor = None, 0
+        if sym.PARTY_LEARN_ASK in tasks or sym.PARTY_LEARN_STOP in tasks:
+            screen, cursor = "ask" if sym.PARTY_LEARN_ASK in tasks else "stop", self._read_u8(self._symbols.yes_no_cursor)
+        elif sym.PARTY_LEARN_TEXTS & tasks.keys():
+            screen = "text" if self._printer_waits(sym.PARTY_MENU_PRINTER) else None
+        elif not (
+            sym.PARTY_LEARN_RETURN in tasks
+            or callback in (sym.CB2_PARTY_LEARN_TO_LIST, sym.CB2_PARTY_LEARN_FROM_LIST)
+            or (sym.TASK_PARTY_MENU_CLOSE in tasks and self._read_u32(menu + sym.PARTY_MENU_EXIT) == sym.CB2_PARTY_LEARN_TO_LIST)
+            or (callback == sym.CB2_PARTY_MENU_OPEN and self._read_u32(menu + sym.PARTY_MENU_TASK) == sym.PARTY_LEARN_RETURN)
+            or (summary and self._read_u32(summary + sym.SUMMARY_RETURN) == sym.CB2_PARTY_LEARN_FROM_LIST)
+        ):
+            return None
+        return self._read_u8(self._symbols.party_menu_slot), self._read_u16(self._symbols.party_menu_move), screen, cursor
 
     def _move_list_ready(self) -> bool:
         """The list of moves to forget takes input: it is the screen, its task runs, and it has faded in."""
@@ -314,8 +351,12 @@ class FireRedEnv:
         """
         if self._battle_menu() or (self._learn_move() or {}).get("options"):
             return True
-        printer = self._emulator.read(self._symbols.text_printer + sym.PRINTER_ACTIVE, 2)
-        return printer[0] == 1 and printer[1] in sym.PRINTER_WAIT_STATES
+        return self._printer_waits(0)
+
+    def _printer_waits(self, window: int) -> bool:
+        """Whether a window's message printer waits for a button."""
+        active, state = self._emulator.read(self._symbols.text_printer + window * sym.PRINTER_SIZE + sym.PRINTER_ACTIVE, 2)
+        return active == 1 and state in sym.PRINTER_WAIT_STATES
 
     def _battle_options(self, moves: list[dict[str, Any]], trainer: bool) -> list[dict[str, Any]]:
         """Each option carries the exact keys that choose it from the menu on screen.
@@ -355,12 +396,17 @@ class FireRedEnv:
             return "busy"
         return "overworld"
 
-    def _task_running(self, function: int) -> bool:
+    def _tasks(self) -> dict[int, tuple[int, ...]]:
+        """The game's running tasks: each one's function and its sixteen words of data."""
         raw = self._emulator.read(self._symbols.tasks, sym.TASK_COUNT * sym.TASK_SIZE)
-        return any(
-            raw[index * sym.TASK_SIZE + sym.TASK_ACTIVE] and struct.unpack_from("<I", raw, index * sym.TASK_SIZE)[0] == function
-            for index in range(sym.TASK_COUNT)
-        )
+        return {
+            struct.unpack_from("<I", raw, at)[0]: struct.unpack_from("<16H", raw, at + sym.TASK_DATA)
+            for at in range(0, len(raw), sym.TASK_SIZE)
+            if raw[at + sym.TASK_ACTIVE]
+        }
+
+    def _task_running(self, function: int) -> bool:
+        return function in self._tasks()
 
     def _shop_menu_open(self) -> bool:
         """The mart clerk's menu takes input: its task runs and sMenu holds its three slots."""
