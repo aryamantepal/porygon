@@ -62,6 +62,19 @@ python -m experiments.replay_check runs/opus-chain3-crystal_harness/trials/000/s
 
 The shop-menu tests in `tests/test_firered_rom.py` use it and skip without it.
 
+## Two battle choices
+
+Both come from trial 0 of the second-badge Opus run (`opus-chain-badge2-20261216`), which forgot its only plain attack and later got stuck in a fight it could not finish:
+
+```
+python -m experiments.replay_check runs/opus-chain-badge2-20261216/trials/000/steps.jsonl --limit 3024 --save-at 524=saves/learn_move.state --save-at 3023=saves/no_attack.state
+```
+
+- `saves/learn_move.state` is the first Route 3 trainer battle with the yes/no box of "Delete a move to make room for POISONPOWDER?" open, cursor on YES. The starter knows Tackle, Growl, Leech Seed and Vine Whip. Once it is answered, the game asks the same for Sleep Powder.
+- `saves/no_attack.state` is the trainer battle at map 3.21, (36, 6), on the action menu against a Metapod with 32 HP. Sleep Powder has 15 uses left, Growl 40, and Leech Seed and Vine Whip none.
+
+Adapter 13 adds `battle.learn_move`, the prompt with a `forget` option for each known move and `skip`, each with its keys, and a `struggle` option (kind `fallback`) on the action menu once no move has uses left. `get_progress()` and what a press does are unchanged: the 3,023 steps above matched. The tests at the end of `tests/test_firered_rom.py` use both states and skip without them.
+
 ## The Easy Chat word editor
 
 `saves/easy_chat.state` is map 6.5 (12, 2), in the dialogue "What's your profile?", one `A` from the profile word editor. It comes from step 2990 of trial 1 of `opus-chain3-viridian-fix`, the step before the `A` that opened the editor, where that trial stalled until step 4581:

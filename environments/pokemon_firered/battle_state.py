@@ -147,6 +147,12 @@ class BattleDecoder:
         self._read = read
         self._symbols = symbols
 
+    def move(self, move_id: int) -> dict[str, Any]:
+        """A move's entry in the ROM's tables."""
+        record = self._symbols.battle_moves + move_id * sym.MOVE_SIZE
+        name = decode(self._read(self._symbols.move_names + move_id * sym.MOVE_NAME_SIZE, sym.MOVE_NAME_SIZE))
+        return {"id": name.lower(), "name": name, "type": self._u8(record + sym.MOVE_TYPE), "power": self._u8(record + sym.MOVE_POWER), "pp": self._u8(record + sym.MOVE_PP)}
+
     def battler(self, index: int) -> dict[str, Any]:
         """One gBattleMons block: species, level, HP, status, types, and moves with PP."""
         base = self._symbols.battle_mons + index * sym.BATTLER_SIZE
@@ -159,17 +165,7 @@ class BattleDecoder:
             move_id = self._u16(base + sym.BM_MOVES + slot * 2)
             if move_id == 0:
                 continue
-            record = self._symbols.battle_moves + move_id * sym.MOVE_SIZE
-            name = decode(self._read(self._symbols.move_names + move_id * sym.MOVE_NAME_SIZE, sym.MOVE_NAME_SIZE))
-            moves.append(
-                {
-                    "id": name.lower(),
-                    "name": name,
-                    "type": self._u8(record + sym.MOVE_TYPE),
-                    "power": self._u8(record + sym.MOVE_POWER),
-                    "pp": self._u8(base + sym.BM_PP + slot),
-                }
-            )
+            moves.append({**self.move(move_id), "pp": self._u8(base + sym.BM_PP + slot)})
         return {
             "species": species,
             "name": species_name(species),

@@ -114,6 +114,15 @@ def _party(emulator: Emulator, symbols: sym.Symbols) -> tuple[PartyMon, ...]:
     return tuple(party)
 
 
+def party_moves(emulator: Emulator, symbols: sym.Symbols, slot: int) -> list[tuple[int, int]]:
+    """(move id, uses left) for each move of the party member in `slot`, in menu order."""
+    raw = emulator.read(symbols.player_party + slot * sym.MON_SIZE, sym.MON_SIZE)
+    block = decrypt_pokemon_block(raw)
+    attacks = 12 * sym.SUBSTRUCT_ORDERS[struct.unpack_from("<I", raw, sym.MON_PERSONALITY)[0] % 24].index(sym.SUBSTRUCT_ATTACKS)
+    moves = struct.unpack_from("<4H", block, attacks + sym.ATTACKS_MOVES)
+    return [(move, block[attacks + sym.ATTACKS_PP + index]) for index, move in enumerate(moves) if move]
+
+
 def _key_items(emulator: Emulator, symbols: sym.Symbols, save_block1: int) -> tuple[int, ...]:
     raw = emulator.read(save_block1 + sym.SB1_KEY_ITEMS, sym.KEY_ITEM_SLOTS * sym.ITEM_SLOT_SIZE)
     return tuple(

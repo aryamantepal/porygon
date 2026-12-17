@@ -71,7 +71,7 @@ class FakeGBA:
         self._write(SAVE_BLOCK1 + sym.SB1_POS_X, struct.pack("<hh", x, y))
         self._sync_player_object()
 
-    def give_mon(self, slot: int, species: int, moves: tuple[int, ...] = (), level: int = 5, hp: int = 19, max_hp: int = 20, personality: int = 0, ot_id: int = 0) -> None:
+    def give_mon(self, slot: int, species: int, moves: tuple[int, ...] = (), level: int = 5, hp: int = 19, max_hp: int = 20, personality: int = 0, ot_id: int = 0, pp: tuple[int, ...] = ()) -> None:
         """Write a party member the way the game stores it: species and moves inside the encrypted block."""
         raw = bytearray(sym.MON_SIZE)
         struct.pack_into("<II", raw, sym.MON_PERSONALITY, personality, ot_id)
@@ -82,6 +82,7 @@ class FakeGBA:
         struct.pack_into("<H", block, growth + sym.GROWTH_SPECIES, species)
         for index, move in enumerate(moves[:4]):
             struct.pack_into("<H", block, attacks + sym.ATTACKS_MOVES + 2 * index, move)
+        block[attacks + sym.ATTACKS_PP : attacks + sym.ATTACKS_PP + len(pp)] = bytes(pp)
         key = personality ^ ot_id
         for word in range(12):
             struct.pack_into("<I", raw, sym.MON_ENCRYPTED + 4 * word, struct.unpack_from("<I", block, 4 * word)[0] ^ key)

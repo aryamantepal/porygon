@@ -7,6 +7,7 @@ with the player standing in the overworld.
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
@@ -691,3 +692,87 @@ def test_the_word_editor_is_not_a_quit_prompt_on_a_stale_yes_no_byte(env):
         env._emulator._core.memory.u8[cursor + offset] = value
     assert env._emulator.read(cursor, 3) == bytes([1, 0, 1])
     assert env.observe().state["menu"]["name"] == "easy_chat"
+
+
+# The two battle stalls of the second-badge Opus run, from saves of that run (experiments/saves.md)
+
+
+def _harness_plays(env, answer, *, until, limit):
+    """The Crystal harness on the ROM with `answer(system, user)` as its model; returns the trace events and the questions asked."""
+    from agents.harness import CrystalHarness
+    from agents.models import ScriptedModel
+
+    asked, events = [], []
+
+    def reply(messages):
+        asked.append(messages[0].content)
+        return json.dumps(answer(messages[0].content, messages[-1].content))
+
+    harness = CrystalHarness(ScriptedModel(reply))
+    harness.start_trial("win")
+    for _ in range(limit):
+        observation = env.observe()
+        if until(observation.state):
+            return events, asked
+        decision = harness.decide(observation, env.legal_actions())
+        events += decision.trace["events"]
+        env.step(decision.action)
+    raise AssertionError(f"not there after {limit} presses")
+
+
+def _party_move_ids(env):
+    from environments.pokemon_firered import ram_state
+
+    return [move for move, _ in ram_state.party_moves(env._emulator, env._symbols, 0)]
+
+
+@pytest.mark.parametrize(
+    ("choice", "moves"),
+    [("tackle", [77, 45, 73, 22]), ("growl", [33, 77, 73, 22]), ("vine whip", [33, 45, 73, 77]), ("skip", [33, 45, 73, 22])],
+)
+def test_the_move_the_model_names_is_the_one_forgotten(env, choice, moves):
+    """Poisonpowder (77) for Tackle (33), Growl (45), Leech Seed (73) or Vine Whip (22); then Sleep Powder asks the same."""
+    env.load(_milestone_path("learn_move"))
+    learn = env.observe().state["battle"]["learn_move"]
+    assert [o["id"] for o in learn["options"]] == ["tackle", "growl", "leech seed", "vine whip", "skip"] and learn["new"]["id"] == "poisonpowder"
+    next_prompt = lambda state: state["battle"].get("learn_move", {}).get("new", {}).get("id") == "sleep powder"
+    events, asked = _harness_plays(env, lambda system, user: {"why": "", "option": choice}, until=next_prompt, limit=80)
+    assert _party_move_ids(env) == moves and len(asked) == 1
+    assert [e["choice"] for e in events if e["type"] == "learn_move"] == [choice]
+
+
+def test_the_move_list_takes_a_press_exactly_when_its_options_are_listed(env, tmp_path):
+    env.load(_milestone_path("learn_move"))
+    env.step(Press("A"))
+    listed = 0
+    for _ in range(8):
+        battle = env.observe().state["battle"]
+        env.save(tmp_path / "branch.state")
+        before = env._read_u8(env._symbols.move_list_cursor)
+        env.step(Press("DOWN"))
+        moved = env._read_u8(env._symbols.move_list_cursor) != before
+        env.load(tmp_path / "branch.state")
+        assert bool(battle["learn_move"]["options"]) == battle["input_ready"] == moved
+        listed += moved
+        env.step(Press("WAIT"))
+    assert 0 < listed < 8
+
+
+def test_a_fight_with_no_damaging_move_left_is_won_with_struggle(env):
+    """The Metapod the run was stuck on. Its moves are cut to one or two uses, so the fallback comes soon."""
+    env.load(_milestone_path("no_attack"))
+    battle = env.observe().state["battle"]
+    assert battle["opponent"]["name"] == "METAPOD" and [m["uses_left"] for m in battle["moves"]] == [15, 40, 0, 0]
+    _poke_u8(env, env._symbols.battle_mons + sym.BM_PP, 1)
+    _poke_u8(env, env._symbols.battle_mons + sym.BM_PP + 1, 2)
+
+    def answer(system, user):
+        if system.startswith("You are the planner"):
+            return {"why": "use them up", "tool": "battle_option", "args": {"option": "growl"}, "intention": "win"}
+        return {"why": "", "option": "bag"}
+
+    events, asked = _harness_plays(env, answer, until=lambda state: state["context"] == "overworld", limit=600)
+    assert len(asked) == 1, "the planner's one choice"
+    choices = [e["choice"] for e in events if e["type"] == "battle"]
+    assert choices[:2] == ["growl", "sleep powder"] and set(choices[2:]) == {"struggle"}
+    assert env.observe().state["map"] == "3.21"  # won where it stood, not sent back to a healing center

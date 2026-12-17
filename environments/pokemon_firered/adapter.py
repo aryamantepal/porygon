@@ -12,7 +12,7 @@ from typing import Any
 
 from environments.protocol import Action, Observation, ObservationMode, Press, Progress, StepResult
 from environments.pokemon_firered import ram_state, symbols as sym
-from environments.pokemon_firered.battle_state import BattleDecoder
+from environments.pokemon_firered.battle_state import BattleDecoder, type_name
 from environments.pokemon_firered.buttons import Button
 from environments.pokemon_firered.text import decode, on_screen
 from environments.pokemon_firered.emulator import Emulator, MgbaEmulator, rom_identity
@@ -23,7 +23,7 @@ WAIT = "WAIT"  # no button: let the game run for one tap's worth of frames
 # Which snapshot the adapter produces. Bump it with every change to what `observe()` reports,
 # what `get_progress()` returns, or what a step does, and record it with each run, so results
 # from before and after can be told apart.
-ADAPTER_VERSION = 12
+ADAPTER_VERSION = 13
 
 
 @dataclass(frozen=True)
@@ -259,7 +259,45 @@ class FireRedEnv:
         # the move menu's text box shows the move's details, so there is no message then
         battle["message"] = "" if menu == "move" else decode(self._emulator.read(self._symbols.battle_text, sym.BATTLE_TEXT_MAX)).strip()
         battle["input_ready"] = self._battle_input_ready()
+        if (learn := self._learn_move()) is not None:
+            battle["learn_move"] = learn
         return battle
+
+    def _learn_move(self) -> dict[str, Any] | None:
+        """The prompt to forget a move for a new one, from "Delete a move?" to the answer; None when it is not up.
+
+        Each option's `keys` lead from the screen open now towards that answer: onto YES or NO in a yes/no box, onto
+        the move in the list. An answer takes more than one screen, so the keys of the next screen finish it.
+        `options` is empty while no screen of the prompt takes input.
+        """
+        at = self._read_u32(self._symbols.battle_script)
+        if not sym.LEARN_MOVE_ASK <= at <= sym.LEARN_MOVE_STOP:
+            return None
+        decoder = BattleDecoder(self._emulator.read, self._symbols)
+        slot = self._read_u8(self._read_u32(self._symbols.battle_struct) + sym.BATTLE_STRUCT_EXP_GETTER)
+        known = ram_state.party_moves(self._emulator, self._symbols, slot)
+        new = decoder.move(self._read_u16(self._symbols.move_to_learn))
+        prompt = {"new": {"id": new["id"], "power": new["power"], "type_name": type_name(new["type"]), "uses": new["pp"]}, "options": []}
+        if at in (sym.LEARN_MOVE_ASK, sym.LEARN_MOVE_STOP) and self._read_u8(self._symbols.learn_move_state) == sym.LEARN_MOVE_BOX_OPEN:
+            cursor = self._read_u8(self._symbols.battle_yes_no_cursor)
+            forget, skip = (0, 1) if at == sym.LEARN_MOVE_ASK else (1, 0)  # "Delete a move?" or "Stop learning?"
+            rows = [forget] * len(known)
+        elif self._move_list_ready():
+            cursor = self._read_u8(self._symbols.move_list_cursor)
+            rows, skip = list(range(len(known))), sym.MOVE_LIST_NEW
+        else:
+            return prompt
+        for (move_id, uses_left), row in zip(known, rows):
+            if move_id not in sym.HM_MOVES:
+                move = decoder.move(move_id)
+                prompt["options"].append({"id": move["id"], "kind": "forget", "power": move["power"], "type_name": type_name(move["type"]), "uses_left": uses_left, "keys": _column_keys(cursor, row) + ["A"]})
+        prompt["options"].append({"id": "skip", "kind": "skip", "keys": _column_keys(cursor, skip) + ["A"]})
+        return prompt
+
+    def _move_list_ready(self) -> bool:
+        """The list of moves to forget takes input: it is the screen, its task runs, and it has faded in."""
+        fading = self._read_u8(self._symbols.palette_fade + sym.PALETTE_FADE_FLAGS) & sym.PALETTE_FADE_ACTIVE
+        return self._read_u32(self._symbols.main_callback2) == sym.CB2_MOVE_LIST and self._task_running(sym.TASK_MOVE_LIST) and not fading
 
     def _battle_menu(self) -> str | None:
         """The battle menu taking input now: "action" (fight, bag, party, run) or "move"."""
@@ -269,12 +307,12 @@ class FireRedEnv:
         return "move" if handler in sym.CHOOSE_MOVE else None
 
     def _battle_input_ready(self) -> bool:
-        """Whether a press changes the game now: a menu is open, or the message printer waits for a button.
+        """Whether a press changes the game now: a menu or prompt is open, or the message printer waits for a button.
 
         False while the game draws, animates, or prints a message (or pauses between texts); a press
         then is dropped.
         """
-        if self._battle_menu():
+        if self._battle_menu() or (self._learn_move() or {}).get("options"):
             return True
         printer = self._emulator.read(self._symbols.text_printer + sym.PRINTER_ACTIVE, 2)
         return printer[0] == 1 and printer[1] in sym.PRINTER_WAIT_STATES
@@ -291,6 +329,9 @@ class FireRedEnv:
             to_fight = _grid_keys(cursor, sym.ACTION_FIGHT) + ["A"]
             # the move menu reopens where its cursor was left, so plan from that slot
             options = [{**move, "keys": to_fight + _grid_keys(self._read_u8(self._symbols.move_cursor), slot) + ["A"]} for slot, move in enumerate(moves)]
+            if moves and not any(move["uses_left"] for move in moves):
+                # with nothing left to choose, FIGHT itself makes the game attack with Struggle
+                options.append({"id": "struggle", "kind": "fallback", "power": sym.STRUGGLE_POWER, "keys": to_fight})
             options.append({"id": "bag", "kind": "item", "keys": _grid_keys(cursor, sym.ACTION_BAG) + ["A"]})
             if not trainer:
                 options.append({"id": "run", "kind": "flee", "keys": _grid_keys(cursor, sym.ACTION_RUN) + ["A"]})
@@ -563,6 +604,11 @@ def _grid_keys(cursor: int, target: int) -> list[str]:
     if cursor // 2 != target // 2:
         keys.append("DOWN" if target // 2 else "UP")
     return keys
+
+
+def _column_keys(cursor: int, target: int) -> list[str]:
+    """Keys that move a one-column menu cursor."""
+    return ["DOWN" if target > cursor else "UP"] * abs(target - cursor)
 
 
 def _meta_path(state_path: Path) -> Path:

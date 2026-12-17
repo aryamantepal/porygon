@@ -269,6 +269,82 @@ def test_trainer_battles_offer_no_run_and_no_catch(tmp_path):
     assert battle["opponent"]["catchable"] is False
 
 
+def test_struggle_is_offered_once_no_move_has_uses_left(tmp_path):
+    env, fake = make_battle_env(tmp_path, trainer=True)
+    fake.poke(SYMBOLS.battle_mons + sym.BM_PP, bytes([0, 1, 0, 0]))
+    assert [o["id"] for o in env.observe().state["battle"]["options"]] == ["watergun", "tackle", "bag"]
+    fake.poke(SYMBOLS.battle_mons + sym.BM_PP, bytes([0, 0, 0, 0]))
+    fake.poke(SYMBOLS.action_cursor, bytes([sym.ACTION_BAG]))
+    options = env.observe().state["battle"]["options"]
+    assert [o["id"] for o in options] == ["watergun", "tackle", "struggle", "bag"]
+    assert options[2] == {"id": "struggle", "kind": "fallback", "power": 50, "keys": ["LEFT", "A"]}  # back onto FIGHT
+
+
+# The prompt to forget a move for a new one
+
+
+BATTLE_STRUCT = 0x02031000
+CUT = 15
+
+
+def ask_to_learn(fake, *, at, box_open, cursor=0):
+    """Squirtle, second in the party, wants to learn Ember; the fighter in battle is someone else."""
+    fake.give_mon(0, CHARMANDER, (GROWL,), pp=(7,))
+    fake.give_mon(1, SQUIRTLE, (TACKLE, CUT, WATER_GUN), personality=7, ot_id=99, pp=(12, 30, 0))
+    poke_move(fake, SYMBOLS, EMBER, "EMBER", 40, TYPE_FIRE)
+    poke_move(fake, SYMBOLS, CUT, "CUT", 50, TYPE_NORMAL)
+    fake.poke(SYMBOLS.battle_moves + EMBER * sym.MOVE_SIZE + sym.MOVE_PP, bytes([25]))
+    fake.poke(SYMBOLS.controller_func, struct.pack("<I", 0))  # no menu of the fight is open
+    fake.poke(SYMBOLS.battle_struct, struct.pack("<I", BATTLE_STRUCT))
+    fake.poke(BATTLE_STRUCT + sym.BATTLE_STRUCT_EXP_GETTER, bytes([1]))
+    fake.poke(SYMBOLS.move_to_learn, struct.pack("<H", EMBER))
+    fake.poke(SYMBOLS.battle_script, struct.pack("<I", at))
+    fake.poke(SYMBOLS.learn_move_state, bytes([sym.LEARN_MOVE_BOX_OPEN if box_open else 3]))
+    fake.poke(SYMBOLS.battle_yes_no_cursor, bytes([cursor]))
+
+
+def keys_by_option(battle):
+    return {option["id"]: option["keys"] for option in battle["learn_move"]["options"]}
+
+
+def test_the_learn_move_prompt_names_the_learners_moves_and_the_way_to_each_answer(tmp_path):
+    env, fake = make_battle_env(tmp_path)
+    assert "learn_move" not in env.observe().state["battle"]
+    ask_to_learn(fake, at=sym.LEARN_MOVE_ASK, box_open=True)
+    battle = env.observe().state["battle"]
+    assert battle["learn_move"]["new"] == {"id": "ember", "power": 40, "type_name": "FIRE", "uses": 25}
+    assert battle["learn_move"]["options"][0] == {"id": "tackle", "kind": "forget", "power": 35, "type_name": "NORMAL", "uses_left": 12, "keys": ["A"]}
+    assert keys_by_option(battle) == {"tackle": ["A"], "watergun": ["A"], "skip": ["DOWN", "A"]}  # the game won't forget Cut
+    assert battle["input_ready"] is True and battle["options"] == []
+
+
+def test_stop_learning_is_the_same_question_with_yes_and_no_swapped(tmp_path):
+    env, fake = make_battle_env(tmp_path)
+    ask_to_learn(fake, at=sym.LEARN_MOVE_STOP, box_open=True, cursor=1)
+    assert keys_by_option(env.observe().state["battle"]) == {"tackle": ["A"], "watergun": ["A"], "skip": ["UP", "A"]}
+
+
+def test_the_move_list_is_walked_from_its_own_cursor_once_it_has_faded_in(tmp_path):
+    env, fake = make_battle_env(tmp_path)
+    ask_to_learn(fake, at=sym.LEARN_MOVE_ASK, box_open=False)
+    waiting = env.observe().state["battle"]
+    assert waiting["learn_move"]["options"] == [] and waiting["input_ready"] is False
+    fake.poke(SYMBOLS.main_callback2, struct.pack("<I", sym.CB2_MOVE_LIST))
+    fake.poke(SYMBOLS.tasks, struct.pack("<IB", sym.TASK_MOVE_LIST, 1))
+    fake.poke(SYMBOLS.move_list_cursor, bytes([1]))
+    fake.poke(SYMBOLS.palette_fade + sym.PALETTE_FADE_FLAGS, bytes([sym.PALETTE_FADE_ACTIVE]))
+    assert env.observe().state["battle"]["learn_move"]["options"] == []
+    fake.poke(SYMBOLS.palette_fade + sym.PALETTE_FADE_FLAGS, bytes([0]))
+    assert keys_by_option(env.observe().state["battle"]) == {"tackle": ["UP", "A"], "watergun": ["DOWN", "A"], "skip": ["DOWN", "DOWN", "DOWN", "A"]}
+
+
+@pytest.mark.parametrize("at", [sym.LEARN_MOVE_ASK - 7, sym.LEARN_MOVE_STOP + 5])
+def test_the_script_around_the_prompt_is_not_the_prompt(tmp_path, at):
+    env, fake = make_battle_env(tmp_path)
+    ask_to_learn(fake, at=at, box_open=True)
+    assert "learn_move" not in env.observe().state["battle"]
+
+
 def test_adapter_state_exposes_the_inventory(tmp_path):
     env, _ = make_battle_env(tmp_path)
     inventory = env.observe().state["inventory"]
