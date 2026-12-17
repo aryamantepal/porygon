@@ -26,7 +26,7 @@ Every state is in `context: overworld`, so a player has control from the first s
 
 ## `get_progress()`
 
-`get_progress()` for each state, as returned after loading it. `badges` is all false in every state, and `badge_count` is 0. The first badge comes at step 9711, after the last state.
+`get_progress()` for each state, as returned after loading it. `badges` is all false in each of these states, and `badge_count` is 0. The first badge comes at step 9711, after the last of them ([below](#after-the-first-badge)).
 
 | State | `map` | `x`, `y` | `party_count` |
 |---|---|---|---|
@@ -39,6 +39,18 @@ Every state is in `context: overworld`, so a player has control from the first s
 | gym_leader | [6, 2] | 6, 4 | 1 |
 
 The ladder-relevant fields of `get_progress()` don't change when the parcel is delivered. `parcel_delivered` differs from `starter` and `rival_beaten` only in position. The game's own record of the errand is the snapshot's `events.parcel_delivered` since adapter 9 (flag `FLAG_SYS_POKEDEX_GET`): false through `second_town`, true from `parcel_delivered` on. Adapter 11 also returns `events` from `get_progress()`, so the ladder's `firered-deliver-parcel` reads it (`tests/test_firered_rom.py::test_the_parcel_milestone_holds_from_the_delivery_on`). `experiments/replay_check.py` compares only the keys a recorded trajectory has, so trajectories recorded before adapter 11 still replay: 232 steps of `a6-firered_7b_chain2_crystal_harness_doorkinds` trial 0 matched.
+
+## After the first badge
+
+`saves/brock.state` is the gym (map 6.2, (6, 4), facing DOWN, `context: overworld`) after step 9793, the first free step after the leader's battle (badge at step 9711) and his talk about the technique disk. It starts `experiments/opus/firered_opus_chain_badge2_crystal_harness.json`.
+
+It comes from the same trajectory, replayed the same way (see [Making them again](#making-them-again)), on adapter 12:
+
+```
+python -m experiments.play experiments/firered_7b_chain2_crystal_harness_doorkinds_manual.json replay <actions of steps 0-9793>
+```
+
+All 9,794 steps had the trajectory's `get_progress()`. Loaded, the state's `get_progress()` has `badges` `[true, false, false, false, false, false, false, false]`, `badge_count` 1 and `party_count` 1. The party is the starter alone, at level 14 with 34 of 39 HP.
 
 ## The mart clerk
 

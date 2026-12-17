@@ -17,6 +17,7 @@ from agents.reflexion import Reflexion
 from agents.voyager import Voyager
 from environments.gridworld import GridWorld
 from environments.lineworld import LineWorld
+from environments.pokemon_firered.milestones import MT_MOON_MAPS
 from environments.protocol import Press
 from evaluation import results as results_module
 from evaluation import trace
@@ -434,3 +435,12 @@ def test_firered_chain_v3_continues_chain_v2_to_the_first_badge():
     added = goal_from_dict(v3["goal"]).levels[4:]
     assert [dict(level.goal.success) for level in added] == [{"map": [3, 20]}, {"map": [3, 2]}, {"badges": [True] + [False] * 7}]
     assert all("get_progress()" in level.note for level in added)
+
+
+def test_the_second_badge_chain_is_the_first_badge_chain_from_the_next_save():
+    first, second = (read_json(ROOT / f"experiments/opus/firered_opus_{name}.json") for name in ("chain3_crystal_harness_mapped", "chain_badge2_crystal_harness"))
+    assert second["environment"] == {**first["environment"], "state": "saves/brock.state"}
+    assert {k: second[k] for k in ("agent", "model")} == {k: first[k] for k in ("agent", "model")}
+    cave, badge = (dict(level.goal.success) for level in goal_from_dict(second["goal"]).levels)
+    assert tuple(cave["map"]) in MT_MOON_MAPS
+    assert badge == {"badges": [True, True] + [False] * 6}
