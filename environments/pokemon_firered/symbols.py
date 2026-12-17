@@ -61,6 +61,11 @@ class Symbols:
     move_to_learn: int  # gMoveToLearn, u16
     move_list_cursor: int  # sMoveSelectionCursorPos: the known moves 0-3, then the new one
     palette_fade: int  # gPaletteFade
+    # The same prompt in the party menu (a TM); see PARTY_LEARN_ASK below
+    party_menu_internal: int  # sPartyMenuInternal, pointer: the task it opens with, then the callback it closes to
+    party_menu_slot: int  # gPartyMenu.slotId
+    party_menu_move: int  # gPartyMenu.data1, u16: the move being taught
+    summary_screen: int  # sMonSummaryScreen, pointer; 0 while no summary screen (the move list is one) is open
 
 
 # Offsets inside SaveBlock1 (include/global.h).
@@ -189,6 +194,26 @@ CB2_MOVE_LIST = 0x08137EE9  # gMain.callback2 and the one task of the move list
 TASK_MOVE_LIST = 0x081393D5
 MOVE_LIST_NEW = 4  # the new move's row, under the four known ones
 BATTLE_STRUCT_EXP_GETTER = 0x10  # u8, a party slot; the offset yesnoboxlearnmove itself loads before it opens the list
+# The evolution scene asks the same, with the battle's cursor byte and move list, but from its own task. The task's data
+# (u16s) holds its state, how far the prompt has got, which question is up (the step YES leads to) and the party slot.
+TASK_DATA = 0x8  # in a struct Task
+TASK_EVOLUTION = 0x080CE8DD
+EVO_STATE, EVO_LEARN_STATE, EVO_YES_STATE, EVO_PARTY_SLOT = 0, 6, 7, 10
+EVO_REPLACE_MOVE = 22  # EVO_STATE once four moves are known and there is a fifth to learn
+EVO_LEARN_PRINT, EVO_LEARN_BOX, EVO_LEARN_OPEN_LIST, EVO_LEARN_LIST = 3, 4, 5, 6
+EVO_YES_STOPS = 11  # EVO_YES_STATE under "Stop learning X?"; EVO_LEARN_OPEN_LIST under "Delete a move?"
+# The party menu's version, after a TM is used on a Pokemon with four moves: one task per step, found by walking the prompt
+# on the ROM frame by frame. The question and the line before the list are text that waits for a press. Between the party
+# menu and the list neither has a task, so the callbacks they hand over with tell this list from an ordinary summary screen.
+PARTY_LEARN_ASK, PARTY_LEARN_STOP = 0x08125DBD, 0x08126171  # the yes/no boxes
+PARTY_LEARN_TEXTS = frozenset({0x08125D89, 0x08125E1D, 0x0812613D})  # up to "Should a move be deleted?", "Which move?", "Stop trying?"
+PARTY_LEARN_RETURN = 0x08125F15  # the party menu fading back in after the list
+CB2_PARTY_LEARN_TO_LIST, CB2_PARTY_LEARN_FROM_LIST = 0x08125E4D, 0x08125E85
+TASK_PARTY_MENU_CLOSE, CB2_PARTY_MENU_OPEN = 0x0811FAB5, 0x0811EBD1
+PARTY_MENU_TASK, PARTY_MENU_EXIT = 0x0, 0x4  # in struct PartyMenuInternal
+SUMMARY_RETURN = 0x32F8  # the summary screen's savedCallback
+PARTY_MENU_PRINTER = 6  # the text printer of the party menu's message window
+PRINTER_SIZE = 0x24
 PALETTE_FADE_FLAGS, PALETTE_FADE_ACTIVE = 0x7, 0x80  # the game ignores the list's keys until the screen has faded in
 # Cut, Fly, Surf, Strength, Flash, Rock Smash, Waterfall, Dive: the list refuses to forget these
 HM_MOVES = frozenset({15, 19, 57, 70, 148, 249, 127, 291})
@@ -339,6 +364,10 @@ TABLES: dict[tuple[str, int], Symbols] = {
         move_to_learn=0x02024022,
         move_list_cursor=0x0203B16D,
         palette_fade=0x02037AB8,
+        party_menu_internal=0x0203B09C,
+        party_menu_slot=0x0203B0A9,
+        party_menu_move=0x0203B0AE,
+        summary_screen=0x0203B140,
     ),
 }
 

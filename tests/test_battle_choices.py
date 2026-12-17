@@ -23,8 +23,8 @@ LEGAL = [Press(k) for k in ("UP", "DOWN", "LEFT", "RIGHT", "A", "B", "WAIT")]
 CONTROLS = {"up": "UP", "down": "DOWN", "left": "LEFT", "right": "RIGHT", "confirm": "A", "cancel": "B", "wait": "WAIT"}
 
 
-def observed(battle) -> Observation:
-    return Observation(ObservationMode.STRUCTURED, 0, None, {"context": "battle", "map": "3.21", "position": [36, 6], "battle": battle, "controls": CONTROLS})
+def observed(state) -> Observation:
+    return Observation(ObservationMode.STRUCTURED, 0, None, {"map": "3.21", "position": [36, 6], "controls": CONTROLS, **state})
 
 
 def play(harness, env, presses):
@@ -33,7 +33,7 @@ def play(harness, env, presses):
     for _ in range(presses):
         if env.done():
             break
-        decision = harness.decide(observed(env.battle()), LEGAL)
+        decision = harness.decide(observed(env.state()), LEGAL)
         keys.append(decision.action.key)
         events += decision.trace["events"]
         env.press(decision.action.key)
@@ -50,12 +50,17 @@ def of_type(events, kind):
 class LearnPrompt:
     """The game's screens: a yes/no box, the move list behind YES, and "Stop learning?" behind NO, with waits between."""
 
-    def __init__(self) -> None:
+    def __init__(self, in_battle: bool = True) -> None:
+        self.in_battle = in_battle
         self.moves = ["tackle", "growl", "leech seed", "vine whip"]
         self.screen, self.cursor, self.waits, self.then = "ask", 0, 0, ""
 
     def done(self) -> bool:
         return self.screen == "closed"
+
+    def state(self):
+        prompt = self.battle()
+        return {"context": "battle", "battle": prompt} if self.in_battle else {"context": "menu", "learn_move": prompt["learn_move"]}
 
     def battle(self):
         rows = {"ask": [0, 0, 0, 0, 1], "stop": [1, 1, 1, 1, 0], "list": [0, 1, 2, 3, 4]}.get(self.screen)
@@ -92,6 +97,7 @@ def learning_harness(reply):
     return harness, model
 
 
+@pytest.mark.parametrize("in_battle", [True, False])
 @pytest.mark.parametrize(
     ("choice", "left"),
     [
@@ -100,9 +106,9 @@ def learning_harness(reply):
         ("skip", ["tackle", "growl", "leech seed", "vine whip"]),
     ],
 )
-def test_the_model_says_which_move_to_forget_or_to_skip_the_new_one(choice, left):
+def test_the_model_says_which_move_to_forget_or_to_skip_the_new_one(choice, left, in_battle):
     harness, model = learning_harness(json.dumps({"why": "keep the attacks", "option": choice}))
-    env = LearnPrompt()
+    env = LearnPrompt(in_battle)
     keys, events = play(harness, env, 60)
     assert env.done() and env.moves == left
     assert len(model.calls) == 1, "one question for the whole prompt"
@@ -126,6 +132,22 @@ def test_an_unusable_answer_forgets_nothing(reply):
     assert of_type(events, "learn_move")[0]["choice"] == "skip"
 
 
+def test_other_agents_specialists_answer_it_outside_a_battle_too():
+    model = ScriptedModel(lambda messages: '{"option": "skip"}')
+    handled = Specialists(model).route(observed(LearnPrompt(in_battle=False).state()).state, {"confirm": "A", "cancel": "B"})
+    assert (handled.run.handler, handled.run.tool, handled.events[0]["choice"]) == ("menu", "learn_move", "skip")
+
+
+def test_one_long_answer_is_not_a_handler_cycle_but_a_prompt_that_keeps_coming_back_is():
+    harness, model = learning_harness('{"option": "skip"}')
+    cycles = []
+    for _ in range(4):
+        _, events = play(harness, LearnPrompt(in_battle=False), 60)
+        events += harness.decide(observed({"context": "busy"}), LEGAL).trace["events"]  # the menu behind it
+        cycles.append(len(of_type(events, "handler_cycle")))
+    assert cycles == [0, 0, 0, 1]
+
+
 def test_a_control_answers_without_a_model_call():
     harness = CrystalHarness(RandomControl(seed=1), summarize_dialogue=False)
     harness.start_trial("win")
@@ -147,6 +169,9 @@ class Fight:
 
     def done(self) -> bool:
         return self.hp <= 0 or self.fled
+
+    def state(self):
+        return {"context": "battle", "battle": self.battle()}
 
     def battle(self):
         options = [
@@ -257,7 +282,7 @@ def test_spent_means_no_move_with_uses_left_can_do_damage():
 def test_other_agents_battle_specialist_does_not_offer_the_bag_either():
     asked = []
     model = ScriptedModel(lambda messages: asked.append(messages[1].content) or '{"option": "bag"}')
-    handled = Specialists(model).route(observed(Fight().battle()).state, {"confirm": "A", "cancel": "B"})
+    handled = Specialists(model).route(observed(Fight().state()).state, {"confirm": "A", "cancel": "B"})
     event = handled.events[0]
     assert event["allowed"] == ["sleep powder", "growl"] and event["choice"] in event["allowed"]
     assert "- bag: it does no damage" in asked[0]

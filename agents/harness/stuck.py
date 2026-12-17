@@ -85,10 +85,10 @@ class StuckLadder:
 
 
 def screen_signature(state: Mapping[str, Any] | None) -> str:
-    """What a code handler acts on: the situation plus the text, menu, screen, or fight on show, and where everything stands."""
+    """What a code handler acts on: the situation plus the text, menu, prompt, screen, or fight on show, and where everything stands."""
     if not state:
         return ""
-    keys = ("context", "map", "position", "dialogue", "menu", "screen", "battle")
+    keys = ("context", "map", "position", "dialogue", "menu", "learn_move", "screen", "battle")
     places = sorted((place.get("id", ""), tuple(place.get("position") or ())) for place in state.get("places", []))
     return json.dumps([state.get(key) for key in keys] + [places], sort_keys=True, default=str)
 

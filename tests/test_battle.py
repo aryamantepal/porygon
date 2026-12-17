@@ -345,6 +345,99 @@ def test_the_script_around_the_prompt_is_not_the_prompt(tmp_path, at):
     assert "learn_move" not in env.observe().state["battle"]
 
 
+def run_task(fake, function, data=()):
+    fake.poke(SYMBOLS.tasks, struct.pack("<IB3x16H", function, 1, *data, *[0] * (16 - len(data))))
+
+
+def evolving(learn_state, yes_state):
+    data = [0] * 16
+    data[sym.EVO_STATE], data[sym.EVO_LEARN_STATE], data[sym.EVO_YES_STATE], data[sym.EVO_PARTY_SLOT] = sym.EVO_REPLACE_MOVE, learn_state, yes_state, 1
+    return data
+
+
+def test_the_prompt_after_an_evolution_is_read_from_the_evolution_scene(tmp_path):
+    env, fake = make_battle_env(tmp_path)
+    ask_to_learn(fake, at=0, box_open=False, cursor=1)  # the battle's script is done
+    run_task(fake, sym.TASK_EVOLUTION, evolving(sym.EVO_LEARN_BOX, sym.EVO_LEARN_OPEN_LIST))
+    battle = env.observe().state["battle"]
+    assert battle["learn_move"]["new"]["id"] == "ember" and battle["input_ready"] is True
+    assert keys_by_option(battle) == {"tackle": ["UP", "A"], "watergun": ["UP", "A"], "skip": ["A"]}
+    run_task(fake, sym.TASK_EVOLUTION, evolving(sym.EVO_LEARN_BOX, sym.EVO_YES_STOPS))
+    assert keys_by_option(env.observe().state["battle"]) == {"tackle": ["A"], "watergun": ["A"], "skip": ["UP", "A"]}
+    run_task(fake, sym.TASK_EVOLUTION, evolving(sym.EVO_LEARN_PRINT, sym.EVO_LEARN_OPEN_LIST))
+    waiting = env.observe().state["battle"]
+    assert waiting["learn_move"]["options"] == [] and waiting["input_ready"] is False
+    run_task(fake, sym.TASK_EVOLUTION, evolving(sym.EVO_LEARN_PRINT - 1, 0))  # "X is trying to learn Ember."
+    assert "learn_move" not in env.observe().state["battle"]
+
+
+PARTY_MENU, SUMMARY = 0x02032000, 0x02033000
+
+
+def teach_from_the_menu(tmp_path):
+    """The party menu is open to teach the second Pokemon Ember, and no battle is on."""
+    env, fake = make_battle_env(tmp_path)
+    ask_to_learn(fake, at=0, box_open=False)
+    fake.poke(SYMBOLS.main_flags, bytes([0]))
+    fake.poke(SYMBOLS.main_callback1, struct.pack("<I", 0))  # the overworld is not running
+    fake.poke(SYMBOLS.party_menu_internal, struct.pack("<I", PARTY_MENU))
+    fake.poke(SYMBOLS.party_menu_slot, bytes([1]))
+    fake.poke(SYMBOLS.party_menu_move, struct.pack("<H", EMBER))
+    fake.poke(SYMBOLS.move_to_learn, struct.pack("<H", 0))
+    return env, fake
+
+
+def test_a_move_taught_from_the_party_menu_asks_the_same(tmp_path):
+    env, fake = teach_from_the_menu(tmp_path)
+    assert env.observe().state["context"] == "busy"
+    printer = SYMBOLS.text_printer + sym.PARTY_MENU_PRINTER * sym.PRINTER_SIZE + sym.PRINTER_ACTIVE
+    for text in sym.PARTY_LEARN_TEXTS:
+        run_task(fake, text)
+        fake.poke(printer, bytes([1, 0]))  # printing
+        assert env.observe().state["learn_move"]["options"] == []
+        fake.poke(printer, bytes([1, 2]))  # waiting for a press
+        assert keys_by_option(env.observe().state) == {"tackle": ["A"], "watergun": ["A"], "skip": ["A"]}
+    fake.poke(SYMBOLS.yes_no_cursor, bytes([1]))
+    run_task(fake, sym.PARTY_LEARN_ASK)
+    state = env.observe().state
+    assert state["context"] == "menu" and "menu" not in state and "battle" not in state
+    assert state["learn_move"]["new"] == {"id": "ember", "power": 40, "type_name": "FIRE", "uses": 25}
+    assert keys_by_option(state) == {"tackle": ["UP", "A"], "watergun": ["UP", "A"], "skip": ["A"]}
+    run_task(fake, sym.PARTY_LEARN_STOP)
+    assert keys_by_option(env.observe().state) == {"tackle": ["A"], "watergun": ["A"], "skip": ["UP", "A"]}
+
+
+def test_the_prompt_stays_up_between_the_party_menu_and_the_move_list(tmp_path):
+    env, fake = teach_from_the_menu(tmp_path)
+    word = lambda value: struct.pack("<I", value)
+
+    def waiting():
+        state = env.observe().state
+        return state["context"] == "menu" and state["learn_move"]["options"] == []
+
+    run_task(fake, sym.TASK_PARTY_MENU_CLOSE)
+    assert env.observe().state["context"] == "busy", "the party menu closing on anything else"
+    fake.poke(PARTY_MENU + sym.PARTY_MENU_EXIT, word(sym.CB2_PARTY_LEARN_TO_LIST))
+    assert waiting()
+    run_task(fake, 0)
+    fake.poke(SYMBOLS.summary_screen, word(SUMMARY))
+    assert env.observe().state["context"] == "busy", "an ordinary summary screen"
+    fake.poke(SUMMARY + sym.SUMMARY_RETURN, word(sym.CB2_PARTY_LEARN_FROM_LIST))
+    assert waiting()
+    run_task(fake, sym.TASK_MOVE_LIST)
+    fake.poke(SYMBOLS.main_callback2, word(sym.CB2_MOVE_LIST))
+    fake.poke(SYMBOLS.move_list_cursor, bytes([2]))
+    assert keys_by_option(env.observe().state) == {"tackle": ["UP", "UP", "A"], "watergun": ["A"], "skip": ["DOWN", "DOWN", "A"]}
+    run_task(fake, 0)
+    fake.poke(SYMBOLS.summary_screen, word(0))
+    fake.poke(SYMBOLS.main_callback2, word(sym.CB2_PARTY_LEARN_FROM_LIST))
+    assert waiting()
+    fake.poke(SYMBOLS.main_callback2, word(sym.CB2_PARTY_MENU_OPEN))
+    assert env.observe().state["context"] == "busy", "the party menu opening for anything else"
+    fake.poke(PARTY_MENU + sym.PARTY_MENU_TASK, word(sym.PARTY_LEARN_RETURN))
+    assert waiting()
+
+
 def test_adapter_state_exposes_the_inventory(tmp_path):
     env, _ = make_battle_env(tmp_path)
     inventory = env.observe().state["inventory"]
