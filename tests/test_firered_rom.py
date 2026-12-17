@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from environments.pokemon_firered import symbols as sym
+from environments.pokemon_firered.text import decode
 from environments.protocol import ObservationMode, Press
 
 ROM = os.environ.get("PORYGON_ROM")
@@ -209,6 +210,28 @@ def _menu_accepts_input(env) -> bool:
         moved = moved or (env._read_u8(symbols.action_cursor), env._read_u8(symbols.move_cursor)) != before
         env._emulator.load_state(here)
     return moved
+
+
+def _ball_count_on_screen(env) -> int:
+    """Opens the bag from the overworld, turns to the Poké Balls pocket and reads the "×  5" the game prints for its one row."""
+    for key in ["START", "DOWN", "DOWN", "A"] + ["WAIT"] * 3 + ["RIGHT", "WAIT", "WAIT"] * 2:
+        env.step(Press(key))
+    printed = env._emulator.read(env._symbols.string_var4, 5)
+    assert printed[0] == 0xB9, "the game's × sign"
+    return int(decode(printed[1:]))
+
+
+@pytest.mark.parametrize("flip", [0, 5 ^ 1, 5 ^ 42])  # the five balls the save holds, then one and forty-two
+@pytest.mark.parametrize("name", ["parcel_delivered", "brock"])  # two encryption keys
+def test_bag_counts_are_the_ones_the_game_shows(env, name, flip):
+    env.load(_milestone_path(name))
+    stored = env._save_block1() + sym.SB1_BAG_POCKETS["poke_balls"][0] + 2
+    _poke_u8(env, stored, env._read_u8(stored) ^ flip)
+    shown = _ball_count_on_screen(env)
+    inventory = env.observe().state["inventory"]
+    assert shown == 5 ^ flip != env._read_u16(stored)
+    assert [item["count"] for item in inventory["poke_balls"]] == [shown]
+    assert all(item["count"] == 1 for item in inventory["key_items"] + inventory["tmhm"])
 
 
 # From saves/forest.state to the first wild battle (steps 2848-2871 of the first-badge trajectory)
