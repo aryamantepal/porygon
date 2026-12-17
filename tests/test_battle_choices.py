@@ -261,3 +261,118 @@ def test_other_agents_battle_specialist_does_not_offer_the_bag_either():
     event = handled.events[0]
     assert event["allowed"] == ["sleep powder", "growl"] and event["choice"] in event["allowed"]
     assert "- bag: it does no damage" in asked[0]
+
+
+# Switching to another party member
+
+
+class Switch:
+    """The screens of a switch: the battle menu (or the party screen at once, after a faint), the party screen, the member's menu."""
+
+    PARTY = ["bulbasaur", "pidgey", "meowth"]
+
+    def __init__(self, *, forced=False, able=("pidgey", "meowth"), uses_left=20) -> None:
+        self.forced, self.able, self.uses_left = forced, able, uses_left
+        self.screen, self.cursor, self.row, self.waits, self.then, self.out = ("party" if forced else "menu"), 0, 0, 0, "", "bulbasaur"
+
+    def done(self) -> bool:
+        return self.out != "bulbasaur" or self.screen == "attacked"
+
+    def battle(self):
+        def switch(name, keys):
+            return {"id": f"switch to {name}", "kind": "switch", "name": name.upper(), "hp": 20, "max_hp": 30, "moves": [{"id": "gust", "power": 40}], "keys": keys}
+
+        tackle = {"id": "tackle", "kind": "attack", "power": 35, "uses_left": self.uses_left, "keys": ["A", "A"]}
+        options = {
+            "menu": [tackle, {"id": "growl", "kind": "status", "power": 0, "uses_left": 5, "keys": ["A", "RIGHT", "A"]}, *[switch(name, ["A"] if self.cursor else ["DOWN", "A"]) for name in self.able], {"id": "bag", "kind": "item", "keys": ["RIGHT", "A"]}],
+            "party": [switch(name, ["DOWN"] * (self.PARTY.index(name) - self.row) + ["UP"] * (self.row - self.PARTY.index(name)) + ["A"]) for name in self.able],
+            "member": [switch(name, ["A"] if self.PARTY.index(name) == self.row else ["B"]) for name in self.able],
+        }.get(self.screen, [])
+        if options and not self.forced and self.screen != "menu":
+            options = [{"id": "stay", "kind": "stay", "keys": ["B"]}, *options]
+        return {"active": {"name": self.out.upper(), "hp": 0 if self.forced else 9, "max_hp": 35}, "opponent": {"name": "GEODUDE", "hp": 30}, "options": options, "message": ""}
+
+    def press(self, key: str) -> None:
+        if self.screen == "between":
+            self.waits -= 1
+            if self.waits == 0:
+                self.screen = self.then
+                if self.then == "sent":
+                    self.out = self.PARTY[self.row]
+        elif self.screen == "menu":
+            if key == "A" and self.cursor == 0:
+                self.screen = "attacked"
+            elif key == "A":
+                self.screen, self.waits, self.then = "between", 2, "party"
+            elif key == "DOWN":
+                self.cursor = 2
+        elif self.screen == "party":
+            self.row += {"DOWN": 1, "UP": -1}.get(key, 0)
+            if key == "A":
+                self.screen = "member"
+        elif self.screen == "member" and key == "A":
+            assert self.PARTY[self.row] in self.able, "the game refuses a fainted one"
+            self.screen, self.waits, self.then = "between", 4, "sent"
+
+
+def test_a_switch_is_followed_to_its_end_on_one_model_call():
+    prompts = []
+    model = ScriptedModel(lambda messages: prompts.append(messages[-1].content) or json.dumps({"why": "", "option": "switch to meowth"}))
+    harness = CrystalHarness(model)
+    harness.start_trial("win")
+    env = Switch()
+    keys, events = play(harness, env, 40)
+    assert env.out == "meowth" and len(prompts) == 1
+    assert keys == ["DOWN", "A", "WAIT", "WAIT", "DOWN", "DOWN", "A", "A", "WAIT", "WAIT", "WAIT", "WAIT"]
+    assert [e["choice"] for e in of_type(events, "battle")] == ["switch to meowth"]
+    assert "Your fighter now: {'name': 'BULBASAUR', 'hp': 9" in prompts[0]
+
+
+def test_without_a_switch_on_offer_the_battle_prompt_is_as_before():
+    prompts = []
+    model = ScriptedModel(lambda messages: prompts.append(messages[-1].content) or json.dumps({"why": "", "option": "tackle"}))
+    harness = CrystalHarness(model)
+    harness.start_trial("win")
+    play(harness, Switch(able=()), 5)
+    assert prompts[0].startswith("Battle goal: defeat\nOpponent: {'name': 'GEODUDE', 'hp': 30}\nOptions you may choose:\n")
+
+
+@pytest.mark.parametrize(("able", "calls"), [(("meowth",), 0), (("pidgey", "meowth"), 1)])
+def test_after_a_faint_the_model_is_asked_only_when_there_is_a_choice(able, calls):
+    model = ScriptedModel(lambda messages: json.dumps({"why": "", "option": "switch to meowth"}))
+    harness = CrystalHarness(model)
+    harness.start_trial("win")
+    env = Switch(forced=True, able=able)
+    _, events = play(harness, env, 40)
+    assert env.out == "meowth" and len(model.calls) == calls
+
+
+def test_a_reply_that_names_no_option_attacks_at_the_menu_and_sends_someone_in_after_a_faint():
+    for forced, out in ((False, "bulbasaur"), (True, "pidgey")):
+        harness = CrystalHarness(ScriptedModel(lambda messages: "no idea"))
+        harness.start_trial("win")
+        env = Switch(forced=forced)
+        play(harness, env, 40)
+        assert env.out == out and env.done()
+
+
+def test_with_no_damaging_move_left_the_planner_is_told_a_switch_is_a_way_out():
+    prompts = []
+    plan = {"why": "growl does nothing", "tool": "battle_option", "args": {"option": "switch to pidgey"}, "intention": "win"}
+    model = ScriptedModel(lambda messages: prompts.append(messages[-1].content) or json.dumps(plan))
+    harness = CrystalHarness(model)
+    harness.start_trial("win")
+    env = Switch(uses_left=0)
+    play(harness, env, 40)
+    assert env.out == "pidgey" and len(prompts) == 1
+    assert "A switch option sends in that party member" in prompts[0] and "'name': 'PIDGEY'" in prompts[0]
+
+
+def test_a_switch_that_is_no_longer_offered_ends_the_tool():
+    from agents.harness import tools
+
+    run = tools.ToolRun("battle", "choose", {}, tools.switch_member(Switch().battle(), "switch to meowth", CONTROLS), {})
+    env = Switch(able=("pidgey",))
+    run.advance(observed(env.battle()))
+    end = run.advance(observed(env.battle()))
+    assert end.outcome == "failed" and "no longer" in end.result

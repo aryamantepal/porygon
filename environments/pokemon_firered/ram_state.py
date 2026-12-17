@@ -75,7 +75,7 @@ def extract(emulator: Emulator, symbols: sym.Symbols) -> RamState:
         x=x,
         y=y,
         badges=badges,
-        party=_party(emulator, symbols),
+        party=read_party(emulator, symbols),
         key_items=_key_items(emulator, symbols, save_block1),
         events={
             "got_starter": read_flag(emulator, symbols, sym.FLAG_SYS_POKEMON_GET),
@@ -91,7 +91,7 @@ def decrypt_pokemon_block(raw: bytes) -> bytes:
     return b"".join(struct.pack("<I", word ^ key) for word in struct.unpack_from("<12I", raw, sym.MON_ENCRYPTED))
 
 
-def _party(emulator: Emulator, symbols: sym.Symbols) -> tuple[PartyMon, ...]:
+def read_party(emulator: Emulator, symbols: sym.Symbols) -> tuple[PartyMon, ...]:
     count = min(emulator.read(symbols.player_party_count, 1)[0], sym.PARTY_SIZE)
     party = []
     for slot in range(count):
@@ -112,6 +112,13 @@ def _party(emulator: Emulator, symbols: sym.Symbols) -> tuple[PartyMon, ...]:
             )
         )
     return tuple(party)
+
+
+def party_identity(emulator: Emulator, symbols: sym.Symbols) -> list[tuple[int, bool]]:
+    """(personality, is an egg) for each party member. The personality tells two of one species apart wherever they stand."""
+    count = min(emulator.read(symbols.player_party_count, 1)[0], sym.PARTY_SIZE)
+    raws = [emulator.read(symbols.player_party + slot * sym.MON_SIZE, sym.MON_SIZE) for slot in range(count)]
+    return [(struct.unpack_from("<I", raw, sym.MON_PERSONALITY)[0], bool(raw[sym.MON_FLAGS] & sym.MON_IS_EGG)) for raw in raws]
 
 
 def party_moves(emulator: Emulator, symbols: sym.Symbols, slot: int) -> list[tuple[int, int]]:
