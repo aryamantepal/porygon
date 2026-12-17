@@ -53,7 +53,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any
 
 from agents.common import describe_actions, parse_action, render_observation
@@ -146,6 +146,19 @@ class ReAct:
         """A chain's next level: the history and notes stay; a tool still running for the old goal is dropped."""
         self._goal = goal
         self._run = self._run_call = self._run_turn = None
+
+    def checkpoint(self, observation: Observation | None = None) -> dict[str, Any]:
+        """What another process needs to go on with this trial, as JSON data for `restore`: the turns a prompt can still show."""
+        if type(self) is not ReAct or self.tools:
+            raise ValueError("only ReAct on the buttons interface can be checkpointed: a tool still running, or a subclass's memory, would be lost")
+        kept = self._turns[-self.history_turns :] if self.history_turns else []
+        return {"goal": self._goal, "turns": len(self._turns), "kept": [asdict(turn) for turn in kept], "notes": list(self._notes)}
+
+    def restore(self, saved: dict[str, Any]) -> None:
+        self.start_trial(saved["goal"])
+        kept = [Turn(**turn) for turn in saved["kept"]]
+        self._turns = [Turn("") for _ in range(saved["turns"] - len(kept))] + kept  # older turns only count
+        self._notes = list(saved["notes"])
 
     def _reset_tools(self) -> None:
         self._run: tools.ToolRun | None = None
