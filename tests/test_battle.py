@@ -478,3 +478,120 @@ def test_harness_falls_back_to_the_deterministic_pick_on_a_bad_reply():
     except StopIteration:
         pass
     assert keys == ["A", "A"]  # the adapter's own keys for tackle
+
+
+# Switching to another party member, on RAM laid out as each screen of it was found on the ROM (tests/test_firered_rom.py)
+
+PIDGEY, RATTATA = 16, 19
+
+
+@pytest.fixture
+def fight(tmp_path):
+    """A trainer battle at its menu: Squirtle out, then Pidgey, a fainted Rattata, and a second Pidgey."""
+    env, fake = make_battle_env(tmp_path, trainer=True)
+    fake.poke(SYMBOLS.battle_moves + TACKLE * sym.MOVE_SIZE + sym.MOVE_POWER, bytes([35]))
+    fake.give_mon(0, SQUIRTLE, (WATER_GUN, TACKLE), personality=40)
+    fake.give_mon(1, PIDGEY, (TACKLE,), level=9, hp=21, max_hp=25, personality=900, pp=(30,))
+    fake.give_mon(2, RATTATA, (TACKLE,), hp=0, personality=7)
+    fake.give_mon(3, PIDGEY, (TACKLE,), hp=12, personality=33)
+    return env, fake
+
+
+def switches(env):
+    return {o["id"]: o["keys"] for o in env.observe().state["battle"]["options"] if o["kind"] in ("switch", "stay", "flee")}
+
+
+def party_screen(fake, task, *, opened_for=sym.PARTY_CHOOSE, cursor=0, menu_cursor=0):
+    fake.poke(SYMBOLS.controller_func, struct.pack("<I", 0))
+    fake.poke(SYMBOLS.main_callback2, struct.pack("<I", sym.CB2_PARTY_SCREEN))
+    fake.poke(SYMBOLS.tasks, struct.pack("<IB", task, 1))
+    fake.poke(SYMBOLS.party_menu_action, bytes([opened_for]))
+    fake.poke(SYMBOLS.party_menu_slot, bytes([cursor]))
+    fake.poke(SYMBOLS.yes_no_cursor, bytes([menu_cursor]))
+
+
+def test_members_that_can_fight_are_options_of_the_battle_menu(fight):
+    env, _ = fight
+    option = next(o for o in env.observe().state["battle"]["options"] if o["kind"] == "switch")
+    assert {k: option[k] for k in ("name", "level", "hp", "max_hp", "keys")} == {"name": "PIDGEY", "level": 9, "hp": 21, "max_hp": 25, "keys": ["DOWN", "A"]}
+    assert option["moves"] == [{"id": "tackle", "power": 35, "uses_left": 30, "effectiveness": 1.0}]
+    # two of a kind are numbered by what does not change: the personality, 33 before 900
+    assert list(switches(env)) == ["switch to pidgey 2", "switch to pidgey"]
+
+
+def test_a_party_of_one_an_egg_and_a_double_battle_offer_no_switch(fight, tmp_path):
+    env, fake = fight
+    for slot in (1, 3):
+        fake.poke(SYMBOLS.player_party + slot * sym.MON_SIZE + sym.MON_FLAGS, bytes([sym.MON_IS_EGG]))
+    assert switches(env) == {}
+    for slot in (1, 3):
+        fake.poke(SYMBOLS.player_party + slot * sym.MON_SIZE + sym.MON_FLAGS, bytes([0]))
+    assert len(switches(env)) == 2
+    fake.poke(SYMBOLS.battle_type_flags, struct.pack("<I", sym.BATTLE_TYPE_TRAINER | sym.BATTLE_TYPE_DOUBLE))
+    assert switches(env) == {}
+    alone, _ = make_battle_env(tmp_path / "alone")
+    assert [o["id"] for o in alone.observe().state["battle"]["options"]] == ["watergun", "tackle", "bag", "run"]
+
+
+def test_the_party_screen_leads_to_a_member_by_its_row(fight):
+    env, fake = fight
+    party_screen(fake, sym.TASK_CHOOSE_MEMBER)
+    assert switches(env) == {"stay": ["B"], "switch to pidgey 2": ["DOWN", "A"], "switch to pidgey": ["DOWN", "DOWN", "DOWN", "A"]}
+    battle = env.observe().state["battle"]
+    assert (battle["menu"], battle["cursor"], battle["input_ready"], battle["message"]) == ("party", 0, True, "")
+    party_screen(fake, sym.TASK_CHOOSE_MEMBER, cursor=7)  # on CANCEL, one row under the last member
+    assert switches(env)["switch to pidgey"] == ["UP", "A"]
+    party_screen(fake, sym.TASK_MEMBER_MENU, cursor=3, menu_cursor=1)
+    assert switches(env) == {"stay": ["B"], "switch to pidgey 2": ["B"], "switch to pidgey": ["UP", "A"]}
+
+
+def test_a_member_keeps_its_id_when_the_screen_shows_another_order(fight):
+    """The first Pidgey is out: the game puts it first on the party screen, and the starter in its place."""
+    env, fake = fight
+    fake.poke(SYMBOLS.battler_party_indexes, struct.pack("<H", 1))
+    assert list(switches(env)) == ["switch to squirtle", "switch to pidgey"]
+    fake.give_mon(0, PIDGEY, (TACKLE,), hp=21, personality=900)
+    fake.give_mon(1, SQUIRTLE, (TACKLE,), personality=40)
+    party_screen(fake, sym.TASK_CHOOSE_MEMBER)
+    assert list(switches(env)) == ["stay", "switch to squirtle", "switch to pidgey"]
+
+
+def test_what_the_party_screen_was_opened_for_decides_what_it_offers(fight):
+    env, fake = fight
+    party_screen(fake, sym.TASK_CHOOSE_MEMBER, opened_for=sym.PARTY_MUST_CHOOSE)
+    assert list(switches(env)) == ["switch to pidgey 2", "switch to pidgey"]  # after a faint: no way back
+    for opened_for in (sym.PARTY_CANT_SWITCH, sym.PARTY_ABILITY_HOLDS):
+        party_screen(fake, sym.TASK_CHOOSE_MEMBER, opened_for=opened_for)
+        assert list(switches(env)) == ["stay"]
+    party_screen(fake, sym.TASK_CHOOSE_MEMBER, opened_for=sym.PARTY_USE_ITEM)
+    assert switches(env) == {}  # an item is being used, not a switch made
+    party_screen(fake, sym.TASK_CHOOSE_MEMBER)
+    fake.poke(SYMBOLS.palette_fade + sym.PALETTE_FADE_FLAGS, bytes([sym.PALETTE_FADE_ACTIVE]))
+    assert switches(env) == {} and env.observe().state["battle"]["input_ready"] is False
+
+
+@pytest.mark.parametrize(
+    ("script", "expected"),
+    [
+        (sym.WILL_CHANGE_ASK, {"stay": ["DOWN", "A"], "switch to pidgey 2": ["A"], "switch to pidgey": ["A"]}),
+        (sym.USE_NEXT_ASK, {"switch to pidgey 2": ["A"], "switch to pidgey": ["A"], "run": ["DOWN", "A"]}),
+    ],
+)
+def test_the_two_questions_are_answered_by_the_same_options(fight, script, expected):
+    env, fake = fight
+    fake.poke(SYMBOLS.controller_func, struct.pack("<I", 0))
+    fake.poke(SYMBOLS.battle_script, struct.pack("<I", script))
+    assert switches(env) == {}  # the box is not up yet
+    fake.poke(SYMBOLS.battle_yes_no_cursor - 1, bytes([sym.YES_NO_BOX_OPEN, 0]))
+    assert switches(env) == expected
+    fake.poke(SYMBOLS.battle_mons + sym.BATTLER_SIZE + sym.BM_HP, struct.pack("<H", 0))
+    option = next(o for o in env.observe().state["battle"]["options"] if o["kind"] == "switch")
+    assert "effectiveness" not in option["moves"][0]  # the opponent it was worked out against has fainted
+
+
+def test_the_layout_table_lists_what_sits_at_each_place():
+    letters = ["".join("GAEM"[kind] for kind in order) for order in sym.SUBSTRUCT_ORDERS]
+    assert letters == (
+        "GAEM GAME GEAM GEMA GMAE GMEA AGEM AGME AEGM AEMG AMGE AMEG "
+        "EGAM EGMA EAGM EAMG EMGA EMAG MGAE MGEA MAGE MAEG MEGA MEAG"
+    ).split()

@@ -62,8 +62,10 @@ def option_index(battle: Mapping[str, Any], option_id: str) -> int:
 
 
 def option_steps(battle: Mapping[str, Any], option: Mapping[str, Any], keys: Mapping[str, str]) -> tools.Step:
-    """The presses that choose `option`: the adapter's own when it gave them, else a walk down the list."""
+    """The presses that choose `option`: the adapter's own when it gave them (across every screen of a switch), else a walk down the list."""
     given = option_keys(option)
+    if given and option.get("kind") == "switch":
+        return tools.switch_member(battle, option["id"], keys)
     if given:
         return tools.press_sequence(given)
     return tools.pick_option(battle.get("cursor", 0), option_index(battle, option["id"]), keys)
@@ -82,9 +84,17 @@ def learn_prompt(learn: Mapping[str, Any]) -> str:
     )
 
 
+def _fighter_lines(battle: Mapping[str, Any], allowed: Sequence[Mapping[str, Any]]) -> list[str]:
+    """What a switch is weighed against: the fighter that is out, and the game's question. Nothing when no switch is on offer."""
+    if not any(option.get("kind") == "switch" for option in allowed):
+        return []
+    return [f"Your fighter now: {battle.get('active', {})}", *([f"On screen: {battle['message']}"] if battle.get("message") else [])]
+
+
 def choose_prompt(battle: Mapping[str, Any], allowed: Sequence[Mapping[str, Any]], goal: str, removed: Sequence[str]) -> str:
     lines = [
         f"Battle goal: {goal}",
+        *_fighter_lines(battle, allowed),
         f"Opponent: {battle.get('opponent', {})}",
         "Options you may choose:",
         *[f"- {option}" for option in allowed],
