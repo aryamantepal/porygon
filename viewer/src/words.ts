@@ -8,6 +8,8 @@ const BADGE_NAMES = ["Boulder", "Cascade", "Thunder", "Rainbow", "Soul", "Marsh"
 const EVENT_PHRASES: Record<string, [string, string]> = {
   got_starter: ["got the starter", "does not have the starter"],
   parcel_delivered: ["delivered the parcel", "has not delivered the parcel"],
+  got_ss_ticket: ["got the S.S. Ticket", "does not have the S.S. Ticket"],
+  got_hm_cut: ["got HM01 Cut", "does not have HM01 Cut"],
 };
 
 function isBoolList(value: unknown): value is boolean[] {
