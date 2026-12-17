@@ -148,7 +148,9 @@ STRUGGLE_POWER = 50
 MOVE_NAME_SIZE = 13
 # SaveBlock1's bag pockets (pret include/global.h): struct ItemSlot { u16 itemId; u16 quantity; },
 # 4 bytes per slot; each pocket ends where the next begins. ITEM_SLOT_SIZE and SB1_KEY_ITEMS are
-# defined above with the other SaveBlock1 offsets; this is the one bag-pocket table.
+# defined above with the other SaveBlock1 offsets; this is the one bag-pocket table. The quantity is
+# stored XORed with the low half of SaveBlock2's encryption key, which the game changes as it runs.
+SB2_ENCRYPTION_KEY = 0x0F20  # u32
 SB1_BAG_POCKETS = {  # name -> (offset, slot count)
     "items": (0x0310, (SB1_KEY_ITEMS - 0x0310) // ITEM_SLOT_SIZE),
     "key_items": (SB1_KEY_ITEMS, (0x0430 - SB1_KEY_ITEMS) // ITEM_SLOT_SIZE),
