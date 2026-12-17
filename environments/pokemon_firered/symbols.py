@@ -53,6 +53,14 @@ class Symbols:
     text_printer: int  # sTextPrinters[0] (window 0, the field's text box): currentChar pointer, then its fields
     # An unnamed byte picked by diffing memory between overworld, dialogue, and Start-menu states:
     input_locked: int  # 1 while the player cannot move: text, menus, warps, cutscenes
+    # The battle's "Delete a move to make room for X?" prompt; checked by walking it on the ROM (see LEARN_MOVE_ASK below)
+    battle_script: int  # gBattlescriptCurrInstr: the battle-script command running now
+    battle_yes_no_cursor: int  # gBattleCommunication[CURSOR_POSITION]: 0 YES, 1 NO
+    learn_move_state: int  # gBattleScripting.learnMoveState: how far the prompt's command has got
+    battle_struct: int  # gBattleStruct, pointer; its expGetterMonId says whose move list it is
+    move_to_learn: int  # gMoveToLearn, u16
+    move_list_cursor: int  # sMoveSelectionCursorPos: the known moves 0-3, then the new one
+    palette_fade: int  # gPaletteFade
 
 
 # Offsets inside SaveBlock1 (include/global.h).
@@ -135,6 +143,8 @@ BM_STATUS1 = 0x4C  # u32: sleep turns in bits 0-2, poison 3, burn 4, freeze 5, p
 MOVE_SIZE = 12
 MOVE_POWER = 1
 MOVE_TYPE = 2
+MOVE_PP = 4
+STRUGGLE_POWER = 50
 MOVE_NAME_SIZE = 13
 # SaveBlock1's bag pockets (pret include/global.h): struct ItemSlot { u16 itemId; u16 quantity; },
 # 4 bytes per slot; each pocket ends where the next begins. ITEM_SLOT_SIZE and SB1_KEY_ITEMS are
@@ -168,6 +178,20 @@ CHOOSE_MOVE = frozenset({0x080E7989, 0x0802EA11})
 PRINTER_ACTIVE = 0x1B
 PRINTER_WAIT_STATES = frozenset({1, 2, 3})
 BATTLE_TEXT_MAX = 300
+# A move learned in battle with four already known (BattleScript_AskToLearnMove in pret/pokefirered
+# data/battle_scripts_1.s). The script asks "Delete a move to make room for X?" (yesnoboxlearnmove, at LEARN_MOVE_ASK):
+# YES opens the move list, and NO, or the new move picked from the list, goes on to "Stop learning X?"
+# (yesnoboxstoplearningmove, at LEARN_MOVE_STOP). Both addresses were read from battle_script with each prompt up.
+# Between them the script only prints the second question.
+LEARN_MOVE_ASK, LEARN_MOVE_STOP = 0x081D8A2C, 0x081D8A3B
+LEARN_MOVE_BOX_OPEN = 1  # learn_move_state while the yes/no box takes input
+CB2_MOVE_LIST = 0x08137EE9  # gMain.callback2 and the one task of the move list
+TASK_MOVE_LIST = 0x081393D5
+MOVE_LIST_NEW = 4  # the new move's row, under the four known ones
+BATTLE_STRUCT_EXP_GETTER = 0x10  # u8, a party slot; the offset yesnoboxlearnmove itself loads before it opens the list
+PALETTE_FADE_FLAGS, PALETTE_FADE_ACTIVE = 0x7, 0x80  # the game ignores the list's keys until the screen has faded in
+# Cut, Fly, Surf, Strength, Flash, Rock Smash, Waterfall, Dive: the list refuses to forget these
+HM_MOVES = frozenset({15, 19, 57, 70, 148, 249, 127, 291})
 # Values of battle_main_func during a battle's start, before gBattleMons holds this battle's
 # Pokémon (its opponent block still shows the last battle's). Seen unchanged at the start of a
 # wild battle, a trainer battle, the gym leader's and the rival's; the next phase (0x0801333D)
@@ -308,6 +332,13 @@ TABLES: dict[tuple[str, int], Symbols] = {
         text_box_tiles=0x02001BC2,
         text_printer=0x02020034,
         input_locked=0x03000F9C,
+        battle_script=0x02023D74,
+        battle_yes_no_cursor=0x02023E83,
+        learn_move_state=0x02023FE3,
+        battle_struct=0x02023FE8,
+        move_to_learn=0x02024022,
+        move_list_cursor=0x0203B16D,
+        palette_fade=0x02037AB8,
     ),
 }
 

@@ -27,6 +27,7 @@ Step = Generator[Press, Observation, str]
 DELTAS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
 MAX_TOOL_PRESSES = 150
 MAX_PRESS_TIMES = 20
+MAX_LEARN_MOVE_PRESSES = 60  # the longest answer measured on FireRed took 15
 MAX_DIALOGUE_PRESSES = 20  # cancel presses to close one dialogue a walk bumped into
 MAX_DIALOGUES_CLOSED = 3  # dialogues one walk may close before it counts as interrupted
 # Cancel presses are on top of MAX_TOOL_PRESSES: at most MAX_DIALOGUES_CLOSED * MAX_DIALOGUE_PRESSES more, each counted and logged.
@@ -218,6 +219,23 @@ def pick_option(cursor: int, index: int, keys: dict[str, str]) -> Step:
         yield Press(keys[direction])
     yield Press(keys["confirm"])
     return f"picked option {index}"
+
+
+def answer_learn_move(state: Mapping[str, Any], choice: str, keys: Mapping[str, str]) -> Step:
+    """Answer a "forget a move for a new one?" prompt with option `choice`, across the screens it takes.
+
+    One press at a time, from the keys the snapshot gives for `choice` on the screen that is open, and a wait while
+    none takes input. The prompt leaving the snapshot ends it.
+    """
+    for _ in range(MAX_LEARN_MOVE_PRESSES):
+        learn = (state.get("battle") or {}).get("learn_move")
+        if not learn:
+            return f"the prompt closed after choosing {choice}"
+        option = next((o for o in learn["options"] if o["id"] == choice), None)
+        if option is None and learn["options"]:
+            raise ToolError(f"{choice!r} is no longer one of the options")
+        state = (yield Press(option["keys"][0] if option else keys.get("wait", keys["cancel"]))).state
+    raise ToolError(f"the prompt was still open after {MAX_LEARN_MOVE_PRESSES} presses")
 
 
 # Building tools from a name and arguments

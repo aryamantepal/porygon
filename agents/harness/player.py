@@ -2,7 +2,8 @@
 
 One decision at a time. Each `decide` call routes on the snapshot's context:
 
-    battle    -> battle specialist (code rules out illegal options, model picks)
+    battle    -> battle specialist (code rules out illegal options, model picks);
+                 the planner instead, when no move with uses left does damage
     dialogue  -> read it into the journal as leads, then dismiss it
     menu      -> model picks an option; code moves the cursor (a menu that comes
                  back after a choice here takes its exit option, no model call)
@@ -90,6 +91,7 @@ from typing import Any
 
 from agents.common import first_json_object, render_observation
 from agents.examples import Examples
+from agents.harness import battle as battle_rules
 from agents.harness import plan as planning
 from agents.harness import prompts, tools
 from agents.harness.memory import Journal, KnowledgeGraph
@@ -187,6 +189,7 @@ class CrystalHarness:
         self._intention_age = 0
         self._bad_reply: str | None = None
         self._battle_goal = "defeat"
+        self._kept_option: str | None = None  # the planner's pick for a fight with no damaging move left, repeated until it runs out
         self._tick = 0
         self._plan_run: planning.PlanRun | None = None
         self._bad_plan: tuple[list[str], str] | None = None  # (problems, reply) of the last rejected plan
@@ -248,10 +251,12 @@ class CrystalHarness:
             context = (state or {}).get("context", "overworld")
             if context != "busy":
                 self._specialists.reset_busy()
+            if context != "battle":
+                self._kept_option = None
             if self._handback is not None:
                 self._plan(observation, keys, legal_actions, turn)
             elif context == "battle" and state.get("battle"):
-                self._use(self._specialists.battle(state, keys, self._battle_goal, goal_text=self._goal), turn)
+                self._battle(observation, keys, legal_actions, turn)
             elif context == "dialogue":
                 self._read_dialogue(state, keys, turn)
             elif context == "menu" and state.get("menu"):
@@ -344,6 +349,30 @@ class CrystalHarness:
         return bool(expect) and not planning.check_expect(expect, state)
 
     # Specialists
+
+    def _battle(self, observation: Observation, keys, legal_actions, turn: _Turn) -> None:
+        """The battle specialist's turn, or the planner's when no move with uses left does damage.
+
+        Then there is no good move to pick, only a way out of the fight to settle on, and that is the planner's
+        call. Its choice is repeated without asking again while it can still be chosen. A control or a running
+        plan leaves the turn to the specialist, under the same rules.
+        """
+        state = observation.state
+        battle = state["battle"]
+        spent = battle_rules.spent(battle, self._battle_goal)
+        if battle.get("options") and not spent:
+            self._kept_option = None
+        if spent and self.control is None and self._plan_run is None:
+            allowed, removed = self._battle_options(battle)
+            kept = next((option for option in allowed if option["id"] == self._kept_option), None)
+            if kept is None and len(allowed) > 1:
+                self._plan(observation, keys, legal_actions, turn)
+                return
+            if kept is not None:
+                turn.events.append({"type": "battle", "goal": self._battle_goal, "allowed": [o["id"] for o in allowed], "removed": removed, "choice": kept["id"], "why": "the planner's choice, repeated until it runs out"})
+                self._start("battle", "choose", {"option": kept["id"]}, battle_rules.option_steps(battle, kept, keys), state)
+                return
+        self._use(self._specialists.battle(state, keys, self._battle_goal, goal_text=self._goal), turn)
 
     def _read_dialogue(self, state, keys, turn: _Turn) -> None:
         text = (state.get("dialogue") or {}).get("text", "")
@@ -480,6 +509,7 @@ class CrystalHarness:
             if self.explain_replan:
                 self._explain_and_replan(None, 0, tool, args, "the tool failed", str(failure), state, state, turn)
             return
+        self._kept_option = args["option"] if tool == "battle_option" else None
         if steps is not None:
             self._start("planner", tool, args, steps, state)
 
@@ -662,7 +692,17 @@ class CrystalHarness:
             if not ok:
                 raise tools.ToolError(f"no knowledge node {args.get('node')!r}")
             return None
+        if tool == "battle_option":
+            battle = (observation.state or {}).get("battle") or {}
+            allowed, removed = self._battle_options(battle)
+            option = next((o for o in allowed if o["id"] == args.get("option")), None)
+            if option is None:
+                raise tools.ToolError(f"{args.get('option')!r} cannot be chosen; allowed: {', '.join(o['id'] for o in allowed) or 'none'}; ruled out: {'; '.join(removed) or 'none'}")
+            return battle_rules.option_steps(battle, option, keys)
         return tools.tool_steps(tool, args, observation, keys, {a.key for a in legal_actions})
+
+    def _battle_options(self, battle) -> tuple[list[dict], list[str]]:
+        return battle_rules.allowed_options(battle, self._battle_goal, spent=battle_rules.spent(battle, self._battle_goal))
 
     def _target(self, args, state) -> tuple[tuple[int, int], str]:
         return tools.resolve_target(args, state)
@@ -718,6 +758,10 @@ class CrystalHarness:
         if self._new_events is not None:
             new, old = self._new_events
             lines.append(prompts.GAME_EVENTS.format(events=", ".join(new), old=old or "(none)"))
+        battle = (state or {}).get("battle") or {}
+        if battle_rules.spent(battle, self._battle_goal):
+            allowed, removed = self._battle_options(battle)
+            lines.append(prompts.SPENT.format(allowed=", ".join(o["id"] for o in allowed), removed="; ".join(removed) or "nothing"))
         if self._handback is not None:
             back = self._handback
             lines.append(prompts.HANDLER_CYCLE.format(keys=", ".join(back["keys"]), laps=back["laps"], screen=back["screen"]))
@@ -747,7 +791,8 @@ class CrystalHarness:
 
 def _tool_names(state) -> list[str]:
     navigable = bool(state and state.get("grid") and state.get("position"))
-    return ["go_to", "talk_to", "press", "note"] if navigable else ["press", "note"]
+    choosing = bool(state and (state.get("battle") or {}).get("options"))
+    return (["go_to", "talk_to"] if navigable else []) + (["battle_option"] if choosing else []) + ["press", "note"]
 
 
 def _tool_text(names: Sequence[str], legal_actions: Sequence[Action]) -> str:

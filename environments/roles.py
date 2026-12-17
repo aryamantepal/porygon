@@ -50,8 +50,14 @@ them missing.
     battle     while context is "battle":
                  {"options": [{"id", "kind", "uses_left"?, "power"?, "keys"?}], "cursor": int,
                   "opponent": {"hp", "max_hp", "catchable"?}}
-                 kind is "attack", "catch", "item", or "flee"; "keys", when the adapter
-               gives them, are the action keys that choose the option from the screen
+                 kind is "attack", "status" (a move that does no damage), "catch", "item", "flee", or
+               "fallback" (what the game does by itself once no move has uses left; it does damage);
+               "keys", when the adapter gives them, are the action keys that choose the option from the screen
+               "learn_move", while the game asks to forget a known move for a new one, is
+                 {"new": {"id", ...}, "options": [{"id", "kind", "power"?, "uses_left"?, "keys"}]}
+               kind is "forget" or "skip" (keep the known moves); "keys" lead from the screen open now
+               towards that answer, which may take several screens, and "options" is empty while none
+               of them takes input
                an adapter may add "menu" (which menu is open, in its own words),
                "cursor" (that menu's cursor slot), "message" (the battle's text
                now) and "input_ready" (whether a press changes the game now;
