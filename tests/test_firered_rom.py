@@ -691,3 +691,20 @@ def test_the_word_editor_is_not_a_quit_prompt_on_a_stale_yes_no_byte(env):
         env._emulator._core.memory.u8[cursor + offset] = value
     assert env._emulator.read(cursor, 3) == bytes([1, 0, 1])
     assert env.observe().state["menu"]["name"] == "easy_chat"
+
+
+def test_progress_reads_the_hidden_scoreboards_fields():
+    """What the full-game configs score on, over the milestone states: none is a champion, and levels and the Pokédex only grow."""
+    from environments.pokemon_firered import FireRedConfig, FireRedEnv
+
+    env = FireRedEnv(FireRedConfig(Path(ROM), Path(STATE), ObservationMode.STRUCTURED, events=False))
+    assert "events" not in env.reset().state
+    expected = {"starter": ([5], 1), "second_town": ([7], 4), "parcel_delivered": ([7], 4), "third_town": ([11], 8), "gym_leader": ([12], 10)}
+    for name, (levels, seen) in expected.items():
+        env.load(_milestone_path(name))
+        progress = env.get_progress()
+        assert (progress["party_levels"], progress["pokedex_seen"], progress["pokedex_caught"]) == (levels, seen, 1), name
+        delivered = name not in ("starter", "second_town")
+        assert progress["events"] == {
+            "got_starter": True, "parcel_delivered": delivered, "parcel_fetched": delivered, "elite_four_beaten": False, "champion": False,
+        }, name

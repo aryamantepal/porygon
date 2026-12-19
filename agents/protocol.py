@@ -61,6 +61,10 @@ class Player(Protocol):
     # everything else it learned. A player without it gets `start_trial` instead, and the
     # run log says its per-trial state was wiped.
 
+    # Optional: `checkpoint() -> dict` and `restore(saved: dict) -> None`. The first returns, as JSON
+    # data, all the per-trial state its next decision depends on; the second puts it back in a fresh
+    # player. A run with checkpoints on (evaluation/checkpoint.py) needs both.
+
     def decide(self, observation: Observation, legal_actions: Sequence[Action]) -> Decision: ...
 
     def end_trial(self, outcome: TrialOutcome) -> Review: ...

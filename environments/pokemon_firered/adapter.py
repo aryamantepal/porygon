@@ -23,7 +23,7 @@ WAIT = "WAIT"  # no button: let the game run for one tap's worth of frames
 # Which snapshot the adapter produces. Bump it with every change to what `observe()` reports,
 # what `get_progress()` returns, or what a step does, and record it with each run, so results
 # from before and after can be told apart.
-ADAPTER_VERSION = 12
+ADAPTER_VERSION = 13
 
 
 @dataclass(frozen=True)
@@ -34,6 +34,9 @@ class FireRedConfig:
     hold_frames: int = 8  # frames a tap holds the button
     release_frames: int = 16  # frames after release, so the game reads the input
     door_kinds: bool = False  # add leads_to_kind ("outdoors" | "indoors" | "other") to each door
+    # The snapshot's `events` name quest steps and say whether they are done. Off leaves them out of what the
+    # player sees, for a run whose milestones are hidden; `get_progress()` reports them either way.
+    events: bool = True
     # Off by default: a press is one tap, whatever the game is doing. On, a press made in a battle that
     # is not taking input yet first lets the game run until it does (at most `max_input_wait_frames`),
     # so a tap is not lost to a menu still drawing. Those frames are in `frames_advanced` and in
@@ -101,7 +104,10 @@ class FireRedEnv:
             "badges": badges,
             "badge_count": sum(badges),
             "party_count": min(self._read_u8(self._symbols.player_party_count), sym.PARTY_SIZE),
-            "events": self._events(),
+            "party_levels": [mon["level"] for mon in self._party()],
+            "pokedex_seen": self._dex_count(sym.SB2_DEX_SEEN),
+            "pokedex_caught": self._dex_count(sym.SB2_DEX_OWNED),
+            "events": {**self._events(), **self._scored_events()},
         }
 
     def legal_actions(self) -> Sequence[Action]:
@@ -151,11 +157,29 @@ class FireRedEnv:
         return Button[action.key].mask
 
     def _state(self) -> dict[str, Any]:
-        return {**self._location(), "badges": self._badges(), "party": self._party(), "inventory": self._inventory(), "events": self._events(), **self._roles()}
+        events = {"events": self._events()} if self.config.events else {}
+        return {**self._location(), "badges": self._badges(), "party": self._party(), "inventory": self._inventory(), **events, **self._roles()}
 
     def _events(self) -> dict[str, bool]:
         """Progress the game records in its own flags (symbols.SNAPSHOT_EVENTS), read from SaveBlock1."""
         return {name: self._flag(flag) for name, flag in sym.SNAPSHOT_EVENTS.items()}
+
+    def _scored_events(self) -> dict[str, bool]:
+        """Progress reported by `get_progress()` only, never in a snapshot."""
+        return {
+            "parcel_fetched": self._holds_key_item(sym.ITEM_OAKS_PARCEL) or self._flag(sym.FLAG_SYS_POKEDEX_GET),
+            "elite_four_beaten": all(self._flag(flag) for flag in sym.FLAGS_DEFEATED_ELITE_FOUR),
+            "champion": self._flag(sym.FLAG_SYS_GAME_CLEAR),
+        }
+
+    def _holds_key_item(self, item_id: int) -> bool:
+        raw = self._emulator.read(self._save_block1() + sym.SB1_KEY_ITEMS, sym.KEY_ITEM_SLOTS * sym.ITEM_SLOT_SIZE)
+        return any(held == item_id for held, _quantity in struct.iter_unpack("<HH", raw))
+
+    def _dex_count(self, offset: int) -> int:
+        """How many species one of the Pokédex's bit arrays marks."""
+        raw = self._emulator.read(self._read_u32(self._symbols.save_block2_ptr) + offset, sym.DEX_FLAG_BYTES)
+        return int.from_bytes(raw, "little").bit_count()
 
     def _inventory(self) -> dict[str, Any]:
         """The bag's pockets from SaveBlock1: each a list of {"id", "name", "count"}."""
