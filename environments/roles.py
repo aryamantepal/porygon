@@ -50,9 +50,13 @@ them missing.
     battle     while context is "battle":
                  {"options": [{"id", "kind", "uses_left"?, "power"?, "keys"?}], "cursor": int,
                   "opponent": {"hp", "max_hp", "catchable"?}}
-                 kind is "attack", "status" (a move that does no damage), "catch", "item", "flee", or
+                 kind is "attack", "status" (a move that does no damage), "catch", "item", "flee",
+               "switch" (another party member takes over; it may carry "name", "level", "hp", "max_hp"
+               and "moves"), "stay" (keep the fighter that is out, where the game asks), or
                "fallback" (what the game does by itself once no move has uses left; it does damage);
                "keys", when the adapter gives them, are the action keys that choose the option from the screen
+               open now. A switch may take several screens: its option keeps its id on each of them, its
+               "keys" lead towards it, and "options" is empty while none of them takes input
                "learn_move", while the game asks to forget a known move for a new one, is
                  {"new": {"id", ...}, "options": [{"id", "kind", "power"?, "uses_left"?, "keys"}]}
                kind is "forget" or "skip" (keep the known moves); "keys" lead from the screen open now

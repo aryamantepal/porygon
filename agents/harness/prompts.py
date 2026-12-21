@@ -47,6 +47,7 @@ SPENT = (
     "No move with uses left can do damage in this fight. Choose with battle_option; your choice is repeated each turn until it runs out. "
     "Once no move has uses left, the menu offers the game's fallback attack.\nYou may choose: {allowed}\nRuled out: {removed}"
 )
+SPENT_SWITCH = "A switch option sends in that party member, whose own moves you can then use."
 
 HANDLER_CYCLE = (
     "Code was handling this screen without you and went in circles: it pressed {keys} here over and over, "

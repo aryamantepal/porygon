@@ -762,6 +762,8 @@ class CrystalHarness:
         if battle_rules.spent(battle, self._battle_goal):
             allowed, removed = self._battle_options(battle)
             lines.append(prompts.SPENT.format(allowed=", ".join(o["id"] for o in allowed), removed="; ".join(removed) or "nothing"))
+            if switches := [o for o in allowed if o.get("kind") == "switch"]:
+                lines.append("\n".join([prompts.SPENT_SWITCH, *[f"- {({k: v for k, v in o.items() if k != 'keys'})}" for o in switches]]))
         if self._handback is not None:
             back = self._handback
             lines.append(prompts.HANDLER_CYCLE.format(keys=", ".join(back["keys"]), laps=back["laps"], screen=back["screen"]))
