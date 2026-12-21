@@ -70,6 +70,15 @@ class OrderedMilestoneGrader:
         self._step += 1
         return replace(self.report(), newly_met=tuple(newly_met))
 
+    def checkpoint(self) -> dict[str, Any]:
+        """The grader's progress as JSON data, for `restore` on a grader of the same milestones."""
+        return {"frontier": self._frontier, "met": dict(self._met), "met_at": dict(self._met_at), "step": self._step}
+
+    def restore(self, saved: Mapping[str, Any]) -> None:
+        if list(saved["met"]) != [m.name for m in self.milestones]:
+            raise ValueError("the checkpoint was graded on different milestones")
+        self._frontier, self._met, self._met_at, self._step = saved["frontier"], dict(saved["met"]), dict(saved["met_at"]), saved["step"]
+
     def report(self) -> MilestoneReport:
         reached = self._frontier
         first_unmet = self.milestones[reached].name if reached < len(self.milestones) else None

@@ -53,6 +53,22 @@ class Symbols:
     text_printer: int  # sTextPrinters[0] (window 0, the field's text box): currentChar pointer, then its fields
     # An unnamed byte picked by diffing memory between overworld, dialogue, and Start-menu states:
     input_locked: int  # 1 while the player cannot move: text, menus, warps, cutscenes
+    # The battle's "Delete a move to make room for X?" prompt; checked by walking it on the ROM (see LEARN_MOVE_ASK below)
+    battle_script: int  # gBattlescriptCurrInstr: the battle-script command running now
+    battle_yes_no_cursor: int  # gBattleCommunication[CURSOR_POSITION]: 0 YES, 1 NO
+    learn_move_state: int  # gBattleScripting.learnMoveState: how far the prompt's command has got
+    battle_struct: int  # gBattleStruct, pointer; its expGetterMonId says whose move list it is
+    move_to_learn: int  # gMoveToLearn, u16
+    move_list_cursor: int  # sMoveSelectionCursorPos: the known moves 0-3, then the new one
+    palette_fade: int  # gPaletteFade
+    # The same prompt in the party menu (a TM); see PARTY_LEARN_ASK below
+    party_menu_internal: int  # sPartyMenuInternal, pointer: the task it opens with, then the callback it closes to
+    party_menu_slot: int  # gPartyMenu.slotId: the party screen's cursor
+    party_menu_move: int  # gPartyMenu.data1, u16: the move being taught
+    summary_screen: int  # sMonSummaryScreen, pointer; 0 while no summary screen (the move list is one) is open
+    # Switching in a battle; checked by walking every screen of it on the ROM (see USE_NEXT_ASK below)
+    battler_party_indexes: int  # gBattlerPartyIndexes, u16[4]: the party slot our battler came from
+    party_menu_action: int  # gPartyMenu.action: what the screen was opened for
 
 
 # Offsets inside SaveBlock1 (include/global.h).
@@ -81,6 +97,7 @@ SNAPSHOT_EVENTS = {"got_starter": FLAG_SYS_POKEMON_GET, "parcel_delivered": FLAG
 # struct Pokemon is 100 bytes; these fields sit outside the encrypted part.
 PARTY_SIZE = 6
 MON_SIZE = 100
+MON_FLAGS, MON_IS_EGG = 0x13, 0x04  # u8 and its egg bit
 MON_LEVEL = 0x54  # u8
 MON_HP = 0x56  # u16
 MON_MAX_HP = 0x58  # u16
@@ -92,12 +109,13 @@ MON_ENCRYPTED = 0x20
 MON_ENCRYPTED_SIZE = 48
 SUBSTRUCT_GROWTH, SUBSTRUCT_ATTACKS, SUBSTRUCT_EVS, SUBSTRUCT_MISC = 0, 1, 2, 3
 SUBSTRUCT_ORDER_KEYS = (SUBSTRUCT_GROWTH, SUBSTRUCT_ATTACKS, SUBSTRUCT_EVS, SUBSTRUCT_MISC)
-# personality % 24 -> which substruct sits at each of the four slots (pret/pokefirered's order table).
+# personality % 24 -> which substruct sits at each of the four places. (pret/pokefirered's SUBSTRUCT_CASE lists the
+# other direction, the place of each substruct.) All 24 were checked against the moves the game loads into a battle.
 SUBSTRUCT_ORDERS = (
-    (0, 1, 2, 3), (0, 1, 3, 2), (0, 2, 1, 3), (0, 3, 1, 2), (0, 2, 3, 1), (0, 3, 2, 1),
-    (1, 0, 2, 3), (1, 0, 3, 2), (2, 0, 1, 3), (3, 0, 1, 2), (2, 0, 3, 1), (3, 0, 2, 1),
-    (1, 2, 0, 3), (1, 3, 0, 2), (2, 1, 0, 3), (3, 1, 0, 2), (2, 3, 0, 1), (3, 2, 0, 1),
-    (1, 2, 3, 0), (1, 3, 2, 0), (2, 1, 3, 0), (3, 1, 2, 0), (2, 3, 1, 0), (3, 2, 1, 0),
+    (0, 1, 2, 3), (0, 1, 3, 2), (0, 2, 1, 3), (0, 2, 3, 1), (0, 3, 1, 2), (0, 3, 2, 1),
+    (1, 0, 2, 3), (1, 0, 3, 2), (1, 2, 0, 3), (1, 2, 3, 0), (1, 3, 0, 2), (1, 3, 2, 0),
+    (2, 0, 1, 3), (2, 0, 3, 1), (2, 1, 0, 3), (2, 1, 3, 0), (2, 3, 0, 1), (2, 3, 1, 0),
+    (3, 0, 1, 2), (3, 0, 2, 1), (3, 1, 0, 2), (3, 1, 2, 0), (3, 2, 0, 1), (3, 2, 1, 0),
 )
 GROWTH_SPECIES = 0x0  # u16 within the growth substruct
 ATTACKS_MOVES = 0x0  # u16[4] within the attacks substruct
@@ -117,13 +135,14 @@ FACING = {1: "DOWN", 2: "UP", 3: "LEFT", 4: "RIGHT"}
 ITEM_BALL_GRAPHICS = 92  # the item-ball sprite; checked on the starter ball in Oak's lab
 
 IN_BATTLE_BIT = 0x02
-BATTLE_TYPE_TRAINER = 0x08
+BATTLE_TYPE_DOUBLE, BATTLE_TYPE_TRAINER = 0x01, 0x08
 
 # struct BattlePokemon (0x58 bytes; pret include/pokemon.h, same field order as the
 # offsets below found by searching memory, so they corroborate each other)
 BATTLER_SIZE = 0x58
 BM_SPECIES = 0x00  # u16
 BM_MOVES = 0x0C  # u16[4]
+BM_ABILITY = 0x20  # u8
 BM_TYPE1 = 0x21  # u8, the battler's current types (set when it enters battle)
 BM_TYPE2 = 0x22  # u8, same as type1 when single-typed
 BM_PP = 0x24  # u8[4]
@@ -131,14 +150,24 @@ BM_HP = 0x28  # u16
 BM_LEVEL = 0x2A  # u8
 BM_MAX_HP = 0x2C  # u16
 BM_STATUS1 = 0x4C  # u32: sleep turns in bits 0-2, poison 3, burn 4, freeze 5, paralysis 6, toxic 7
+BM_STATUS2 = 0x50  # u32
+# What keeps a battler in the fight: being wrapped (bits 13-15) or held by a move like Mean Look (bit 26), and the
+# opponent's ability. With each one set on the ROM, the party screen opened with PARTY_CANT_SWITCH or PARTY_ABILITY_HOLDS.
+STATUS2_HOLDS = 0x0400E000
+ABILITY_SHADOW_TAG, ABILITY_LEVITATE, ABILITY_MAGNET_PULL, ABILITY_ARENA_TRAP = 23, 26, 42, 71
+TYPE_FLYING, TYPE_STEEL = 2, 8
 # struct BattleMove (12 bytes): effect, power, type, accuracy, pp, ...
 MOVE_SIZE = 12
 MOVE_POWER = 1
 MOVE_TYPE = 2
+MOVE_PP = 4
+STRUGGLE_POWER = 50
 MOVE_NAME_SIZE = 13
 # SaveBlock1's bag pockets (pret include/global.h): struct ItemSlot { u16 itemId; u16 quantity; },
 # 4 bytes per slot; each pocket ends where the next begins. ITEM_SLOT_SIZE and SB1_KEY_ITEMS are
-# defined above with the other SaveBlock1 offsets; this is the one bag-pocket table.
+# defined above with the other SaveBlock1 offsets; this is the one bag-pocket table. The quantity is
+# stored XORed with the low half of SaveBlock2's encryption key, which the game changes as it runs.
+SB2_ENCRYPTION_KEY = 0x0F20  # u32
 SB1_BAG_POCKETS = {  # name -> (offset, slot count)
     "items": (0x0310, (SB1_KEY_ITEMS - 0x0310) // ITEM_SLOT_SIZE),
     "key_items": (SB1_KEY_ITEMS, (0x0430 - SB1_KEY_ITEMS) // ITEM_SLOT_SIZE),
@@ -168,6 +197,51 @@ CHOOSE_MOVE = frozenset({0x080E7989, 0x0802EA11})
 PRINTER_ACTIVE = 0x1B
 PRINTER_WAIT_STATES = frozenset({1, 2, 3})
 BATTLE_TEXT_MAX = 300
+# A move learned in battle with four already known (BattleScript_AskToLearnMove in pret/pokefirered
+# data/battle_scripts_1.s). The script asks "Delete a move to make room for X?" (yesnoboxlearnmove, at LEARN_MOVE_ASK):
+# YES opens the move list, and NO, or the new move picked from the list, goes on to "Stop learning X?"
+# (yesnoboxstoplearningmove, at LEARN_MOVE_STOP). Both addresses were read from battle_script with each prompt up.
+# Between them the script only prints the second question.
+LEARN_MOVE_ASK, LEARN_MOVE_STOP = 0x081D8A2C, 0x081D8A3B
+LEARN_MOVE_BOX_OPEN = 1  # learn_move_state while the yes/no box takes input
+CB2_MOVE_LIST = 0x08137EE9  # gMain.callback2 and the one task of the move list
+TASK_MOVE_LIST = 0x081393D5
+MOVE_LIST_NEW = 4  # the new move's row, under the four known ones
+BATTLE_STRUCT_EXP_GETTER = 0x10  # u8, a party slot; the offset yesnoboxlearnmove itself loads before it opens the list
+# The evolution scene asks the same, with the battle's cursor byte and move list, but from its own task. The task's data
+# (u16s) holds its state, how far the prompt has got, which question is up (the step YES leads to) and the party slot.
+TASK_DATA = 0x8  # in a struct Task
+TASK_EVOLUTION = 0x080CE8DD
+EVO_STATE, EVO_LEARN_STATE, EVO_YES_STATE, EVO_PARTY_SLOT = 0, 6, 7, 10
+EVO_REPLACE_MOVE = 22  # EVO_STATE once four moves are known and there is a fifth to learn
+EVO_LEARN_PRINT, EVO_LEARN_BOX, EVO_LEARN_OPEN_LIST, EVO_LEARN_LIST = 3, 4, 5, 6
+EVO_YES_STOPS = 11  # EVO_YES_STATE under "Stop learning X?"; EVO_LEARN_OPEN_LIST under "Delete a move?"
+# The party menu's version, after a TM is used on a Pokemon with four moves: one task per step, found by walking the prompt
+# on the ROM frame by frame. The question and the line before the list are text that waits for a press. Between the party
+# menu and the list neither has a task, so the callbacks they hand over with tell this list from an ordinary summary screen.
+PARTY_LEARN_ASK, PARTY_LEARN_STOP = 0x08125DBD, 0x08126171  # the yes/no boxes
+PARTY_LEARN_TEXTS = frozenset({0x08125D89, 0x08125E1D, 0x0812613D})  # up to "Should a move be deleted?", "Which move?", "Stop trying?"
+PARTY_LEARN_RETURN = 0x08125F15  # the party menu fading back in after the list
+CB2_PARTY_LEARN_TO_LIST, CB2_PARTY_LEARN_FROM_LIST = 0x08125E4D, 0x08125E85
+TASK_PARTY_MENU_CLOSE, CB2_PARTY_MENU_OPEN = 0x0811FAB5, 0x0811EBD1
+PARTY_MENU_TASK, PARTY_MENU_EXIT = 0x0, 0x4  # in struct PartyMenuInternal
+SUMMARY_RETURN = 0x32F8  # the summary screen's savedCallback
+PARTY_MENU_PRINTER = 6  # the text printer of the party menu's message window
+PRINTER_SIZE = 0x24
+# A switch in battle (pret/pokefirered data/battle_scripts_1.s and src/party_menu.c). Two yes/no boxes lead to the party
+# screen: "Use next POKéMON?" after a faint in a wild battle, and "Will X change POKéMON?" when a trainer sends out the
+# next one. Both addresses were read from battle_script with each box up; the byte before battle_yes_no_cursor is 1 then.
+# After a faint in a trainer battle the party screen opens by itself, and cancel does nothing on it.
+USE_NEXT_ASK, WILL_CHANGE_ASK = 0x081D86D2, 0x081D874F
+YES_NO_BOX_OPEN = 1
+CB2_PARTY_SCREEN = 0x0811EBA1
+TASK_CHOOSE_MEMBER = 0x0811FB29  # the party screen waits for a member, or its CANCEL (cursor 7)
+TASK_MEMBER_MENU = 0x08122C5D  # SHIFT or SEND OUT / SUMMARY / CANCEL, for the member chosen; its cursor is yes_no_cursor
+# Values of party_menu_action. While the screen is open the game keeps the party in the order it shows, the battler first.
+PARTY_CHOOSE, PARTY_MUST_CHOOSE, PARTY_CANT_SWITCH, PARTY_USE_ITEM, PARTY_ABILITY_HOLDS = range(5)
+PALETTE_FADE_FLAGS, PALETTE_FADE_ACTIVE = 0x7, 0x80  # the game ignores the list's keys until the screen has faded in
+# Cut, Fly, Surf, Strength, Flash, Rock Smash, Waterfall, Dive: the list refuses to forget these
+HM_MOVES = frozenset({15, 19, 57, 70, 148, 249, 127, 291})
 # Values of battle_main_func during a battle's start, before gBattleMons holds this battle's
 # Pokémon (its opponent block still shows the last battle's). Seen unchanged at the start of a
 # wild battle, a trainer battle, the gym leader's and the rival's; the next phase (0x0801333D)
@@ -308,6 +382,19 @@ TABLES: dict[tuple[str, int], Symbols] = {
         text_box_tiles=0x02001BC2,
         text_printer=0x02020034,
         input_locked=0x03000F9C,
+        battle_script=0x02023D74,
+        battle_yes_no_cursor=0x02023E83,
+        learn_move_state=0x02023FE3,
+        battle_struct=0x02023FE8,
+        move_to_learn=0x02024022,
+        move_list_cursor=0x0203B16D,
+        palette_fade=0x02037AB8,
+        party_menu_internal=0x0203B09C,
+        party_menu_slot=0x0203B0A9,
+        party_menu_move=0x0203B0AE,
+        summary_screen=0x0203B140,
+        battler_party_indexes=0x02023BCE,
+        party_menu_action=0x0203B0AB,
     ),
 }
 

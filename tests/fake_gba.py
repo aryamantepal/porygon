@@ -11,6 +11,8 @@ from environments.pokemon_firered.buttons import Button
 
 SYMBOLS = sym.TABLES[("BPRE", 0)]
 SAVE_BLOCK1 = 0x02025000
+SAVE_BLOCK2 = 0x02024000
+BAG_KEY = 0xD0E57D70  # the encryption key in SaveBlock2: a bag slot holds its count XORed with the low half
 MAP_EVENTS = 0x02030000  # struct MapEvents, then one warp
 MAP_CELLS = 0x02030100  # collision cells for a 5x3 map plus the 7-tile border
 MAP_W, MAP_H = 5, 3
@@ -32,6 +34,8 @@ class FakeGBA:
         self._keys = 0
         self._held_last_frame = 0
         self._write(SYMBOLS.save_block1_ptr, struct.pack("<I", SAVE_BLOCK1))
+        self._write(SYMBOLS.save_block2_ptr, struct.pack("<I", SAVE_BLOCK2))
+        self._write(SAVE_BLOCK2 + sym.SB2_ENCRYPTION_KEY, struct.pack("<I", BAG_KEY))
         self._write(SAVE_BLOCK1 + sym.SB1_MAP_GROUP, bytes([3, 0]))
         self._write(SAVE_BLOCK1 + sym.SB1_POS_X, struct.pack("<hh", 5, 7))
         self._write(SYMBOLS.main_callback1, struct.pack("<I", sym.CB1_OVERWORLD))  # the map is stable
@@ -71,7 +75,7 @@ class FakeGBA:
         self._write(SAVE_BLOCK1 + sym.SB1_POS_X, struct.pack("<hh", x, y))
         self._sync_player_object()
 
-    def give_mon(self, slot: int, species: int, moves: tuple[int, ...] = (), level: int = 5, hp: int = 19, max_hp: int = 20, personality: int = 0, ot_id: int = 0) -> None:
+    def give_mon(self, slot: int, species: int, moves: tuple[int, ...] = (), level: int = 5, hp: int = 19, max_hp: int = 20, personality: int = 0, ot_id: int = 0, pp: tuple[int, ...] = ()) -> None:
         """Write a party member the way the game stores it: species and moves inside the encrypted block."""
         raw = bytearray(sym.MON_SIZE)
         struct.pack_into("<II", raw, sym.MON_PERSONALITY, personality, ot_id)
@@ -82,6 +86,7 @@ class FakeGBA:
         struct.pack_into("<H", block, growth + sym.GROWTH_SPECIES, species)
         for index, move in enumerate(moves[:4]):
             struct.pack_into("<H", block, attacks + sym.ATTACKS_MOVES + 2 * index, move)
+        block[attacks + sym.ATTACKS_PP : attacks + sym.ATTACKS_PP + len(pp)] = bytes(pp)
         key = personality ^ ot_id
         for word in range(12):
             struct.pack_into("<I", raw, sym.MON_ENCRYPTED + 4 * word, struct.unpack_from("<I", block, 4 * word)[0] ^ key)
@@ -93,7 +98,7 @@ class FakeGBA:
     def set_key_items(self, item_ids: list[int]) -> None:
         raw = bytearray(sym.KEY_ITEM_SLOTS * sym.ITEM_SLOT_SIZE)
         for slot, item_id in enumerate(item_ids[: sym.KEY_ITEM_SLOTS]):
-            struct.pack_into("<HH", raw, slot * sym.ITEM_SLOT_SIZE, item_id, 1)
+            struct.pack_into("<HH", raw, slot * sym.ITEM_SLOT_SIZE, item_id, 1 ^ BAG_KEY & 0xFFFF)
         self._write(SAVE_BLOCK1 + sym.SB1_KEY_ITEMS, bytes(raw))
 
     def _sync_player_object(self) -> None:

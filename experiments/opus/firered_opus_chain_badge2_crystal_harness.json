@@ -1,0 +1,61 @@
+{
+  "environment": {
+    "name": "firered",
+    "rom": "roms/firered.gba",
+    "state": "saves/brock.state",
+    "mode": "structured",
+    "door_kinds": true
+  },
+  "agent": {
+    "name": "crystal_harness",
+    "summarize_dialogue": true,
+    "stuck_ladder": true,
+    "backbone": "experiments/knowledge/firered_claude_mapped.json"
+  },
+  "model": {
+    "provider": "claude_code",
+    "id": "opus",
+    "effort": "medium",
+    "fast_effort": "low"
+  },
+  "goal": {
+    "task_id": "firered-second-badge-chain",
+    "chain": [
+      {
+        "task_id": "firered-reach-cave",
+        "text": "Take the road east out of town and follow it to the cave in the mountain.",
+        "success": {
+          "map": [
+            1,
+            1
+          ]
+        },
+        "note": "Mt. Moon 1F. milestones.py counts maps 1-3 of group 1; a success value is matched exactly, so this names the one the cave's west entrance on Route 4 (map 3.22) leads into, read from that map's warps in the ROM. The only other way in from outside, to map 1.2, is on the far side."
+      },
+      {
+        "task_id": "firered-second-badge",
+        "text": "Go through the cave to the next town and win the badge from the leader of its gym.",
+        "success": {
+          "badges": [
+            true,
+            true,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        "note": "badges from get_progress(); only the first is true on saves/brock.state. Neither level has a step budget of its own: no play run has gone past the first badge, so there is no pace to take one from. They share the trial's."
+      }
+    ]
+  },
+  "budgets": {
+    "max_steps": 15000,
+    "max_decisions": 30000,
+    "max_model_calls": 4000,
+    "max_error_streak": 5
+  },
+  "trials": 1
+}

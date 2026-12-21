@@ -21,6 +21,7 @@ Here are example replies, from a different goal than yours. They show the form a
 TOOLS = {
     "go_to": 'go_to {"place": "<place id>"} or {"position": [x, y]}: walk there; walking onto a door goes through it',
     "talk_to": 'talk_to {"place": "<place id>"}: walk next to someone or something, face it, and talk to it or use it',
+    "battle_option": 'battle_option {"option": "<id from the battle\'s options>"}: choose this in the fight; code presses the keys',
     "press": 'press {"key": "<one of KEYS>", "times": n}: press a button directly',
     "note": 'note {"node": "<knowledge node id>", "text": "..."}: attach a note to what you know (takes no game time)',
 }
@@ -37,6 +38,16 @@ Your intention: {intention}
 Reply with JSON only: {{"why": "<one sentence>", "option": <option number, starting at 0>}}"""
 
 BATTLE = "You choose the next move in a video game battle. The harness has already removed options that break its rules."
+
+LEARN_MOVE = (
+    "Your fighter in a video game can learn a new move, but it already knows as many as it can hold. "
+    "Choose one known move to forget for the new one, or skip the new move. A forgotten move is gone for good."
+)
+SPENT = (
+    "No move with uses left can do damage in this fight. Choose with battle_option; your choice is repeated each turn until it runs out. "
+    "Once no move has uses left, the menu offers the game's fallback attack.\nYou may choose: {allowed}\nRuled out: {removed}"
+)
+SPENT_SWITCH = "A switch option sends in that party member, whose own moves you can then use."
 
 HANDLER_CYCLE = (
     "Code was handling this screen without you and went in circles: it pressed {keys} here over and over, "

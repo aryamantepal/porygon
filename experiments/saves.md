@@ -26,7 +26,7 @@ Every state is in `context: overworld`, so a player has control from the first s
 
 ## `get_progress()`
 
-`get_progress()` for each state, as returned after loading it. `badges` is all false in every state, and `badge_count` is 0. The first badge comes at step 9711, after the last state.
+`get_progress()` for each state, as returned after loading it. `badges` is all false in each of these states, and `badge_count` is 0. The first badge comes at step 9711, after the last of them ([below](#after-the-first-badge)).
 
 | State | `map` | `x`, `y` | `party_count` |
 |---|---|---|---|
@@ -40,6 +40,18 @@ Every state is in `context: overworld`, so a player has control from the first s
 
 The ladder-relevant fields of `get_progress()` don't change when the parcel is delivered. `parcel_delivered` differs from `starter` and `rival_beaten` only in position. The game's own record of the errand is the snapshot's `events.parcel_delivered` since adapter 9 (flag `FLAG_SYS_POKEDEX_GET`): false through `second_town`, true from `parcel_delivered` on. Adapter 11 also returns `events` from `get_progress()`, so the ladder's `firered-deliver-parcel` reads it (`tests/test_firered_rom.py::test_the_parcel_milestone_holds_from_the_delivery_on`). `experiments/replay_check.py` compares only the keys a recorded trajectory has, so trajectories recorded before adapter 11 still replay: 232 steps of `a6-firered_7b_chain2_crystal_harness_doorkinds` trial 0 matched.
 
+## After the first badge
+
+`saves/brock.state` is the gym (map 6.2, (6, 4), facing DOWN, `context: overworld`) after step 9793, the first free step after the leader's battle (badge at step 9711) and his talk about the technique disk. It starts `experiments/opus/firered_opus_chain_badge2_crystal_harness.json`.
+
+It comes from the same trajectory, replayed the same way (see [Making them again](#making-them-again)), on adapter 12:
+
+```
+python -m experiments.play experiments/firered_7b_chain2_crystal_harness_doorkinds_manual.json replay <actions of steps 0-9793>
+```
+
+All 9,794 steps had the trajectory's `get_progress()`. Loaded, the state's `get_progress()` has `badges` `[true, false, false, false, false, false, false, false]`, `badge_count` 1 and `party_count` 1. The party is the starter alone, at level 14 with 34 of 39 HP.
+
 ## The mart clerk
 
 `saves/mart_clerk.state` is the second town's mart (map 5.3, (2, 5), facing UP), one `A` from the clerk's "May I help you?". It comes from step 2027 of trial 0 of the first-badge Opus run (`opus-chain3-crystal_harness`, the run with the shop loop), the step before that trial first talked to the clerk:
@@ -49,6 +61,21 @@ python -m experiments.replay_check runs/opus-chain3-crystal_harness/trials/000/s
 ```
 
 The shop-menu tests in `tests/test_firered_rom.py` use it and skip without it.
+
+## Two battle choices
+
+Both come from trial 0 of the second-badge Opus run (`opus-chain-badge2-20261216`), which forgot its only plain attack and later got stuck in a fight it could not finish:
+
+```
+python -m experiments.replay_check runs/opus-chain-badge2-20261216/trials/000/steps.jsonl --limit 3024 --save-at 524=saves/learn_move.state --save-at 3023=saves/no_attack.state
+```
+
+- `saves/learn_move.state` is the first Route 3 trainer battle with the yes/no box of "Delete a move to make room for POISONPOWDER?" open, cursor on YES. The starter knows Tackle, Growl, Leech Seed and Vine Whip. Once it is answered, the game asks the same for Sleep Powder.
+- `saves/no_attack.state` is the trainer battle at map 3.21, (36, 6), on the action menu against a Metapod with 32 HP. Sleep Powder has 15 uses left, Growl 40, and Leech Seed and Vine Whip none.
+
+Adapter 13 adds `battle.learn_move`, the prompt with a `forget` option for each known move and `skip`, each with its keys, and a `struggle` option (kind `fallback`) on the action menu once no move has uses left. `get_progress()` and what a press does are unchanged: the 3,023 steps above matched. The tests at the end of `tests/test_firered_rom.py` use both states and skip without them.
+
+Adapter 14 reports the same prompt when a TM or an evolution brings it up. After a battle it is `battle.learn_move` again; from the party menu it is `learn_move` at the top of the snapshot, with `context: menu`. No recorded run has met either, so there is no save of them: the tests start from `saves/brock.state` with the leader's TM changed in memory to one the starter can learn, and from `saves/learn_move.state` with the starter changed to a Metapod, which evolves when the battle ends.
 
 ## The Easy Chat word editor
 

@@ -147,6 +147,12 @@ class BattleDecoder:
         self._read = read
         self._symbols = symbols
 
+    def move(self, move_id: int) -> dict[str, Any]:
+        """A move's entry in the ROM's tables."""
+        record = self._symbols.battle_moves + move_id * sym.MOVE_SIZE
+        name = decode(self._read(self._symbols.move_names + move_id * sym.MOVE_NAME_SIZE, sym.MOVE_NAME_SIZE))
+        return {"id": name.lower(), "name": name, "type": self._u8(record + sym.MOVE_TYPE), "power": self._u8(record + sym.MOVE_POWER), "pp": self._u8(record + sym.MOVE_PP)}
+
     def battler(self, index: int) -> dict[str, Any]:
         """One gBattleMons block: species, level, HP, status, types, and moves with PP."""
         base = self._symbols.battle_mons + index * sym.BATTLER_SIZE
@@ -159,17 +165,7 @@ class BattleDecoder:
             move_id = self._u16(base + sym.BM_MOVES + slot * 2)
             if move_id == 0:
                 continue
-            record = self._symbols.battle_moves + move_id * sym.MOVE_SIZE
-            name = decode(self._read(self._symbols.move_names + move_id * sym.MOVE_NAME_SIZE, sym.MOVE_NAME_SIZE))
-            moves.append(
-                {
-                    "id": name.lower(),
-                    "name": name,
-                    "type": self._u8(record + sym.MOVE_TYPE),
-                    "power": self._u8(record + sym.MOVE_POWER),
-                    "pp": self._u8(base + sym.BM_PP + slot),
-                }
-            )
+            moves.append({**self.move(move_id), "pp": self._u8(base + sym.BM_PP + slot)})
         return {
             "species": species,
             "name": species_name(species),
@@ -192,8 +188,9 @@ class BattleDecoder:
             move["hint"] = effectiveness_hint(multiplier)
         return {"active": active, "opponent": opponent}
 
-    def inventory(self, save_block1: int) -> dict[str, list[dict[str, Any]]]:
+    def inventory(self, save_block1: int, save_block2: int) -> dict[str, list[dict[str, Any]]]:
         """The bag's pockets: each a list of {"id", "name", "count", "role"?, "strength"?} for the slots that hold something."""
+        key = self._u16(save_block2 + sym.SB2_ENCRYPTION_KEY)
         pockets: dict[str, list[dict[str, Any]]] = {}
         for name, (offset, count) in sym.SB1_BAG_POCKETS.items():
             base = save_block1 + offset
@@ -202,7 +199,7 @@ class BattleDecoder:
                 item_id, quantity = struct.unpack_from("<HH", self._read(base + slot * sym.ITEM_SLOT_SIZE, sym.ITEM_SLOT_SIZE))
                 if item_id:
                     item = item_name(item_id)
-                    entry = {"id": item_id, "name": item, "count": quantity}
+                    entry = {"id": item_id, "name": item, "count": quantity ^ key}
                     if item in ITEM_ROLES:
                         entry["role"], entry["strength"] = ITEM_ROLES[item]
                     slots.append(entry)

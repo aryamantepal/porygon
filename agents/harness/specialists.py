@@ -7,6 +7,9 @@ When the game is not on the overworld, code handles it before a model is asked:
     battle    code removes options that break the battle rules, the model picks
               among the rest with the harness battle prompt, and code presses
               the keys (the adapter's own `keys` for an option when it gave them)
+    learn_move  the game asks to forget a move for a new one, in a battle or a menu:
+              the model's to answer, since confirming it blindly forgets the first
+              move on the list
 
 Each handler returns a `Handled`: a `ToolRun` that yields the presses, plus the
 events and model calls the handling cost. Every press is still a counted
@@ -49,10 +52,12 @@ class Specialists:
         self._busy_streak = 0
 
     def route(self, state: Mapping[str, Any] | None, keys: Mapping[str, str], battle_goal: str = "defeat") -> Handled | None:
-        """The specialist for the current context, or None when the agent should decide (overworld, menu)."""
+        """The specialist for the current context, or None when the agent should decide (overworld, any other menu)."""
         context = (state or {}).get("context", "overworld")
         if context != "busy":
             self.reset_busy()
+        if tools.learn_move_prompt(state):
+            return self.learn_move(state, keys)
         if context == "battle" and state.get("battle"):
             return self.battle(state, keys, battle_goal)
         if context == "dialogue":
@@ -89,11 +94,12 @@ class Specialists:
             # messages or animations: nothing to choose, so move them along
             run = tools.ToolRun("battle", "press", {"key": keys["confirm"]}, tools.press(keys["confirm"], 1), state)
             return Handled(run)
+        spent = battle_rules.spent(battle, goal)
         if goal == "catch" and not any(o.get("kind") == "catch" for o in battle["options"]):
             # nothing on this menu catches, so the catch rules would only stall the fight
             events.append({"type": "battle_goal_unavailable", "goal": goal, "using": "defeat"})
             goal = "defeat"
-        allowed, removed = battle_rules.allowed_options(battle, goal)
+        allowed, removed = battle_rules.allowed_options(battle, goal, spent=spent)
         if not allowed:
             # Confirming here would take whatever the cursor is on, which may be
             # the option a rule just removed. Under catch, back out instead; otherwise
@@ -124,9 +130,29 @@ class Specialists:
                     why = f"reply did not name an allowed option; took {choice}"
         events.append({"type": "battle", "goal": goal, "allowed": [o["id"] for o in allowed], "removed": removed, "choice": choice, "why": why})
         chosen = next(o for o in allowed if o["id"] == choice)
-        given = battle_rules.option_keys(chosen)
-        if given:
-            steps = tools.press_sequence(given)
-        else:
-            steps = tools.pick_option(battle.get("cursor", 0), battle_rules.option_index(battle, choice), keys)
+        steps = battle_rules.option_steps(battle, chosen, keys)
         return Handled(tools.ToolRun("battle", "choose", {"option": choice}, steps, state), events, calls, note=f"Battle: code chose {choice} ({why})")
+
+    def learn_move(self, state: Mapping[str, Any], keys: Mapping[str, str], goal_text: str = "") -> Handled:
+        """Ask which move to forget for a new one, or whether to skip it. An unusable answer skips it, so no move is lost by mistake."""
+        learn = tools.learn_move_prompt(state)
+        handler = "battle" if state.get("context") == "battle" else "menu"
+        options = learn["options"]
+        if not options:
+            key = keys.get("wait", keys["cancel"])
+            return Handled(tools.ToolRun(handler, "press", {"key": key}, tools.press(key, 1), state))
+        ids = [option["id"] for option in options]
+        calls: list[ModelCall] = []
+        if self.control:
+            choice, why = ids[self.control.pick(goal_text, option_choices(options))], f"{self.control.name} control"
+        else:
+            call = self.model.chat([Message("system", prompts.LEARN_MOVE), Message("user", battle_rules.learn_prompt(learn))], think=False)
+            calls.append(call)
+            reply = first_json_object(call.output) or {}
+            if reply.get("option") in ids:
+                choice, why = reply["option"], reply.get("why", "")
+            else:
+                choice, why = "skip", "reply did not name a listed move; kept the known moves"
+        event = {"type": "learn_move", "new": learn.get("new", {}).get("id"), "allowed": ids, "choice": choice, "why": why}
+        run = tools.ToolRun(handler, "learn_move", {"option": choice}, tools.answer_learn_move(state, choice, keys), state)
+        return Handled(run, [event], calls, note=f"Learning {event['new']}: chose {choice} ({why})")
