@@ -1,0 +1,43 @@
+{
+  "environment": {
+    "name": "firered",
+    "rom": "roms/firered.gba",
+    "state": "saves/gym_leader.state",
+    "mode": "structured",
+    "door_kinds": true
+  },
+  "agent": {
+    "name": "direct"
+  },
+  "model": {
+    "provider": "openai",
+    "host": "http://localhost:8000",
+    "id": "porygon-sft",
+    "temperature": 0.7,
+    "max_tokens": 16
+  },
+  "goal": {
+    "task_id": "firered-first-badge",
+    "text": "Win the badge from the leader of this town's gym.",
+    "success": {
+      "badges": [
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    }
+  },
+  "budgets": {
+    "max_steps": 800,
+    "max_decisions": 1600
+  },
+  "trials": 10,
+  "runner": {
+    "auto_wait": 30
+  }
+}
