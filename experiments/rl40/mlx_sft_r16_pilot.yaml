@@ -1,0 +1,32 @@
+# SFT pilot on Apple Silicon (mlx_lm.lora): 500 batches before committing to full epochs.
+# python -m training.mlx_data && python -m mlx_lm lora -c experiments/rl40/mlx_sft_r16_pilot.yaml
+# Gate (fixed before results): pass only if the pilot's reply-only NLL on the 200 held-out
+# validation records drops below the base model's 2.56, AND its macro accuracy over non-WAIT
+# actions on all held-out records beats the base model's by at least 10 points (training.mlx_eval).
+# Otherwise report and stop: no full-epoch run. Base vs pilot on downstairs and leave-house x10
+# (experiments/rl40/firered_direct_{downstairs,leavehouse}_mlx_*.json) is a pipeline check only,
+# since those states are in the training data.
+model: mlx-community/Qwen2.5-7B-Instruct-4bit
+train: true
+data: runs/rl40/mlx_data          # battle:A capped at 1500; chain v2 levels upsampled (8/8/3/2)
+adapter_path: runs/rl40/mlx_sft/pilot-500
+fine_tune_type: lora
+mask_prompt: true                 # loss on the reply only
+num_layers: -1
+lora_parameters:
+  keys: ["self_attn.q_proj", "self_attn.k_proj", "self_attn.v_proj", "self_attn.o_proj", "mlp.gate_proj", "mlp.up_proj", "mlp.down_proj"]
+  rank: 16
+  scale: 2.0
+  dropout: 0.05
+optimizer: adamw
+learning_rate: 1.0e-4
+batch_size: 1
+grad_accumulation_steps: 8        # 8 records per update: about 62 updates
+iters: 500                        # batches of 1 record: about 0.1 epoch of 4,698
+max_seq_length: 3072
+grad_checkpoint: true
+steps_per_report: 25
+steps_per_eval: 250
+val_batches: 25
+save_every: 250
+seed: 0

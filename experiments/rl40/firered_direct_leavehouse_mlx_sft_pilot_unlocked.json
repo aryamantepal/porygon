@@ -1,0 +1,40 @@
+{
+  "environment": {
+    "name": "firered",
+    "rom": "roms/firered.gba",
+    "state": "runs/rl40/data/start_states/leave_house_start.state",
+    "mode": "structured",
+    "door_kinds": true
+  },
+  "agent": {
+    "name": "direct"
+  },
+  "model": {
+    "provider": "openai",
+    "host": "http://localhost:8080",
+    "id": "default_model",
+    "temperature": 0.7,
+    "max_tokens": 16,
+    "served_by": "mlx_lm.server --model mlx-community/Qwen2.5-7B-Instruct-4bit --adapter-path runs/rl40/mlx_sft/pilot-500-unlocked",
+    "base": "Qwen2.5-7B-Instruct (MLX 4-bit)",
+    "adapter": "runs/rl40/mlx_sft/pilot-500-unlocked"
+  },
+  "goal": {
+    "task_id": "firered-leave-house",
+    "text": "Leave the house and step outside.",
+    "success": {
+      "map": [
+        3,
+        0
+      ]
+    }
+  },
+  "budgets": {
+    "max_steps": 60,
+    "max_decisions": 120
+  },
+  "trials": 10,
+  "runner": {
+    "auto_wait": 30
+  }
+}
