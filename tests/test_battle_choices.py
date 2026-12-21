@@ -23,8 +23,8 @@ LEGAL = [Press(k) for k in ("UP", "DOWN", "LEFT", "RIGHT", "A", "B", "WAIT")]
 CONTROLS = {"up": "UP", "down": "DOWN", "left": "LEFT", "right": "RIGHT", "confirm": "A", "cancel": "B", "wait": "WAIT"}
 
 
-def observed(battle) -> Observation:
-    return Observation(ObservationMode.STRUCTURED, 0, None, {"context": "battle", "map": "3.21", "position": [36, 6], "battle": battle, "controls": CONTROLS})
+def observed(state) -> Observation:
+    return Observation(ObservationMode.STRUCTURED, 0, None, {"map": "3.21", "position": [36, 6], "controls": CONTROLS, **state})
 
 
 def play(harness, env, presses):
@@ -33,7 +33,7 @@ def play(harness, env, presses):
     for _ in range(presses):
         if env.done():
             break
-        decision = harness.decide(observed(env.battle()), LEGAL)
+        decision = harness.decide(observed(env.state()), LEGAL)
         keys.append(decision.action.key)
         events += decision.trace["events"]
         env.press(decision.action.key)
@@ -50,12 +50,17 @@ def of_type(events, kind):
 class LearnPrompt:
     """The game's screens: a yes/no box, the move list behind YES, and "Stop learning?" behind NO, with waits between."""
 
-    def __init__(self) -> None:
+    def __init__(self, in_battle: bool = True) -> None:
+        self.in_battle = in_battle
         self.moves = ["tackle", "growl", "leech seed", "vine whip"]
         self.screen, self.cursor, self.waits, self.then = "ask", 0, 0, ""
 
     def done(self) -> bool:
         return self.screen == "closed"
+
+    def state(self):
+        prompt = self.battle()
+        return {"context": "battle", "battle": prompt} if self.in_battle else {"context": "menu", "learn_move": prompt["learn_move"]}
 
     def battle(self):
         rows = {"ask": [0, 0, 0, 0, 1], "stop": [1, 1, 1, 1, 0], "list": [0, 1, 2, 3, 4]}.get(self.screen)
@@ -92,6 +97,7 @@ def learning_harness(reply):
     return harness, model
 
 
+@pytest.mark.parametrize("in_battle", [True, False])
 @pytest.mark.parametrize(
     ("choice", "left"),
     [
@@ -100,9 +106,9 @@ def learning_harness(reply):
         ("skip", ["tackle", "growl", "leech seed", "vine whip"]),
     ],
 )
-def test_the_model_says_which_move_to_forget_or_to_skip_the_new_one(choice, left):
+def test_the_model_says_which_move_to_forget_or_to_skip_the_new_one(choice, left, in_battle):
     harness, model = learning_harness(json.dumps({"why": "keep the attacks", "option": choice}))
-    env = LearnPrompt()
+    env = LearnPrompt(in_battle)
     keys, events = play(harness, env, 60)
     assert env.done() and env.moves == left
     assert len(model.calls) == 1, "one question for the whole prompt"
@@ -126,6 +132,22 @@ def test_an_unusable_answer_forgets_nothing(reply):
     assert of_type(events, "learn_move")[0]["choice"] == "skip"
 
 
+def test_other_agents_specialists_answer_it_outside_a_battle_too():
+    model = ScriptedModel(lambda messages: '{"option": "skip"}')
+    handled = Specialists(model).route(observed(LearnPrompt(in_battle=False).state()).state, {"confirm": "A", "cancel": "B"})
+    assert (handled.run.handler, handled.run.tool, handled.events[0]["choice"]) == ("menu", "learn_move", "skip")
+
+
+def test_one_long_answer_is_not_a_handler_cycle_but_a_prompt_that_keeps_coming_back_is():
+    harness, model = learning_harness('{"option": "skip"}')
+    cycles = []
+    for _ in range(4):
+        _, events = play(harness, LearnPrompt(in_battle=False), 60)
+        events += harness.decide(observed({"context": "busy"}), LEGAL).trace["events"]  # the menu behind it
+        cycles.append(len(of_type(events, "handler_cycle")))
+    assert cycles == [0, 0, 0, 1]
+
+
 def test_a_control_answers_without_a_model_call():
     harness = CrystalHarness(RandomControl(seed=1), summarize_dialogue=False)
     harness.start_trial("win")
@@ -147,6 +169,9 @@ class Fight:
 
     def done(self) -> bool:
         return self.hp <= 0 or self.fled
+
+    def state(self):
+        return {"context": "battle", "battle": self.battle()}
 
     def battle(self):
         options = [
@@ -257,7 +282,125 @@ def test_spent_means_no_move_with_uses_left_can_do_damage():
 def test_other_agents_battle_specialist_does_not_offer_the_bag_either():
     asked = []
     model = ScriptedModel(lambda messages: asked.append(messages[1].content) or '{"option": "bag"}')
-    handled = Specialists(model).route(observed(Fight().battle()).state, {"confirm": "A", "cancel": "B"})
+    handled = Specialists(model).route(observed(Fight().state()).state, {"confirm": "A", "cancel": "B"})
     event = handled.events[0]
     assert event["allowed"] == ["sleep powder", "growl"] and event["choice"] in event["allowed"]
     assert "- bag: it does no damage" in asked[0]
+
+
+# Switching to another party member
+
+
+class Switch:
+    """The screens of a switch: the battle menu (or the party screen at once, after a faint), the party screen, the member's menu."""
+
+    PARTY = ["bulbasaur", "pidgey", "meowth"]
+
+    def __init__(self, *, forced=False, able=("pidgey", "meowth"), uses_left=20) -> None:
+        self.forced, self.able, self.uses_left = forced, able, uses_left
+        self.screen, self.cursor, self.row, self.waits, self.then, self.out = ("party" if forced else "menu"), 0, 0, 0, "", "bulbasaur"
+
+    def done(self) -> bool:
+        return self.out != "bulbasaur" or self.screen == "attacked"
+
+    def state(self):
+        return {"context": "battle", "battle": self.battle()}
+
+    def battle(self):
+        def switch(name, keys):
+            return {"id": f"switch to {name}", "kind": "switch", "name": name.upper(), "hp": 20, "max_hp": 30, "moves": [{"id": "gust", "power": 40}], "keys": keys}
+
+        tackle = {"id": "tackle", "kind": "attack", "power": 35, "uses_left": self.uses_left, "keys": ["A", "A"]}
+        options = {
+            "menu": [tackle, {"id": "growl", "kind": "status", "power": 0, "uses_left": 5, "keys": ["A", "RIGHT", "A"]}, *[switch(name, ["A"] if self.cursor else ["DOWN", "A"]) for name in self.able], {"id": "bag", "kind": "item", "keys": ["RIGHT", "A"]}],
+            "party": [switch(name, ["DOWN"] * (self.PARTY.index(name) - self.row) + ["UP"] * (self.row - self.PARTY.index(name)) + ["A"]) for name in self.able],
+            "member": [switch(name, ["A"] if self.PARTY.index(name) == self.row else ["B"]) for name in self.able],
+        }.get(self.screen, [])
+        if options and not self.forced and self.screen != "menu":
+            options = [{"id": "stay", "kind": "stay", "keys": ["B"]}, *options]
+        return {"active": {"name": self.out.upper(), "hp": 0 if self.forced else 9, "max_hp": 35}, "opponent": {"name": "GEODUDE", "hp": 30}, "options": options, "message": ""}
+
+    def press(self, key: str) -> None:
+        if self.screen == "between":
+            self.waits -= 1
+            if self.waits == 0:
+                self.screen = self.then
+                if self.then == "sent":
+                    self.out = self.PARTY[self.row]
+        elif self.screen == "menu":
+            if key == "A" and self.cursor == 0:
+                self.screen = "attacked"
+            elif key == "A":
+                self.screen, self.waits, self.then = "between", 2, "party"
+            elif key == "DOWN":
+                self.cursor = 2
+        elif self.screen == "party":
+            self.row += {"DOWN": 1, "UP": -1}.get(key, 0)
+            if key == "A":
+                self.screen = "member"
+        elif self.screen == "member" and key == "A":
+            assert self.PARTY[self.row] in self.able, "the game refuses a fainted one"
+            self.screen, self.waits, self.then = "between", 4, "sent"
+
+
+def test_a_switch_is_followed_to_its_end_on_one_model_call():
+    prompts = []
+    model = ScriptedModel(lambda messages: prompts.append(messages[-1].content) or json.dumps({"why": "", "option": "switch to meowth"}))
+    harness = CrystalHarness(model)
+    harness.start_trial("win")
+    env = Switch()
+    keys, events = play(harness, env, 40)
+    assert env.out == "meowth" and len(prompts) == 1
+    assert keys == ["DOWN", "A", "WAIT", "WAIT", "DOWN", "DOWN", "A", "A", "WAIT", "WAIT", "WAIT", "WAIT"]
+    assert [e["choice"] for e in of_type(events, "battle")] == ["switch to meowth"]
+    assert "Your fighter now: {'name': 'BULBASAUR', 'hp': 9" in prompts[0]
+
+
+def test_without_a_switch_on_offer_the_battle_prompt_is_as_before():
+    prompts = []
+    model = ScriptedModel(lambda messages: prompts.append(messages[-1].content) or json.dumps({"why": "", "option": "tackle"}))
+    harness = CrystalHarness(model)
+    harness.start_trial("win")
+    play(harness, Switch(able=()), 5)
+    assert prompts[0].startswith("Battle goal: defeat\nOpponent: {'name': 'GEODUDE', 'hp': 30}\nOptions you may choose:\n")
+
+
+@pytest.mark.parametrize(("able", "calls"), [(("meowth",), 0), (("pidgey", "meowth"), 1)])
+def test_after_a_faint_the_model_is_asked_only_when_there_is_a_choice(able, calls):
+    model = ScriptedModel(lambda messages: json.dumps({"why": "", "option": "switch to meowth"}))
+    harness = CrystalHarness(model)
+    harness.start_trial("win")
+    env = Switch(forced=True, able=able)
+    _, events = play(harness, env, 40)
+    assert env.out == "meowth" and len(model.calls) == calls
+
+
+def test_a_reply_that_names_no_option_attacks_at_the_menu_and_sends_someone_in_after_a_faint():
+    for forced, out in ((False, "bulbasaur"), (True, "pidgey")):
+        harness = CrystalHarness(ScriptedModel(lambda messages: "no idea"))
+        harness.start_trial("win")
+        env = Switch(forced=forced)
+        play(harness, env, 40)
+        assert env.out == out and env.done()
+
+
+def test_with_no_damaging_move_left_the_planner_is_told_a_switch_is_a_way_out():
+    prompts = []
+    plan = {"why": "growl does nothing", "tool": "battle_option", "args": {"option": "switch to pidgey"}, "intention": "win"}
+    model = ScriptedModel(lambda messages: prompts.append(messages[-1].content) or json.dumps(plan))
+    harness = CrystalHarness(model)
+    harness.start_trial("win")
+    env = Switch(uses_left=0)
+    play(harness, env, 40)
+    assert env.out == "pidgey" and len(prompts) == 1
+    assert "A switch option sends in that party member" in prompts[0] and "'name': 'PIDGEY'" in prompts[0]
+
+
+def test_a_switch_that_is_no_longer_offered_ends_the_tool():
+    from agents.harness import tools
+
+    run = tools.ToolRun("battle", "choose", {}, tools.switch_member(Switch().battle(), "switch to meowth", CONTROLS), {})
+    env = Switch(able=("pidgey",))
+    run.advance(observed(env.state()))
+    end = run.advance(observed(env.state()))
+    assert end.outcome == "failed" and "no longer" in end.result

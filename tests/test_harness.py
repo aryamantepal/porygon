@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from agents.harness import CrystalHarness
+from agents.harness import CrystalHarness, prompts
 from agents.harness.battle import allowed_options
 from agents.harness.memory import KnowledgeGraph
 from agents.harness.tools import find_path
@@ -11,8 +11,10 @@ from environments.gridworld import GridWorld, GridWorldConfig
 from environments.protocol import ObservationMode
 from evaluation.goals import Goal
 from evaluation.runner import Budgets, run
+from experiments.run import make_player
 
 MILESTONE = Goal("milestone", "Reach the milestone in town.", {"milestone": True})
+PLANNER_START = prompts.PLANNER.split("{", 1)[0]
 CATCH = Goal("catch", "Catch the creature in the grass.", {"caught": True})
 BACKBONE = {
     "nodes": {"town": {"role": "place", "about": "town with grass and a milestone"}, "person": {"role": "person", "about": "lives in the house"}},
@@ -146,6 +148,31 @@ def test_stuck_ladder_climbs_to_deep_think_and_help(tmp_path):
     assert events(records_of(tmp_path / "run"), "help_requested")
     nudged = [c.messages[1]["content"] for c in model.calls if "going in circles" in c.messages[1]["content"]]
     assert nudged
+
+
+def test_planner_think_makes_every_planner_call_reason_and_no_other(tmp_path):
+    asked = {}
+    for planner_think in (False, True):
+        model, thinks = planner_model(to_milestone), []
+
+        def chat(messages, *, think, stop=(), model=model, thinks=thinks):
+            thinks.append((messages[0].content.startswith(PLANNER_START), think))
+            return ScriptedModel.chat(model, messages, think=think, stop=stop)
+
+        model.chat = chat
+        harness = CrystalHarness(model, planner_think=planner_think)
+        run(run_dir=tmp_path / str(planner_think), env=GridWorld(), player=harness, goal=CATCH, budgets=Budgets(max_steps=60))
+        assert harness.mechanisms()["thinking"] is planner_think
+        asked[planner_think] = thinks
+    assert {think for planner, think in asked[True] if planner} == {True}
+    assert {think for planner, think in asked[True] if not planner} == {False}
+    assert {think for _, think in asked[False]} == {False}
+
+
+def test_make_player_wires_planner_think():
+    model = ScriptedModel(lambda m: "{}")
+    assert make_player({"name": "crystal_harness"}, model).planner_think is False
+    assert make_player({"name": "crystal_harness", "planner_think": True}, model).planner_think is True
 
 
 def test_repeating_a_failed_tool_is_skipped(tmp_path):

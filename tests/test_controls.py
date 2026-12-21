@@ -59,6 +59,8 @@ def test_make_model_builds_a_control_and_the_config_records_it():
 def test_a_control_cannot_be_asked_for_model_features():
     with pytest.raises(ValueError):
         CrystalHarness(RandomControl(), summarize_dialogue=True)
+    with pytest.raises(ValueError):
+        CrystalHarness(RandomControl(), summarize_dialogue=False, planner_think=True)
 
 
 @pytest.mark.parametrize("provider", ["random", "keyword"])

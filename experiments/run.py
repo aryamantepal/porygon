@@ -37,7 +37,7 @@ def make_environment(spec: dict[str, Any]) -> Environment:
     if spec["name"] == "firered":
         from environments.pokemon_firered import FireRedConfig, FireRedEnv
 
-        return FireRedEnv(FireRedConfig(rom_path=Path(spec["rom"]), initial_state=Path(spec["state"]), mode=mode, door_kinds=spec.get("door_kinds", False)))
+        return FireRedEnv(FireRedConfig(rom_path=Path(spec["rom"]), initial_state=Path(spec["state"]), mode=mode, door_kinds=spec.get("door_kinds", False), item_notes=spec.get("item_notes", False)))
     raise ValueError(f"unknown environment {spec['name']!r}")
 
 
@@ -170,6 +170,7 @@ def make_player(spec: dict[str, Any], model: ChatModel):
             explain_replan=spec.get("explain_replan", False),
             max_replans=spec.get("max_replans", 2),
             handler_cycle_limit=spec.get("handler_cycle_limit", 3),
+            planner_think=spec.get("planner_think", False),
             **memory(spec),
         )
     if name == "continual":
@@ -332,7 +333,10 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("config", type=Path)
     parser.add_argument("--run-dir", type=Path)
+    parser.add_argument("--resume", action="store_true", help='go on with the run in --run-dir from its last checkpoint (a config with "checkpoint": true)')
     args = parser.parse_args()
+    if args.resume and args.run_dir is None:
+        parser.error("--resume needs --run-dir")
     spec = json.loads(args.config.read_text())
     hashes = file_hashes(spec)  # before anything can write to those files
 
@@ -355,6 +359,8 @@ def main() -> None:
         trials=spec.get("trials", 1),
         config=run_config(spec, args.config, player, hashes),
         milestones=milestones,
+        checkpoint=spec.get("checkpoint", False),
+        resume=args.resume,
     )
     for result in results:
         line = {"trial": result.trial, "success": result.success, "reason": result.reason, "steps": result.steps, "invalid": result.invalid_decisions, "model_calls": result.model_calls}
