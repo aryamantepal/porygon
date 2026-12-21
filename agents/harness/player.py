@@ -7,6 +7,8 @@ One decision at a time. Each `decide` call routes on the snapshot's context:
     dialogue  -> read it into the journal as leads, then dismiss it
     menu      -> model picks an option; code moves the cursor (a menu that comes
                  back after a choice here takes its exit option, no model call)
+    learn_move -> in a battle or a menu, the model says which move to forget or
+                 skips the new one; code answers the prompt across its screens
     busy      -> wait (no model call); back out with cancel if it lasts
     otherwise -> planner picks a tool; code runs it press by press
 
@@ -353,7 +355,8 @@ class CrystalHarness:
                 running = self._running
                 action = self._advance(observation, turn)
                 if action is not None:
-                    if running.handler != "planner":
+                    # one answer to a learn-move prompt crosses the same screens more than once, so only its first press counts
+                    if running.handler != "planner" and (running.tool != "learn_move" or running.presses == 1):
                         self._watch_handler(state, running.handler, action.key, turn)
                     return Decision(action, self._trace(turn), tuple(turn.calls))
                 continue
@@ -364,6 +367,8 @@ class CrystalHarness:
                 self._kept_option = None
             if self._handback is not None:
                 self._plan(observation, keys, legal_actions, turn)
+            elif tools.learn_move_prompt(state):
+                self._use(self._specialists.learn_move(state, keys, self._goal), turn)
             elif context == "battle" and state.get("battle"):
                 self._battle(observation, keys, legal_actions, turn)
             elif context == "dialogue":

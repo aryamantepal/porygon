@@ -440,7 +440,7 @@ def phases():
         (shop.observe, shop.step, 70, None),
         (menu.observe, menu.step, 12, None),
         (lab.observe, lab.step, 14, None),
-        (lambda: observed(fight.battle()), fight.press, 40, None),
+        (lambda: observed(fight.state()), fight.press, 40, None),
         (lab_late.observe, lab_late.step, 30, 2),
         (shop_again.observe, shop_again.step, 20, None),
     ]

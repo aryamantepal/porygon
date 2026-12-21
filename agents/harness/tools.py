@@ -223,6 +223,12 @@ def pick_option(cursor: int, index: int, keys: dict[str, str]) -> Step:
     return f"picked option {index}"
 
 
+def learn_move_prompt(state: Mapping[str, Any] | None) -> Mapping[str, Any] | None:
+    """The "forget a move for a new one?" prompt, in a battle or out of one; None when it is not up."""
+    state = state or {}
+    return state.get("learn_move") or (state.get("battle") or {}).get("learn_move")
+
+
 def switch_member(battle: Mapping[str, Any], choice: str, keys: Mapping[str, str]) -> Step:
     """Choose a "switch" option and follow it across the screens it takes, where it keeps its id.
 
@@ -249,7 +255,7 @@ def answer_learn_move(state: Mapping[str, Any], choice: str, keys: Mapping[str, 
     none takes input. The prompt leaving the snapshot ends it.
     """
     for _ in range(MAX_LEARN_MOVE_PRESSES):
-        learn = (state.get("battle") or {}).get("learn_move")
+        learn = learn_move_prompt(state)
         if not learn:
             return f"the prompt closed after choosing {choice}"
         option = next((o for o in learn["options"] if o["id"] == choice), None)

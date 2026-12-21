@@ -759,6 +759,105 @@ def test_the_move_list_takes_a_press_exactly_when_its_options_are_listed(env, tm
     assert 0 < listed < 8
 
 
+# The same prompt from a TM and from an evolution. No run has met either yet, so these set them up in memory: the
+# leader's TM becomes one the starter can learn, and the starter becomes a species that evolves after this battle.
+
+TOXIC, TOXIC_TM, SLEEP_POWDER, METAPOD, METAPOD_LEVEL_15_EXP = 92, 294, 79, 11, 3400
+
+
+def _turn_into(env, species, exp):
+    """Make the first party member another species, encrypted and checksummed the way the game stores it."""
+    import struct
+
+    from environments.pokemon_firered.ram_state import decrypt_pokemon_block
+
+    base = env._symbols.player_party
+    raw = env._emulator.read(base, sym.MON_SIZE)
+    block = bytearray(decrypt_pokemon_block(raw))
+    personality, trainer = struct.unpack_from("<II", raw, sym.MON_PERSONALITY)
+    struct.pack_into("<H2xI", block, 12 * sym.SUBSTRUCT_ORDERS[personality % 24].index(sym.SUBSTRUCT_GROWTH), species, exp)
+    words = [word ^ personality ^ trainer for word in struct.unpack("<12I", block)]
+    for at, data in ((0x1C, struct.pack("<H", sum(struct.unpack("<24H", block)) & 0xFFFF)), (sym.MON_ENCRYPTED, struct.pack("<12I", *words))):
+        for offset, value in enumerate(data):
+            _poke_u8(env, base + at + offset, value)
+
+
+def _use_the_tm(env):
+    env.load(_milestone_path("brock"))
+    for offset, value in enumerate(TOXIC_TM.to_bytes(2, "little")):
+        _poke_u8(env, env._save_block1() + sym.SB1_BAG_POCKETS["tmhm"][0] + offset, value)
+    # Start, BAG, the key items, TM CASE, OPEN, the TM, USE, the starter
+    for key, waits in (("START", 2), ("DOWN", 1), ("DOWN", 1), ("A", 6), ("RIGHT", 4), ("DOWN", 1), ("A", 2), ("A", 12), ("A", 4), ("A", 6), ("A", 0)):
+        env.step(Press(key))
+        for _ in range(waits):
+            env.step(Press("WAIT"))
+    return "toxic"
+
+
+def _evolve_after_a_battle(env):
+    env.load(_milestone_path("learn_move"))
+    sleep_powder = lambda state: (state["battle"].get("learn_move") or {"new": {}})["new"].get("id") == "sleep powder"
+    skip = lambda system, user: {"why": "", "option": "skip"}
+    _harness_plays(env, skip, until=sleep_powder, limit=80)
+    _harness_plays(env, skip, until=lambda state: "learn_move" not in state["battle"], limit=80)
+    _turn_into(env, METAPOD, METAPOD_LEVEL_15_EXP)
+    _harness_plays(env, skip, until=lambda state: "learn_move" in state["battle"], limit=200)
+    return "sleep powder"
+
+
+def _prompt(state):
+    return state.get("learn_move") or (state.get("battle") or {}).get("learn_move")
+
+
+@pytest.mark.parametrize(("bring_up", "move"), [(_use_the_tm, TOXIC), (_evolve_after_a_battle, SLEEP_POWDER)])
+@pytest.mark.parametrize(("choice", "slot"), [("tackle", 0), ("vine whip", 3), ("skip", None)])
+def test_a_tm_or_an_evolution_asks_the_model_which_move_to_forget(env, bring_up, move, choice, slot):
+    name = bring_up(env)
+    learn = _prompt(env.observe().state)
+    assert learn["new"]["id"] == name
+    moves = [33, 45, 73, 22]
+    assert _party_move_ids(env) == moves
+    events, asked = _harness_plays(env, lambda system, user: {"why": "", "option": choice}, until=lambda state: not _prompt(state), limit=80)
+    for _ in range(80):  # the rest is text: "1, 2, and... Poof!"
+        env.step(Press("B"))
+    if slot is not None:
+        moves[slot] = move
+    assert _party_move_ids(env) == moves and len(asked) == 1
+    assert [(e["new"], e["choice"]) for e in events if e["type"] == "learn_move"] == [(name, choice)]
+
+
+@pytest.mark.parametrize("bring_up", [_use_the_tm, _evolve_after_a_battle])
+def test_its_boxes_and_list_take_a_press_exactly_when_their_options_are_listed(env, tmp_path, bring_up):
+    """DOWN moves a cursor when `options` has a walk to an answer, and at no other time, until the list is up."""
+    bring_up(env)
+    cursors = lambda: [env._read_u8(at) for at in (env._symbols.yes_no_cursor, env._symbols.battle_yes_no_cursor, env._symbols.move_list_cursor)]
+    seen = []
+    for _ in range(60):
+        options = _prompt(env.observe().state)["options"]
+        walk = any(len(option["keys"]) > 1 for option in options)
+        env.save(tmp_path / "branch.state")
+        before = cursors()
+        env.step(Press("DOWN"))
+        moved = cursors() != before
+        env.load(tmp_path / "branch.state")
+        assert moved == walk
+        rows = len({tuple(option["keys"]) for option in options})
+        seen.append(rows)
+        if rows == 5:
+            break
+        env.step(Press("A" if options else "WAIT"))
+    assert seen[-1] == 5 and 2 in seen and 0 in seen, "the yes/no box, a wait, and the list"
+
+
+def test_the_party_menu_and_the_summary_screen_are_not_the_prompt(env):
+    env.load(_milestone_path("brock"))
+    for key, waits in (("START", 2), ("DOWN", 1), ("A", 6), ("A", 2), ("A", 8), ("B", 6), ("B", 6)):
+        env.step(Press(key))
+        for _ in range(waits + 1):
+            assert _prompt(env.observe().state) is None
+            env.step(Press("WAIT"))
+
+
 def test_a_fight_with_no_damaging_move_left_is_won_with_struggle(env):
     """The Metapod the run was stuck on. Its moves are cut to one or two uses, so the fallback comes soon."""
     env.load(_milestone_path("no_attack"))
