@@ -7,11 +7,17 @@ verbatim, so a run log can show exactly what the model saw and said.
 from __future__ import annotations
 
 import base64
+import http.client
+import itertools
 import json
+import os
+import sys
 import time
+import urllib.error
 import urllib.request
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Protocol
 
 
@@ -289,6 +295,130 @@ def _codex_output_tokens(usage: dict[str, Any]) -> int | None:
     if usage.get("output_tokens") is None:
         return None
     return usage["output_tokens"] + (usage.get("reasoning_output_tokens") or 0)
+
+
+_DISALLOWED_REASONING_EFFORTS = frozenset({"none", "minimal"})
+_RETRY_DELAYS = (2, 5, 10, 20, 30)  # seconds between attempts; the last one repeats
+
+
+def _openai_message(message: Message) -> dict[str, Any]:
+    if not message.images:
+        return {"role": message.role, "content": message.content}
+    content: list[dict[str, Any]] = [
+        {
+            "type": "image_url",
+            "image_url": {"url": f"data:image/png;base64,{base64.b64encode(image).decode()}"},
+        }
+        for image in message.images
+    ]
+    content.append({"type": "text", "text": message.content})
+    return {"role": message.role, "content": content}
+
+
+@dataclass
+class HermesProxyChat:
+    """A model reached through `hermes proxy` (OpenAI-compatible /v1/chat/completions).
+
+    The proxy is a credential-attaching forwarder to Nous Portal: request and
+    response bodies pass through verbatim, with no Hermes tools, memory, rules,
+    or system prompt injected. Reads the local bearer token from
+    `HERMES_PROXY_TOKEN` or `~/.hermes/proxy_token`.
+    """
+
+    model_id: str = "google/gemini-4-neon"
+    base_url: str = "http://127.0.0.1:8645/v1"
+    temperature: float = 0.0
+    max_tokens: int = 8192  # thinking counts as output; keep headroom so content is not truncated to empty
+    effort: str = "medium"  # for think=True
+    fast_effort: str = "low"  # for think=False; Gemini 4 Neon rejects "none" and "minimal"
+    timeout_seconds: float = 600.0
+    token_file: str | None = None
+    # Send the same request again for up to this long when the upstream fails for a moment (429, 5xx, a timeout, a
+    # dropped connection), so a network blip is not logged as the model's turn. 0: never. A proxy that refuses the
+    # connection is down, and is never retried. Once this long has passed in vain, later calls try once each until
+    # one gets through. Each failed attempt is printed to stderr.
+    retry_seconds: float = 0.0
+    _gave_up: bool = field(default=False, init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        for name, value in (("effort", self.effort), ("fast_effort", self.fast_effort)):
+            if value in _DISALLOWED_REASONING_EFFORTS:
+                raise ValueError(f"{name}={value!r} is rejected by Gemini 4 Neon; use 'low' or 'medium'")
+
+    def _read_token(self) -> str:
+        env_token = os.environ.get("HERMES_PROXY_TOKEN", "").strip()
+        if env_token:
+            return env_token
+        path = Path(self.token_file).expanduser() if self.token_file else Path.home() / ".hermes" / "proxy_token"
+        if not path.is_file():
+            raise RuntimeError(f"proxy token not found at {path}; start `hermes proxy start` or set HERMES_PROXY_TOKEN")
+        token = path.read_text(encoding="utf-8").strip()
+        if not token:
+            raise RuntimeError(f"proxy token file {path} is empty")
+        return token
+
+    def chat(self, messages: Sequence[Message], *, think: bool, stop: Sequence[str] = ()) -> ModelCall:
+        body: dict[str, Any] = {
+            "model": self.model_id,
+            "messages": [_openai_message(m) for m in messages],
+            "temperature": self.temperature,
+            "max_tokens": self.max_tokens,
+            "reasoning_effort": self.effort if think else self.fast_effort,
+            **({"stop": list(stop)} if stop else {}),
+        }
+        patience = 0.0 if self._gave_up else self.retry_seconds
+        first = time.perf_counter()
+        for delay in itertools.chain(_RETRY_DELAYS, itertools.repeat(_RETRY_DELAYS[-1])):
+            call, passing = self._attempt(body, messages)
+            if not passing or time.perf_counter() - first + delay > patience:
+                self._gave_up = passing
+                return call
+            print(f"{time.strftime('%Y-%m-%dT%H:%M:%S')} proxy call failed, retrying in {delay}s: {call.error}", file=sys.stderr, flush=True)
+            time.sleep(delay)
+        raise AssertionError("unreachable: the delays never run out")
+
+    def _attempt(self, body: dict[str, Any], messages: Sequence[Message]) -> tuple[ModelCall, bool]:
+        """One request: the call, and whether its failure may pass if the request is sent again."""
+        started = time.perf_counter()
+        try:
+            token = self._read_token()
+            request = urllib.request.Request(
+                f"{self.base_url.rstrip('/')}/chat/completions",
+                data=json.dumps(body).encode(),
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {token}",
+                },
+            )
+            with urllib.request.urlopen(request, timeout=self.timeout_seconds) as response:
+                reply = json.load(response)
+            choices = reply.get("choices") or []
+            if not choices:
+                raise RuntimeError("response contained no choices")
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode("utf-8", errors="replace").strip()[:300]
+            msg = f"HTTPError: HTTP {error.code} {error.reason}" + (f": {detail}" if detail else "")
+            return ModelCall(
+                self.model_id, loggable(messages), "", None, None, None,
+                time.perf_counter() - started, error=msg,
+            ), error.code == 429 or error.code >= 500
+        except Exception as error:  # logged, not raised: a failed call is a data point
+            refused = isinstance(getattr(error, "reason", error), ConnectionRefusedError)
+            return ModelCall(
+                self.model_id, loggable(messages), "", None, None, None,
+                time.perf_counter() - started, error=f"{type(error).__name__}: {error}",
+            ), isinstance(error, (OSError, http.client.HTTPException)) and not refused
+        message = choices[0].get("message") or {}
+        usage = reply.get("usage") or {}
+        return ModelCall(
+            model=reply.get("model") or self.model_id,
+            messages=loggable(messages),
+            output=message.get("content") or "",
+            thinking=message.get("reasoning_content") or message.get("reasoning") or None,
+            prompt_tokens=usage.get("prompt_tokens"),
+            completion_tokens=usage.get("completion_tokens"),
+            latency_seconds=time.perf_counter() - started,
+        ), False
 
 
 @dataclass
