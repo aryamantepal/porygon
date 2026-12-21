@@ -136,11 +136,13 @@ class CrystalHarness:
         explain_replan: bool = False,
         max_replans: int = 2,
         handler_cycle_limit: int = 3,
+        planner_think: bool = False,
     ) -> None:
         self.model = model
         self.control = model if isinstance(model, Control) else None  # a no-model control (agents/controls.py) in the model's place
-        if self.control and (plan or explain_replan or summarize_dialogue):
-            raise ValueError("a no-model control cannot summarize dialogue, plan, or explain-and-replan: those are model calls")
+        if self.control and (plan or explain_replan or summarize_dialogue or planner_think):
+            raise ValueError("a no-model control cannot summarize dialogue, plan, explain-and-replan, or think: those are model calls")
+        self.planner_think = planner_think  # every planner call reasons first, not only at the deep_think rung
         self._example_replies = examples.tool_calls_text() if examples else ""
         self.utility_retrieval, self.memory_decay = utility_retrieval, memory_decay
         self.policy = Policy(utility=utility_retrieval, decay=memory_decay, params=memory_params)
@@ -166,7 +168,7 @@ class CrystalHarness:
             "stuck_ladder": self.stuck_ladder,
             "knowledge_graph": True,
             "few_shot": bool(self._example_replies),
-            "thinking": False,
+            "thinking": self.planner_think,
             "utility_retrieval": self.utility_retrieval,
             "memory_decay": self.memory_decay,
             "plan": self.plan,
@@ -586,7 +588,7 @@ class CrystalHarness:
         else:
             call = self.model.chat(
                 [Message("system", system), Message("user", self._planner_input(snapshot, state, rung, turn), images)],
-                think=RUNGS[rung] == "deep_think",
+                think=self.planner_think or RUNGS[rung] == "deep_think",
             )
             turn.calls.append(call)
             reply = first_json_object(call.output)
