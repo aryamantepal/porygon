@@ -17,7 +17,7 @@ from typing import Any
 from agents.controls import CONTROLS, make_control
 from agents.examples import Examples
 from agents.knowledge import DEFAULT_CHARS, DEFAULT_NODES, Knowledge
-from agents.models import ChatModel, ClaudeCodeChat, CodexCliChat, OllamaChat
+from agents.models import ChatModel, ClaudeCodeChat, CodexCliChat, HermesProxyChat, OllamaChat
 from agents.retrieval import MemoryParams
 from environments.protocol import Environment, ObservationMode
 from evaluation.goals import goal_from_dict
@@ -53,6 +53,13 @@ def make_model(spec: dict[str, Any]) -> ChatModel:
     if spec["provider"] == "codex":
         options = {key: spec[key] for key in ("effort", "fast_effort", "timeout_seconds") if key in spec}
         return CodexCliChat(spec["id"], **options)
+    if spec["provider"] == "hermes_proxy":
+        options = {
+            key: spec[key]
+            for key in ("base_url", "temperature", "max_tokens", "effort", "fast_effort", "timeout_seconds", "token_file", "retry_seconds")
+            if key in spec
+        }
+        return HermesProxyChat(spec["id"], **options)
     raise ValueError(f"unknown model provider {spec['provider']!r}")
 
 
