@@ -61,6 +61,9 @@ class Player(Protocol):
     # everything else it learned. A player without it gets `start_trial` instead, and the
     # run log says its per-trial state was wiped.
 
+    # Optional: `stop_reason() -> str`. The runner asks before each decision; a non-empty
+    # answer ends the trial with that reason (a player's own limit, such as a cost cap).
+
     def decide(self, observation: Observation, legal_actions: Sequence[Action]) -> Decision: ...
 
     def end_trial(self, outcome: TrialOutcome) -> Review: ...
