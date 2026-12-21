@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import struct
 from pathlib import Path
 
 import pytest
@@ -875,3 +876,214 @@ def test_a_fight_with_no_damaging_move_left_is_won_with_struggle(env):
     choices = [e["choice"] for e in events if e["type"] == "battle"]
     assert choices[:2] == ["growl", "sleep powder"] and set(choices[2:]) == {"struggle"}
     assert env.observe().state["map"] == "3.21"  # won where it stood, not sent back to a healing center
+
+
+# Switching. Every save has a party of one, so these write more members into memory before the battle starts.
+
+
+def _add_member(env, slot, species, moves, hp, max_hp=30, *, layout=None):
+    """A copy of the starter in `slot` as another Pokémon: its own personality, species, moves and HP, encrypted as the game stores it.
+
+    `layout` (personality % 24) is the order its data is stored in.
+    """
+    from environments.pokemon_firered.ram_state import decrypt_pokemon_block
+
+    party = env._symbols.player_party
+    raw = bytearray(env._emulator.read(party, sym.MON_SIZE))
+    personality, trainer = struct.unpack_from("<II", raw, sym.MON_PERSONALITY)
+    block, order = decrypt_pokemon_block(bytes(raw)), sym.SUBSTRUCT_ORDERS[personality % 24]
+    parts = [bytearray(block[12 * order.index(kind) : 12 * order.index(kind) + 12]) for kind in range(4)]
+    struct.pack_into("<H", parts[sym.SUBSTRUCT_GROWTH], sym.GROWTH_SPECIES, species)
+    struct.pack_into("<4H4B", parts[sym.SUBSTRUCT_ATTACKS], 0, *(moves + [0] * 4)[:4], *([20] * len(moves) + [0] * 4)[:4])
+    personality += slot if layout is None else 24 + layout - personality % 24
+    block = b"".join(bytes(parts[kind]) for kind in sym.SUBSTRUCT_ORDERS[personality % 24])
+    struct.pack_into("<I", raw, sym.MON_PERSONALITY, personality)
+    struct.pack_into("<H", raw, 0x1C, sum(struct.unpack("<24H", block)) & 0xFFFF)  # the checksum; a wrong one makes it a Bad Egg
+    for word, value in enumerate(struct.unpack("<12I", block)):
+        struct.pack_into("<I", raw, sym.MON_ENCRYPTED + 4 * word, value ^ personality ^ trainer)
+    struct.pack_into("<HH", raw, sym.MON_HP, hp, max_hp)
+    _poke(env, party + slot * sym.MON_SIZE, bytes(raw))
+    _poke_u8(env, env._symbols.player_party_count, slot + 1)
+
+
+def _poke(env, address, data):
+    for offset, value in enumerate(data):
+        _poke_u8(env, address + offset, value)
+
+
+def _battler_hp(env, battler, hp):
+    _poke(env, env._symbols.battle_mons + battler * sym.BATTLER_SIZE + sym.BM_HP, struct.pack("<H", hp))
+
+
+PIDGEY, RATTATA, MEOWTH = (16, [33, 16]), (19, [33]), (52, [10, 45])  # species, moves
+
+
+def _leader_fight(env):
+    """The first gym leader's battle at its first menu: the starter out, then Pidgey, a fainted Rattata, Meowth, a second Pidgey."""
+    env.load(_milestone_path("gym_leader"))
+    for slot, ((species, moves), hp) in enumerate([(PIDGEY, 30), (RATTATA, 0), (MEOWTH, 30), (PIDGEY, 25)], start=1):
+        _add_member(env, slot, species, moves, hp)
+    for _ in range(80):
+        if (env.observe().state.get("battle") or {}).get("menu") == "action":
+            return
+        env.step(Press("A"))
+    raise AssertionError("no battle menu")
+
+
+def _out(env):
+    return env.observe().state["battle"]["active"]["name"]
+
+
+def _at_menu(name):
+    return lambda state: state["context"] == "battle" and state["battle"].get("menu") == "action" and state["battle"]["active"]["name"] == name
+
+
+def _choices(events):
+    return [e["choice"] for e in events if e["type"] == "battle"]
+
+
+def test_the_model_switches_to_the_member_it_names_whatever_order_the_screen_shows(env):
+    _leader_fight(env)
+    _battler_hp(env, 1, 200)  # the opponent outlasts the test
+    for name, choice in [("PIDGEY", "switch to pidgey"), ("MEOWTH", "switch to meowth"), ("BULBASAUR", "switch to bulbasaur"), ("PIDGEY", "switch to pidgey 2"), ("MEOWTH", "switch to meowth")]:
+        offered = [o["id"] for o in env.observe().state["battle"]["options"] if o["kind"] == "switch"]
+        assert choice in offered and not any("rattata" in option for option in offered), "a fainted member is not offered"
+        events, asked = _harness_plays(env, lambda system, user: {"why": "", "option": choice}, until=_at_menu(name), limit=80)
+        assert _choices(events) == [choice] and len(asked) == 1
+        slot = env._read_u16(env._symbols.battler_party_indexes)
+        assert slot == {"switch to pidgey": 1, "switch to meowth": 3, "switch to bulbasaur": 0, "switch to pidgey 2": 4}[choice]
+
+
+@pytest.mark.parametrize("layout", range(24))
+def test_a_members_moves_are_read_as_the_game_reads_them_in_every_data_layout(env, layout):
+    env.load(_milestone_path("gym_leader"))
+    _add_member(env, 1, *PIDGEY, 30, layout=layout)
+    for _ in range(80):
+        if (env.observe().state.get("battle") or {}).get("menu") == "action":
+            break
+        env.step(Press("A"))
+    option = next(o for o in env.observe().state["battle"]["options"] if o["kind"] == "switch")
+    assert option["name"] == "PIDGEY" and [m["id"] for m in option["moves"]] == ["tackle", "gust"]
+    _harness_plays(env, lambda system, user: {"why": "", "option": "switch to pidgey"}, until=lambda state: state["battle"]["active"]["name"] == "PIDGEY", limit=40)
+    assert [m["id"] for m in env.observe().state["battle"]["moves"]] == ["tackle", "gust"]
+
+
+def test_after_a_faint_in_a_trainer_battle_the_model_says_who_goes_in(env):
+    """Blind confirms pick the fainted one for ever here: "has no energy left to battle!"."""
+    _leader_fight(env)
+    _battler_hp(env, 1, 200)
+
+    def answer(system, user):
+        return {"why": "", "option": "tackle" if "'id': 'bag'" in user else "switch to meowth"}
+
+    _battler_hp(env, 0, 1)
+    events, asked = _harness_plays(env, answer, until=_at_menu("MEOWTH"), limit=300)
+    last = [e for e in events if e["type"] == "battle"][-1]
+    assert last["choice"] == "switch to meowth" and last["allowed"] == ["switch to pidgey", "switch to meowth", "switch to pidgey 2"]
+    assert not [e for e in events if e["type"] == "handler_cycle"]
+
+
+@pytest.mark.parametrize(("choice", "out"), [("stay", "BULBASAUR"), ("switch to meowth", "MEOWTH")])
+def test_the_model_answers_whether_to_change_before_the_trainers_next_one(env, choice, out):
+    _leader_fight(env)
+    _battler_hp(env, 1, 1)
+    asked_to_change = []
+
+    def answer(system, user):
+        if "'stay'" in user:
+            asked_to_change.append(user)
+            return {"why": "", "option": choice}
+        return {"why": "", "option": "tackle"}
+
+    until = lambda state: bool(asked_to_change) and _at_menu(out)(state)
+    events, _ = _harness_plays(env, answer, until=until, limit=300)
+    assert len(asked_to_change) == 1 and "is about to use ONIX" in asked_to_change[0] and "effectiveness" not in asked_to_change[0]
+    assert env.observe().state["battle"]["opponent"]["name"] == "ONIX" and choice in _choices(events)
+
+
+@pytest.mark.parametrize("choice", ["switch to pidgey", "run"])
+def test_after_a_faint_in_a_wild_battle_the_model_sends_another_or_runs(env, choice):
+    env.load(_milestone_path("forest"))
+    _add_member(env, 1, *PIDGEY, 30)
+    for key in FOREST_TO_WILD_BATTLE:
+        env.step(Press(key))
+    asked_next = []
+
+    def answer(system, user):
+        if "Use next" in user:
+            asked_next.append(user)
+            return {"why": "", "option": choice}
+        return {"why": "", "option": "growl"}
+
+    def until(state):
+        if state["context"] == "battle" and not asked_next and state["battle"]["active"]["hp"]:
+            _battler_hp(env, 0, 1)
+        if choice == "run":
+            return bool(asked_next) and state["context"] == "overworld"
+        return bool(asked_next) and _at_menu("PIDGEY")(state)
+
+    _harness_plays(env, answer, until=until, limit=400)
+    assert len(asked_next) == 1
+    assert env.observe().state["map"] == "1.0"  # still in the forest, not sent back to a healing center
+
+
+HELD = {  # what is written over our battler (0) or the opponent (1), and what the party screen is then opened for
+    "nothing": ([], sym.PARTY_CHOOSE),
+    "wrapped": ([(0, sym.BM_STATUS2, "<I", 0x2000)], sym.PARTY_CANT_SWITCH),
+    "mean look": ([(0, sym.BM_STATUS2, "<I", 0x04000000)], sym.PARTY_CANT_SWITCH),
+    "shadow tag": ([(1, sym.BM_ABILITY, "<B", 23)], sym.PARTY_ABILITY_HOLDS),
+    "arena trap": ([(1, sym.BM_ABILITY, "<B", 71)], sym.PARTY_ABILITY_HOLDS),
+    "arena trap, we fly": ([(1, sym.BM_ABILITY, "<B", 71), (0, sym.BM_TYPE2, "<B", 2)], sym.PARTY_CHOOSE),
+    "arena trap, we levitate": ([(1, sym.BM_ABILITY, "<B", 71), (0, sym.BM_ABILITY, "<B", 26)], sym.PARTY_CHOOSE),
+    "magnet pull": ([(1, sym.BM_ABILITY, "<B", 42)], sym.PARTY_CHOOSE),
+    "magnet pull, we are steel": ([(1, sym.BM_ABILITY, "<B", 42), (0, sym.BM_TYPE2, "<B", 8)], sym.PARTY_ABILITY_HOLDS),
+}
+
+
+def test_a_switch_is_offered_exactly_when_the_game_allows_one(env, tmp_path):
+    _leader_fight(env)
+    env.save(tmp_path / "menu.state")
+    for what, (writes, opened_for) in HELD.items():
+        env.load(tmp_path / "menu.state")
+        for battler, offset, form, value in writes:
+            _poke(env, env._symbols.battle_mons + battler * sym.BATTLER_SIZE + offset, struct.pack(form, value))
+        offered = any(o["kind"] == "switch" for o in env.observe().state["battle"]["options"])
+        for key in ("DOWN", "A", "WAIT", "WAIT", "WAIT", "WAIT"):
+            env.step(Press(key))
+        battle = env.observe().state["battle"]
+        assert battle["menu"] == "party" and env._read_u8(env._symbols.party_menu_action) == opened_for, what
+        assert offered == (opened_for == sym.PARTY_CHOOSE) == any(o["kind"] == "switch" for o in battle["options"]), what
+        assert battle["options"][0]["id"] == "stay", what
+
+
+def test_the_party_screen_lists_its_options_exactly_while_it_takes_a_press(env, tmp_path):
+    _leader_fight(env)
+    for key in ("DOWN", "A"):
+        env.step(Press(key))
+    listed = 0
+    for _ in range(8):
+        battle = env.observe().state["battle"]
+        env.save(tmp_path / "branch.state")
+        before = env._read_u8(env._symbols.party_menu_slot)
+        env.step(Press("DOWN"))
+        moved = env._read_u8(env._symbols.party_menu_slot) != before
+        env.load(tmp_path / "branch.state")
+        assert bool(battle["options"]) == battle["input_ready"] == moved
+        listed += moved
+        env.step(Press("WAIT"))
+    assert 0 < listed < 8
+
+
+@pytest.mark.parametrize("presses", [["DOWN"] * row for row in range(6)] + [["UP"]])
+def test_the_keys_reach_a_member_from_any_row_of_the_party_screen(env, presses):
+    """Rows 0 to 4 are the party and the next is CANCEL, which UP from the first row wraps to."""
+    _leader_fight(env)
+    for key in ["DOWN", "A"] + ["WAIT"] * 4 + presses:
+        env.step(Press(key))
+    option = next(o for o in env.observe().state["battle"]["options"] if o["id"] == "switch to meowth")
+    for key in option["keys"]:
+        env.step(Press(key))
+    battle = env.observe().state["battle"]
+    assert battle["menu"] == "party member" and env._read_u8(env._symbols.party_menu_slot) == 3
+    keys = {o["id"]: o["keys"] for o in battle["options"]}
+    assert keys["switch to meowth"] == ["A"] and keys["switch to pidgey"] == keys["stay"] == ["B"]

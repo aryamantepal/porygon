@@ -27,6 +27,8 @@ Step = Generator[Press, Observation, str]
 DELTAS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
 MAX_TOOL_PRESSES = 150
 MAX_PRESS_TIMES = 20
+MAX_SWITCH_PRESSES = 40  # the longest switch measured on FireRed, to the fifth member, took 16 with the waits at its end
+MAX_SWITCH_WAITS = 6  # this many presses in a row with nothing to choose: the switch is under way
 MAX_LEARN_MOVE_PRESSES = 60  # the longest answer measured on FireRed took 15
 MAX_DIALOGUE_PRESSES = 20  # cancel presses to close one dialogue a walk bumped into
 MAX_DIALOGUES_CLOSED = 3  # dialogues one walk may close before it counts as interrupted
@@ -225,6 +227,25 @@ def learn_move_prompt(state: Mapping[str, Any] | None) -> Mapping[str, Any] | No
     """The "forget a move for a new one?" prompt, in a battle or out of one; None when it is not up."""
     state = state or {}
     return state.get("learn_move") or (state.get("battle") or {}).get("learn_move")
+
+
+def switch_member(battle: Mapping[str, Any], choice: str, keys: Mapping[str, str]) -> Step:
+    """Choose a "switch" option and follow it across the screens it takes, where it keeps its id.
+
+    One press at a time, from the keys the snapshot gives for `choice` on the screen that is open, and a wait while
+    none takes input. It ends once no more screens come up.
+    """
+    waits = 0
+    for _ in range(MAX_SWITCH_PRESSES):
+        options = battle.get("options") or []
+        option = next((o for o in options if o["id"] == choice), None)
+        if option is None and options:
+            raise ToolError(f"{choice!r} is no longer one of the options")
+        waits = 0 if option else waits + 1
+        if waits > MAX_SWITCH_WAITS:
+            return f"chose {choice}"
+        battle = (yield Press(option["keys"][0] if option else keys.get("wait", keys["cancel"]))).state.get("battle") or {}
+    raise ToolError(f"still choosing {choice} after {MAX_SWITCH_PRESSES} presses")
 
 
 def answer_learn_move(state: Mapping[str, Any], choice: str, keys: Mapping[str, str]) -> Step:
