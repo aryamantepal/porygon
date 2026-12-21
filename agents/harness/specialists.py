@@ -6,9 +6,10 @@ When the game is not on the overworld, code handles it before a model is asked:
     dialogue  press confirm (no model call; the text is returned so a caller can show it)
     battle    code removes options that break the battle rules, the model picks
               among the rest with the harness battle prompt, and code presses
-              the keys (the adapter's own `keys` for an option when it gave them).
-              A prompt to forget a move for a new one is the model's to answer too:
-              confirming it blindly forgets the first move on the list
+              the keys (the adapter's own `keys` for an option when it gave them)
+    learn_move  the game asks to forget a move for a new one, in a battle or a menu:
+              the model's to answer, since confirming it blindly forgets the first
+              move on the list
 
 Each handler returns a `Handled`: a `ToolRun` that yields the presses, plus the
 events and model calls the handling cost. Every press is still a counted
@@ -51,10 +52,12 @@ class Specialists:
         self._busy_streak = 0
 
     def route(self, state: Mapping[str, Any] | None, keys: Mapping[str, str], battle_goal: str = "defeat") -> Handled | None:
-        """The specialist for the current context, or None when the agent should decide (overworld, menu)."""
+        """The specialist for the current context, or None when the agent should decide (overworld, any other menu)."""
         context = (state or {}).get("context", "overworld")
         if context != "busy":
             self.reset_busy()
+        if tools.learn_move_prompt(state):
+            return self.learn_move(state, keys)
         if context == "battle" and state.get("battle"):
             return self.battle(state, keys, battle_goal)
         if context == "dialogue":
@@ -87,8 +90,6 @@ class Specialists:
         battle = state["battle"]
         events: list[dict[str, Any]] = []
         calls: list[ModelCall] = []
-        if battle.get("learn_move"):
-            return self.learn_move(state, keys, goal_text)
         if not battle.get("options"):
             # messages or animations: nothing to choose, so move them along
             run = tools.ToolRun("battle", "press", {"key": keys["confirm"]}, tools.press(keys["confirm"], 1), state)
@@ -134,11 +135,12 @@ class Specialists:
 
     def learn_move(self, state: Mapping[str, Any], keys: Mapping[str, str], goal_text: str = "") -> Handled:
         """Ask which move to forget for a new one, or whether to skip it. An unusable answer skips it, so no move is lost by mistake."""
-        learn = state["battle"]["learn_move"]
+        learn = tools.learn_move_prompt(state)
+        handler = "battle" if state.get("context") == "battle" else "menu"
         options = learn["options"]
         if not options:
             key = keys.get("wait", keys["cancel"])
-            return Handled(tools.ToolRun("battle", "press", {"key": key}, tools.press(key, 1), state))
+            return Handled(tools.ToolRun(handler, "press", {"key": key}, tools.press(key, 1), state))
         ids = [option["id"] for option in options]
         calls: list[ModelCall] = []
         if self.control:
@@ -152,5 +154,5 @@ class Specialists:
             else:
                 choice, why = "skip", "reply did not name a listed move; kept the known moves"
         event = {"type": "learn_move", "new": learn.get("new", {}).get("id"), "allowed": ids, "choice": choice, "why": why}
-        run = tools.ToolRun("battle", "learn_move", {"option": choice}, tools.answer_learn_move(state, choice, keys), state)
+        run = tools.ToolRun(handler, "learn_move", {"option": choice}, tools.answer_learn_move(state, choice, keys), state)
         return Handled(run, [event], calls, note=f"Learning {event['new']}: chose {choice} ({why})")
