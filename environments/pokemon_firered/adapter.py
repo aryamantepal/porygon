@@ -23,7 +23,7 @@ WAIT = "WAIT"  # no button: let the game run for one tap's worth of frames
 # Which snapshot the adapter produces. Bump it with every change to what `observe()` reports,
 # what `get_progress()` returns, or what a step does, and record it with each run, so results
 # from before and after can be told apart.
-ADAPTER_VERSION = 16  # 14 was the learn-move prompt outside a battle alone, 15 switching alone
+ADAPTER_VERSION = 17  # 16 was the bag counts alone, on 13; 14 and 15 are the learn-move prompt and switching
 
 
 @dataclass(frozen=True)
@@ -159,7 +159,7 @@ class FireRedEnv:
 
     def _inventory(self) -> dict[str, Any]:
         """The bag's pockets from SaveBlock1: each a list of {"id", "name", "count"}."""
-        return BattleDecoder(self._emulator.read, self._symbols).inventory(self._save_block1())
+        return BattleDecoder(self._emulator.read, self._symbols).inventory(self._save_block1(), self._read_u32(self._symbols.save_block2_ptr))
 
     def _roles(self) -> dict[str, Any]:
         """Role-snapshot fields (environments/roles.py): what a harness can plan and walk with.

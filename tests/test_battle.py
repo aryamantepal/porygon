@@ -25,7 +25,7 @@ from environments.pokemon_firered.battle_state import (
 )
 from environments.pokemon_firered.text import decode
 from environments.protocol import ObservationMode
-from tests.fake_gba import FakeGBA, SAVE_BLOCK1
+from tests.fake_gba import BAG_KEY, FakeGBA, SAVE_BLOCK1
 
 # Gen III constants used to lay out fake RAM: species, types, moves, items.
 SQUIRTLE, CHARMANDER, BULBASAUR = 7, 4, 1
@@ -175,11 +175,12 @@ def test_decoder_reports_dual_types_and_annotates_moves_against_the_opponent(mem
 
 
 def test_decoder_reads_the_bag_pockets(memory, symbols):
-    block = 0x02025000
-    memory.poke(block + 0x0310, struct.pack("<HH", POTION, 3))  # items pocket, slot 0
-    memory.poke(block + 0x0310 + 4, struct.pack("<HH", 0, 0))  # empty slot: skipped
-    memory.poke(block + 0x0430, struct.pack("<HH", POKE_BALL, 5))  # poke_balls pocket, slot 0
-    pockets = BattleDecoder(memory.read, symbols).inventory(block)
+    block, block2, key = 0x02025000, 0x02024000, 0x59EB915E
+    memory.poke(block2 + sym.SB2_ENCRYPTION_KEY, struct.pack("<I", key))
+    memory.poke(block + 0x0310, struct.pack("<HH", POTION, 3 ^ 0x915E))  # items pocket, slot 0
+    memory.poke(block + 0x0310 + 4, struct.pack("<HH", 0, 0x915E))  # empty slot: skipped
+    memory.poke(block + 0x0430, struct.pack("<HH", POKE_BALL, 5 ^ 0x915E))  # poke_balls pocket, slot 0
+    pockets = BattleDecoder(memory.read, symbols).inventory(block, block2)
     assert pockets["items"] == [{"id": POTION, "name": "potion", "role": "heal_hp", "strength": 20, "count": 3}]
     assert pockets["poke_balls"] == [{"id": POKE_BALL, "name": "poke_ball", "role": "catch", "strength": 9, "count": 5}]
     assert pockets["key_items"] == [] and pockets["berries"] == []
@@ -227,8 +228,8 @@ def make_battle_env(tmp_path: Path, *, trainer: bool = False) -> tuple:
     fake.poke(SYMBOLS.action_cursor, bytes([0]))
     fake.poke(SYMBOLS.move_cursor, bytes([0]))
     # the bag: a potion and a Poké Ball
-    fake.poke(SAVE_BLOCK1 + 0x0310, struct.pack("<HH", POTION, 2))
-    fake.poke(SAVE_BLOCK1 + 0x0430, struct.pack("<HH", POKE_BALL, 5))
+    fake.poke(SAVE_BLOCK1 + 0x0310, struct.pack("<HH", POTION, 2 ^ BAG_KEY & 0xFFFF))
+    fake.poke(SAVE_BLOCK1 + 0x0430, struct.pack("<HH", POKE_BALL, 5 ^ BAG_KEY & 0xFFFF))
 
     state = tmp_path / "saves" / "battle.state"
     config = FireRedConfig(rom_path=Path("unused.gba"), initial_state=state, mode=ObservationMode.STRUCTURED)

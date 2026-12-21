@@ -310,7 +310,7 @@ def brock_case():
 
 CASES = [
     pytest.param(fake_env, fake_case, [19, 15, 9], id="fake"),
-    pytest.param(brock_env, brock_case, [29, 66, 34], id="rom", marks=needs_rom),
+    pytest.param(brock_env, brock_case, [50, 40, 30], id="rom", marks=needs_rom),
 ]
 
 
