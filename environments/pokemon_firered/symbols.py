@@ -92,7 +92,16 @@ FLAG_SYS_POKEDEX_GET = 0x829  # set when Oak takes the parcel and hands over the
 # from pret/pokefirered include/constants/flags.h:1374-1375 (SYS_FLAGS 0x800 + 0x28, + 0x29). The Pokédex flag is
 # set in PalletTown_ProfessorOaksLab_EventScript_ReceiveDexScene (data/maps/PalletTown_ProfessorOaksLab/scripts.inc:656),
 # the same script that takes the parcel at line 606, so it marks the parcel delivered (pret master ce6406d).
-SNAPSHOT_EVENTS = {"got_starter": FLAG_SYS_POKEMON_GET, "parcel_delivered": FLAG_SYS_POKEDEX_GET}
+# The other two were read from the ROM's own scripts, each setting its flag right after it hands the item over:
+# Bill's in his cottage (map 30.0), and the captain's in his office on the S.S. Anne (map 1.11).
+FLAG_GOT_SS_TICKET = 0x234
+FLAG_GOT_HM01 = 0x237
+SNAPSHOT_EVENTS = {
+    "got_starter": FLAG_SYS_POKEMON_GET,
+    "parcel_delivered": FLAG_SYS_POKEDEX_GET,
+    "got_ss_ticket": FLAG_GOT_SS_TICKET,
+    "got_hm_cut": FLAG_GOT_HM01,
+}
 
 # struct Pokemon is 100 bytes; these fields sit outside the encrypted part.
 PARTY_SIZE = 6

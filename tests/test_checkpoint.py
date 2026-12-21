@@ -305,20 +305,41 @@ def fake_case():
 def brock_case():
     from experiments.ram_milestones import FIRERED_MILESTONES
 
-    return {"goal": chain_of(Goal("outside", "Leave the gym.", {"map": [3, 2]}), Goal("badges", "Win a second badge.", {"badge_count": 2})), "milestones": FIRERED_MILESTONES, "steps": 150}
+    return {"goal": chain_of(Goal("outside", "Leave the gym.", {"map": [3, 2]}), Goal("badges", "Win a second badge.", {"badge_count": 2})), "milestones": FIRERED_MILESTONES, "steps": 250}
 
 
 CASES = [
-    pytest.param(fake_env, fake_case, [19, 15, 9], id="fake"),
-    pytest.param(brock_env, brock_case, [50, 40, 30], id="rom", marks=needs_rom),
+    pytest.param(fake_env, fake_case, id="fake"),
+    pytest.param(brock_env, brock_case, id="rom", marks=needs_rom),
 ]
 
 
-@pytest.mark.parametrize(("make_env", "case", "kills"), CASES)
-def test_a_killed_crystal_trial_resumed_in_new_processes_plays_the_course_of_one_never_cut(tmp_path, make_env, case, kills):
+def kill_points(saved: list[int], records: list[dict], cuts: int = 3) -> list[int]:
+    """The press each process dies on, read from the uncut run: after a checkpoint of its own (the first after a level was met), on a later
+    press of a multi-press tool. Read rather than fixed, because any change to the snapshot changes the scripted model's course."""
+    press_of = {r["step"]: r["decision"]["trace"]["press"] for r in records if r["kind"] == "decision" and not r.get("invalid")}
+    met = min(r["step"] for r in records if r["kind"] == "level" and r["event"] == "met")
+    kills, begun = [], 0
+    for _ in range(cuts):
+        after = next((c for c in saved if c > begun and (kills or c >= met)), None)
+        die = next((s for s in sorted(press_of) if after is not None and s > after and press_of[s] >= 2), None)
+        if die is None:
+            break
+        kills.append(die - begun)
+        begun = max(c for c in saved if c < die)
+    return kills
+
+
+@pytest.mark.parametrize(("make_env", "case"), CASES)
+def test_a_killed_crystal_trial_resumed_in_new_processes_plays_the_course_of_one_never_cut(tmp_path, monkeypatch, make_env, case):
     case = case()
     plain = crystal(tmp_path / "plain", make_env(tmp_path), Everything(), checkpoint=False, **case)
+    saved, original = [], checkpoints.save
+    monkeypatch.setattr(checkpoints, "save", lambda trial_dir, env, state: (saved.append(state["result"]["steps"]), original(trial_dir, env, state))[1])
     whole = crystal(tmp_path / "whole", make_env(tmp_path), Everything(), **case)
+    monkeypatch.undo()
+    kills = kill_points(saved, log(tmp_path / "whole"))
+    assert len(kills) >= 2, f"the uncut run leaves room for only {len(kills)} cuts"
     assert course(tmp_path / "plain") == course(tmp_path / "whole"), "taking checkpoints does not change the play"
     # each process dies on its nth press, so a cut falls inside a tool, and the next one inside the next
     for index, die in enumerate(kills):

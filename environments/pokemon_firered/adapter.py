@@ -23,7 +23,7 @@ WAIT = "WAIT"  # no button: let the game run for one tap's worth of frames
 # Which snapshot the adapter produces. Bump it with every change to what `observe()` reports,
 # what `get_progress()` returns, or what a step does, and record it with each run, so results
 # from before and after can be told apart.
-ADAPTER_VERSION = 17  # 16 was the bag counts alone, on 13; 14 and 15 are the learn-move prompt and switching
+ADAPTER_VERSION = 18  # 17 was the ticket and Cut flags alone; 14 to 17 on main are the learn-move prompt, switching and the bag counts
 
 
 @dataclass(frozen=True)

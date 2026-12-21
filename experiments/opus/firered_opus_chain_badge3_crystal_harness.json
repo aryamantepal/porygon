@@ -1,0 +1,70 @@
+{
+  "environment": {
+    "name": "firered",
+    "rom": "roms/firered.gba",
+    "state": "saves/misty.state",
+    "mode": "structured",
+    "door_kinds": true
+  },
+  "agent": {
+    "name": "crystal_harness",
+    "summarize_dialogue": true,
+    "stuck_ladder": true,
+    "backbone": "experiments/knowledge/firered_claude_mapped.json"
+  },
+  "model": {
+    "provider": "claude_code",
+    "id": "opus",
+    "effort": "medium",
+    "fast_effort": "low"
+  },
+  "goal": {
+    "task_id": "firered-third-badge-chain",
+    "chain": [
+      {
+        "task_id": "firered-ship-ticket",
+        "text": "Take the bridge north out of town and follow the road to the cottage at its end. Help the man there and get his ticket for the ship.",
+        "success": {
+          "events": {
+            "got_ss_ticket": true
+          }
+        },
+        "note": "Routes 24 and 25 (maps 3.43 and 3.44) and Bill's cottage (map 30.0), read from the connections and warps in the ROM. Flag 0x234, in get_progress() since adapter 17: Bill's script in the ROM sets it right after it gives the S.S. Ticket. Reaching the cottage is not enough to meet this level."
+      },
+      {
+        "task_id": "firered-ship-captain",
+        "text": "Go south to the harbor town, board the ship there with the ticket, and get the captain to teach you how to clear small trees.",
+        "success": {
+          "events": {
+            "got_hm_cut": true
+          }
+        },
+        "note": "The S.S. Anne (maps 1.4 to 1.29), boarded from Vermilion (map 3.5). Flag 0x237, in get_progress() since adapter 17: the captain's script (map 1.11) sets it right after it gives HM01, Cut."
+      },
+      {
+        "task_id": "firered-third-badge",
+        "text": "Go back to the harbor town, teach one of your Pokémon to clear small trees, clear the one in front of the gym, and win the badge from the gym's leader.",
+        "success": {
+          "badges": [
+            true,
+            true,
+            true,
+            false,
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        "note": "milestones.py's surge, as badges from get_progress(); the first two are true on saves/misty.state. The tree at (19, 24) on map 3.5 closes the gym off until it is cut, so a player has to teach Cut from the bag first. No level has a step budget of its own: no play run has gone past the second badge, so there is no pace to take one from. They share the trial's."
+      }
+    ]
+  },
+  "budgets": {
+    "max_steps": 15000,
+    "max_decisions": 30000,
+    "max_model_calls": 4000,
+    "max_error_streak": 5
+  },
+  "trials": 1
+}

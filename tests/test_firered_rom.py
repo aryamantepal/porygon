@@ -174,7 +174,7 @@ def test_progress_counts_the_party(env):
 
 
 # States saved at milestones of a replayed trajectory (experiments/saves.md); gitignored like every state
-MILESTONES = ("starter", "rival_beaten", "second_town", "parcel_delivered", "forest", "third_town", "gym_leader", "brock")
+MILESTONES = ("starter", "rival_beaten", "second_town", "parcel_delivered", "forest", "third_town", "gym_leader", "brock", "misty")
 
 
 @pytest.mark.parametrize("name", MILESTONES)
@@ -664,7 +664,7 @@ def test_events_read_the_parcel_errand_from_the_game():
     expected = {"starter": False, "rival_beaten": False, "second_town": False, "parcel_delivered": True, "forest": True}
     for name, delivered in expected.items():
         env.load(_milestone_path(name))
-        assert env.observe().state["events"] == {"got_starter": True, "parcel_delivered": delivered}, name
+        assert env.observe().state["events"] == {"got_starter": True, "parcel_delivered": delivered, "got_ss_ticket": False, "got_hm_cut": False}, name
 
 
 def test_the_parcel_milestone_holds_from_the_delivery_on():
@@ -678,6 +678,28 @@ def test_the_parcel_milestone_holds_from_the_delivery_on():
     for name, delivered in expected.items():
         env.load(_milestone_path(name))
         assert parcel.is_met(env.get_progress()) is delivered, name
+
+
+def test_the_third_badge_chain_starts_unmet_and_follows_the_games_flags(env):
+    from evaluation.goals import goal_from_dict
+
+    env.load(_milestone_path("misty"))
+    levels = goal_from_dict(json.loads(Path("experiments/opus/firered_opus_chain_badge3_crystal_harness.json").read_text())["goal"]).levels
+    assert env.ram_state()["badges"] == 0b11 and env.get_progress()["badges"][1] is True
+    flags = env._save_block1() + sym.SB1_FLAGS
+    for level, flag in zip(levels, (sym.FLAG_GOT_SS_TICKET, sym.FLAG_GOT_HM01, sym.FLAG_BADGE01_GET + 2), strict=True):
+        assert not level.goal.is_met(env.get_progress()), level.goal.task_id
+        address = flags + flag // 8
+        _poke_u8(env, address, env._read_u8(address) | 1 << flag % 8)
+        assert level.goal.is_met(env.get_progress()), level.goal.task_id
+
+
+@pytest.mark.parametrize(("item", "flag"), [(265, sym.FLAG_GOT_SS_TICKET), (339, sym.FLAG_GOT_HM01)])
+def test_the_script_that_gives_the_item_sets_the_flag_the_level_reads(env, item, flag):
+    """In the ROM's event scripts: `setorcopyvar VAR_0x8000, item` (a giveitem's first command), then `setflag flag`."""
+    scripts = env._emulator.read(0x08160000, 0x20000)
+    gives = scripts.index(b"\x1a\x00\x80" + item.to_bytes(2, "little"))
+    assert b"\x29" + flag.to_bytes(2, "little") in scripts[gives:gives + 32]
 
 
 def _open_the_word_editor(env):

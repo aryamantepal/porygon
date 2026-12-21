@@ -52,6 +52,22 @@ python -m experiments.play experiments/firered_7b_chain2_crystal_harness_doorkin
 
 All 9,794 steps had the trajectory's `get_progress()`. Loaded, the state's `get_progress()` has `badges` `[true, false, false, false, false, false, false, false]`, `badge_count` 1 and `party_count` 1. The party is the starter alone, at level 14 with 34 of 39 HP.
 
+## After the second badge
+
+`saves/misty.state` is the second gym (map 7.5, (8, 7), facing UP, `context: overworld`), the first free step after the leader's talk. It starts `experiments/opus/firered_opus_chain_badge3_crystal_harness.json`.
+
+It comes from trial 0 of the second-badge rerun (`opus-chain-badge2-fixes-20261216`), which ended on the badge at step 6369 with the leader still talking. Replay that trial, then press `A` 42 times, through the talk and the TM she gives:
+
+```
+python -m experiments.replay_check runs/opus-chain-badge2-fixes-20261216/trials/000/steps.jsonl --save-at 6369=saves/misty.state
+python -m experiments.play experiments/opus/firered_opus_chain_badge3_crystal_harness.json misty $(printf 'A %.0s' {1..42})
+cp runs/claude-play/misty/state.state saves/misty.state
+```
+
+All 6,369 steps had the trial's `get_progress()`. Loaded, the state's `get_progress()` has `badges` `[true, true, false, false, false, false, false, false]`, `badge_count` 2, `party_count` 1, and false for both events adapter 17 adds. The party is one Ivysaur, level 22 with 49 of 63 HP, that knows Tackle, Sleep Powder, Leech Seed and Razor Leaf.
+
+Adapter 17 adds `got_ss_ticket` and `got_hm_cut` to `events`, in the snapshot and in `get_progress()`. They are the game's flags 0x234 and 0x237, which the third-badge chain's first two levels read. What a press does is unchanged.
+
 ## The mart clerk
 
 `saves/mart_clerk.state` is the second town's mart (map 5.3, (2, 5), facing UP), one `A` from the clerk's "May I help you?". It comes from step 2027 of trial 0 of the first-badge Opus run (`opus-chain3-crystal_harness`, the run with the shop loop), the step before that trial first talked to the clerk:
