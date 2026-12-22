@@ -52,7 +52,7 @@ class FakeGBA:
         self._write(TILESET + sym.TILESET_ATTRIBUTES, struct.pack("<I", ATTRIBUTES))
         self._write(ATTRIBUTES, struct.pack("<I", 0x60))  # metatile 0, which every cell holds, is a non-animated door
         # collision: the top-left tile of the map is a wall
-        width, height = MAP_W + 2 * sym.MAP_OFFSET, MAP_H + 2 * sym.MAP_OFFSET
+        width, height = MAP_W + sym.MAP_OFFSET + sym.MAP_OFFSET_RIGHT, MAP_H + 2 * sym.MAP_OFFSET
         self._write(SYMBOLS.backup_map_layout, struct.pack("<iiI", width, height, MAP_CELLS))
         wall = (sym.MAP_OFFSET * width + sym.MAP_OFFSET) * 2
         self._write(MAP_CELLS + wall, struct.pack("<H", 1 << sym.COLLISION_SHIFT))

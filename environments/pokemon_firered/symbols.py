@@ -353,8 +353,9 @@ WARP_SIZE = 8
 
 # struct BackupMapLayout: width s32, height s32, map u16*. Each u16 is
 # metatile (bits 0-9), collision (bits 10-11), elevation (bits 12-15).
-# The layout carries a 7-tile border on every side (MAP_OFFSET).
+# The layout carries a 7-tile border on the left, top and bottom (MAP_OFFSET) and 8 tiles on the right.
 MAP_OFFSET = 7
+MAP_OFFSET_RIGHT = 8
 COLLISION_SHIFT = 10
 COLLISION_MASK = 0x3
 
