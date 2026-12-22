@@ -23,7 +23,7 @@ WAIT = "WAIT"  # no button: let the game run for one tap's worth of frames
 # Which snapshot the adapter produces. Bump it with every change to what `observe()` reports,
 # what `get_progress()` returns, or what a step does, and record it with each run, so results
 # from before and after can be told apart.
-ADAPTER_VERSION = 18  # 17 was the ticket and Cut flags alone; 14 to 17 on main are the learn-move prompt, switching and the bag counts
+ADAPTER_VERSION = 19  # 19 drops the extra column on the right of every map; 17 was the ticket and Cut flags alone; 14 to 17 on main are the learn-move prompt, switching and the bag counts
 
 
 @dataclass(frozen=True)
@@ -617,7 +617,7 @@ class FireRedEnv:
     def _metatile_behavior(self, x: int, y: int) -> int | None:
         """The behaviour of the metatile at map tile (x, y), or None off the map."""
         width, height, pointer = struct.unpack("<iiI", self._emulator.read(self._symbols.backup_map_layout, 12))
-        if not (0 <= x < width - 2 * sym.MAP_OFFSET and 0 <= y < height - 2 * sym.MAP_OFFSET):
+        if not (0 <= x < width - sym.MAP_OFFSET - sym.MAP_OFFSET_RIGHT and 0 <= y < height - 2 * sym.MAP_OFFSET):
             return None
         cell = pointer + ((y + sym.MAP_OFFSET) * width + x + sym.MAP_OFFSET) * 2
         metatile = self._read_u16(cell) & sym.METATILE_ID_MASK
@@ -648,7 +648,7 @@ class FireRedEnv:
         rows = []
         for y in range(sym.MAP_OFFSET, height - sym.MAP_OFFSET):
             row = []
-            for x in range(sym.MAP_OFFSET, width - sym.MAP_OFFSET):
+            for x in range(sym.MAP_OFFSET, width - sym.MAP_OFFSET_RIGHT):
                 value = struct.unpack_from("<H", cells, (y * width + x) * 2)[0]
                 row.append("#" if value >> sym.COLLISION_SHIFT & sym.COLLISION_MASK else ".")
             rows.append("".join(row))

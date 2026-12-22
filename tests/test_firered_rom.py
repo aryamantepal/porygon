@@ -73,7 +73,7 @@ def test_progress_survives_save_and_reload(env, tmp_path):
 def test_role_snapshot_at_the_bedroom_start(env):
     state = env.reset().state
     assert state["map"] == "4.1" and state["position"] == [6, 6] and state["facing"] == "UP"
-    assert len(state["grid"]) == 9 and {len(row) for row in state["grid"]} == {13}
+    assert len(state["grid"]) == 9 and {len(row) for row in state["grid"]} == {12}
     assert state["grid"][5][6] == "#"  # the console above the start tile blocks the way up
     assert {"id": "door_0", "role": "door", "position": [10, 2], "leads_to": "4.0", "press": "LEFT"} in state["places"]
 
