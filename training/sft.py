@@ -54,7 +54,7 @@ def apply_caps(records: list[dict[str, Any]], caps: dict[tuple[str, str], int], 
     rng = random.Random(seed)
     groups: dict[tuple[str, str], list[int]] = defaultdict(list)
     for index, record in enumerate(records):
-        groups[(record["context"], record["messages"][-1]["content"])].append(index)
+        groups[(record["context"], record.get("action") or record["messages"][-1]["content"])].append(index)
     keep = set(range(len(records)))
     for key, cap in caps.items():
         members = groups.get(key, [])
