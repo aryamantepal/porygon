@@ -7,6 +7,8 @@ Writes `<out>/replay.json` (`porygon-replay` v1) plus deduplicated frames under
 or its WebP support is unavailable). Prompts and raw model calls are stripped;
 each step keeps only the post-press frame path, action, the agent's recorded
 reasoning, and post-step `get_progress()`. The outcome keeps a fixed set of keys.
+Reflexion's reflections and Voyager's skill programs are listed once under `run`, and
+steps refer to them.
 
 A structured-mode run records no frames. Replay it first to regenerate them, then
 point the exporter at them (#78):
@@ -31,6 +33,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from evaluation.trace import programs, reflections_through
+
 FORMAT = "porygon-replay"
 VERSION = 1
 
@@ -51,6 +55,8 @@ OUTCOME_KEYS = (
     "levels",
 )
 LEVEL_KEYS = ("task_id", "met", "steps", "decisions", "model_calls", "reason")
+REFLECTION_KEYS = ("id", "written_after_trial", "failure", "text")
+PROGRAM_KEYS = ("name", "attempt", "source", "definitions", "calls", "error")
 EVENT_KEYS = ("why", "task", "explain", "error", "reason", "result")
 
 
@@ -75,6 +81,16 @@ def _reasoning(decision: Mapping[str, Any]) -> str:
                 said.append(f"[{event.get('type', 'event')}] {event[key]}")
                 break
     return " / ".join(said)
+
+
+def _reflections(run_dir: Path, trial: int, steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The reflections this trial had in context, then the one written after it."""
+    shown = {id for step in steps for id in step.get("reflections", ())}
+    return [
+        {key: reflection[key] for key in REFLECTION_KEYS}
+        for id, reflection in reflections_through(run_dir, trial).items()
+        if id in shown or reflection["written_after_trial"] == trial
+    ]
 
 
 def _has_pillow() -> tuple[Any, bool]:
@@ -350,6 +366,7 @@ def export_replay(
     steps: list[dict[str, Any]] = []
     replayed = 0
     last_step = 0
+    written: list[dict[str, Any]] = []  # every skill program so far; steps refer to them by index
 
     for record in records:
         kind = record.get("kind")
@@ -411,6 +428,15 @@ def export_replay(
             "reasoning": reasoning,
             "progress": progress,
         }
+        trace = decision.get("trace") or {}
+        if "reflections_in_context" in trace:
+            entry["reflections"] = list(trace["reflections_in_context"])
+        if new := programs(decision):
+            entry["programs_written"] = list(range(len(written), len(written) + len(new)))
+            written += [{key: program[key] for key in PROGRAM_KEYS if key in program} for program in new]
+        # `trace.skill` names the program this press came from: always the last one written
+        if trace.get("skill") and written and written[-1].get("name") == trace["skill"]:
+            entry["program_running"] = len(written) - 1
         steps.append(entry)
 
     if replayed:
@@ -432,6 +458,11 @@ def export_replay(
         run_meta["goal"] = goal_text
     if replayed:
         run_meta["frames_source"] = "replay"
+    if any("reflections" in step for step in steps):
+        run_meta["reflections_enabled"] = bool((config.get("mechanisms") or {}).get("reflections", True))
+        run_meta["reflections"] = _reflections(run_dir, trial, steps)
+    if written:
+        run_meta["programs"] = written
 
     payload: dict[str, Any] = {
         "format": FORMAT,

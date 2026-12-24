@@ -1,5 +1,5 @@
 import "./styles.css";
-import { ARCHITECTURE_ORDER, architectureLabel, emptyTraceText, parseTrace, traceSummary } from "./architectures";
+import { ARCHITECTURE_ORDER, architectureLabel, emptyTraceText, parseTrace, programEntries, reflectionEntries, traceSummary, type TraceEntry } from "./architectures";
 import { countWord, ladderRungs, levelNumber, rungNote } from "./ladder";
 import {
   computeProgressChangeIndices,
@@ -119,6 +119,11 @@ function renderSwitcher(nav: HTMLElement, entries: ReplayIndexEntry[], current: 
   nav.classList.remove("hidden");
   const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
   if (active) nav.scrollLeft = active.offsetLeft - nav.offsetLeft;
+}
+
+function traceEntryNode(entry: TraceEntry): HTMLElement {
+  const text = entry.code ? el("pre", { class: "skill-source" }, [entry.text]) : el("p", { class: "reasoning-text" }, [entry.text]);
+  return el("div", { class: "trace-entry", "data-trace-type": entry.type }, [el("h3", { class: "trace-label" }, [entry.label]), text]);
 }
 
 function outcomeWords(success: boolean | undefined): string | null {
@@ -752,18 +757,12 @@ async function renderReplayView(name: string): Promise<void> {
 
     // Reasoning
     const trace = parseTrace(bundle.run.agent, step.reasoning ?? "");
-    if (trace.length > 0) {
-      reasoningEl.replaceChildren(
-        ...trace.map((entry) =>
-          el("div", { class: "trace-entry", "data-trace-type": entry.type }, [
-            el("h3", { class: "trace-label" }, [entry.label]),
-            el("p", { class: "reasoning-text" }, [entry.text]),
-          ]),
-        ),
-      );
-    } else {
-      reasoningEl.replaceChildren(el("p", { class: "reasoning-text reasoning-empty" }, [emptyTraceText(bundle.run.agent)]));
-    }
+    const said =
+      trace.length > 0
+        ? trace.map(traceEntryNode)
+        : [el("p", { class: "reasoning-text reasoning-empty" }, [emptyTraceText(bundle.run.agent)])];
+    const recorded = [...programEntries(bundle.run, step), ...reflectionEntries(bundle.run, step, currentIndex === maxIndex)];
+    reasoningEl.replaceChildren(...said, ...recorded.map(traceEntryNode));
 
     // Progress table
     progressTbody.innerHTML = "";

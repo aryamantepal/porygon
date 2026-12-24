@@ -238,6 +238,18 @@ def _calls(body) -> set[str]:
     return names
 
 
+def reachable(program: Program, library: Mapping[str, Program]) -> dict[str, Program]:
+    """The skills in `library` that `program` can call, directly or through another skill, by name."""
+    found: dict[str, Program] = {}
+    pending = [program]
+    while pending:
+        for name in sorted(_calls(pending.pop().body)):
+            if name in library and name not in found:
+                found[name] = library[name]
+                pending.append(library[name])
+    return found
+
+
 def _parse_block(lines, indent, legal_keys, tools, params):
     """`params` is the declared parameter names, or None when parameters are off."""
     statements = []

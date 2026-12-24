@@ -15,6 +15,24 @@ export interface ReplayOutcome {
   [key: string]: unknown;
 }
 
+/** A reflection Reflexion wrote after a failed trial. */
+export interface ReplayReflection {
+  id: string;
+  written_after_trial: number;
+  failure: string;
+  text: string;
+}
+
+/** A skill program Voyager wrote. One with an `error` was rejected and never ran. */
+export interface ReplayProgram {
+  source: string | null;
+  attempt: number;
+  name?: string;
+  definitions?: Record<string, string>;
+  calls?: Record<string, string>;
+  error?: string;
+}
+
 export interface ReplayRun {
   game: string;
   agent: string;
@@ -24,6 +42,9 @@ export interface ReplayRun {
   outcome: ReplayOutcome;
   task_id?: string;
   goal?: string;
+  reflections?: ReplayReflection[];
+  reflections_enabled?: boolean;
+  programs?: ReplayProgram[];
 }
 
 export interface ReplayStep {
@@ -32,6 +53,11 @@ export interface ReplayStep {
   action: string | null;
   reasoning: string;
   progress: Record<string, unknown>;
+  /** Ids into `run.reflections`. */
+  reflections?: string[];
+  /** Indices into `run.programs`. */
+  programs_written?: number[];
+  program_running?: number;
 }
 
 export interface ReplayBundle {

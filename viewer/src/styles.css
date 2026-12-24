@@ -710,6 +710,18 @@ input:focus-visible {
   word-break: break-word;
 }
 
+.skill-source {
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--stage);
+  border: 1px solid var(--stage-edge);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .reasoning-empty {
   color: var(--muted);
   font-style: italic;

@@ -108,7 +108,7 @@ from agents.models import ChatModel, Message, ModelCall
 from agents.protocol import Decision, Review, TrialOutcome
 from agents.retrieval import MemoryParams, Policy, trace_event
 from agents.voyager import prompts
-from agents.voyager.skills import Program, Run, SkillError, SkillInterrupted, SkillLibrary, execute, parse_all
+from agents.voyager.skills import Program, Run, SkillError, SkillInterrupted, SkillLibrary, execute, parse_all, reachable
 from environments.protocol import Action, Observation, Press
 
 MAX_TOOL_NOTES = 10  # tool results kept in a program's environment feedback
@@ -388,10 +388,14 @@ class Voyager:
         event = {"type": "program", "attempt": task.attempt, "name": program.name, "explain": explain, "plan": plan, "source": program.source}
         if definitions:
             event["definitions"] = {d.name: d.source for d in definitions}
-        turn.events.append(event)
-        run = Run()
         # skills defined in this block are callable now, and stored only if the task succeeds
         library = {**self.library.programs(), **{d.name: d for d in definitions}} if self.skill_library else None
+        # the library changes over a run, so the log keeps the source each called skill had here
+        called = {name: p.source for name, p in reachable(program, library or {}).items() if name not in event.get("definitions", {})}
+        if called:
+            event["calls"] = called
+        turn.events.append(event)
+        run = Run()
         steps = execute(program, library, observation, run, keys if self.tools else None)
         self._execution = Execution(program, steps, run, observation, definitions=tuple(definitions))
 

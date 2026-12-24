@@ -27,6 +27,13 @@ def digest(model, actions, review) -> str:
     return hashlib.sha256(payload.encode()).hexdigest()[:16]
 
 
+def without_calls(trace):
+    """The trace minus the called skills' source on a Voyager program event, logged since #104, after the digests were taken."""
+    if not trace or "events" not in trace:
+        return trace
+    return {**trace, "events": [{k: v for k, v in e.items() if not (e["type"] == "program" and k == "calls")} for e in trace["events"]]}
+
+
 def drive(player, env, steps, model, goal="Walk to the far right."):
     player.start_trial(goal)
     obs = env.reset()
@@ -34,7 +41,7 @@ def drive(player, env, steps, model, goal="Walk to the far right."):
     for _ in range(steps):
         decision = player.decide(obs, env.legal_actions())
         actions.append(decision.action.key if decision.action else None)
-        traces.append(decision.trace)  # a decision trace is part of what knowledge must not change when off
+        traces.append(without_calls(decision.trace))  # a decision trace is part of what knowledge must not change when off
         if decision.action:
             obs = env.step(decision.action).observation
     review = player.end_trial(TrialOutcome(False, "max_steps", steps))
