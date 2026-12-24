@@ -301,6 +301,71 @@ test("trace pane labels each architecture's own fields and keeps the text verbat
   }
 });
 
+test("Voyager steps show the source of the program written or running", async ({ page }) => {
+  const walk = "skill walk_right\nuntil x == 9 (max 12):\n  RIGHT";
+  const lamp = "skill light_lamp\ncall walk_right\nA";
+  await withBundle(
+    "_e2e-programs",
+    (replay) => {
+      replay.run.agent = "voyager";
+      replay.run.programs = [
+        { attempt: 1, source: "skill bad\nJUMP", error: "JUMP is not a legal action" },
+        { attempt: 2, name: "light_lamp", source: lamp, calls: { walk_right: walk } },
+      ];
+      Object.assign(replay.steps[0], { reasoning: "[program] Reuse walk.", programs_written: [0, 1], program_running: 1 });
+      Object.assign(replay.steps[1], { reasoning: "", program_running: 1 });
+      replay.steps[2].reasoning = "";
+    },
+    async () => {
+      const trace = page.getByTestId("step-reasoning");
+      const sources = trace.locator(".skill-source");
+      await page.goto("/r/_e2e-programs");
+      await expect(trace.locator(".trace-label")).toHaveText([
+        "Skill program",
+        "Skill source · attempt 1 · rejected",
+        "Skill source · light_lamp · attempt 2 · running",
+        "Library skill · walk_right",
+      ]);
+      expect(await sources.allTextContents()).toEqual(["skill bad\nJUMP", lamp, walk]);
+      await page.keyboard.press("ArrowRight");
+      await expect(sources).toHaveCount(2);
+      await page.keyboard.press("ArrowRight");
+      await expect(sources).toHaveCount(0);
+    },
+  );
+});
+
+test("Reflexion steps show the reflections in context, and the last step the one written after", async ({ page }) => {
+  const reflections = [
+    { id: "r0", written_after_trial: 0, failure: "max_steps after 12 steps", text: "Plan: go right." },
+    { id: "r1", written_after_trial: 1, failure: "max_steps after 9 steps", text: "Plan: press A." },
+  ];
+  const trace = page.getByTestId("step-reasoning");
+  const shown = trace.locator('[data-trace-type^="reflection"]');
+  const edit = (enabled: boolean, ids: string[]) => (replay: any) => {
+    Object.assign(replay.run, { agent: "reflexion", trial: 1, reflections_enabled: enabled, reflections: enabled ? reflections : [] });
+    for (const step of replay.steps) step.reflections = ids;
+  };
+  await withBundle("_e2e-reflections", edit(true, ["r0"]), async () => {
+    await page.goto("/r/_e2e-reflections");
+    await expect(shown).toHaveCount(1);
+    await expect(shown).toContainText("Reflection r0 in context · after trial 0, max_steps after 12 steps");
+    await expect(shown).toContainText("Plan: go right.");
+    await page.keyboard.press("End");
+    await expect(shown).toHaveCount(2);
+    await expect(shown.last()).toContainText("Reflection r1 written after this trial");
+    await expect(shown.last()).toContainText("Plan: press A.");
+  });
+  await withBundle("_e2e-reflections-none", edit(true, []), async () => {
+    await page.goto("/r/_e2e-reflections-none");
+    await expect(shown).toContainText("None in context.");
+  });
+  await withBundle("_e2e-reflections-off", edit(false, []), async () => {
+    await page.goto("/r/_e2e-reflections-off");
+    await expect(shown).toContainText("Off in this run.");
+  });
+});
+
 test("the index is a paper table", async ({ page }) => {
   await page.unrouteAll();
   await page.goto("/");

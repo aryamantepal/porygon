@@ -1,6 +1,8 @@
 // Names and trace labels per player architecture. The bundle's `reasoning` string is either the
 // agent's thought or its trace events as "[type] text / [type] text" (docs/replay-format.md).
 
+import type { ReplayRun, ReplayStep } from "./replay";
+
 interface Architecture {
   label: string;
   /** What this architecture's trace holds, shown above the reasoning. */
@@ -75,6 +77,8 @@ export interface TraceEntry {
   type: string;
   label: string;
   text: string;
+  /** Skill source, shown as code. */
+  code?: boolean;
 }
 
 function humanize(name: string): string {
@@ -106,4 +110,49 @@ export function parseTrace(agent: string, reasoning: string): TraceEntry[] {
     const label = ARCHITECTURES[agent]?.events?.[type] ?? SHARED_EVENTS[type] ?? humanize(type);
     return { type, label, text: part.slice(end + 2) };
   });
+}
+
+/** The skill programs a step wrote or was running, and the library skills they call. */
+export function programEntries(run: ReplayRun, step: ReplayStep): TraceEntry[] {
+  const running = step.program_running;
+  const indices = new Set(step.programs_written ?? []);
+  if (running !== undefined) indices.add(running);
+  return [...indices].flatMap((index) => {
+    const program = run.programs?.[index];
+    if (!program) return [];
+    const state = program.error ? "rejected" : index === running ? "running" : "written";
+    const name = program.name ? ` · ${program.name}` : "";
+    const source = [...Object.values(program.definitions ?? {}), program.source ?? ""].filter(Boolean).join("\n\n");
+    const entries: TraceEntry[] = [];
+    if (source) {
+      entries.push({ type: "program_source", label: `Skill source${name} · attempt ${program.attempt} · ${state}`, text: source, code: true });
+    }
+    for (const [called, text] of Object.entries(program.calls ?? {})) {
+      entries.push({ type: "library_skill", label: `Library skill · ${called}`, text, code: true });
+    }
+    return entries;
+  });
+}
+
+/** The reflections a step had in context, and on the last step the one written after the trial. */
+export function reflectionEntries(run: ReplayRun, step: ReplayStep, isLast: boolean): TraceEntry[] {
+  if (!step.reflections) return [];
+  if (run.reflections_enabled === false) {
+    return [{ type: "reflection", label: "Reflections", text: "Off in this run." }];
+  }
+  const entries: TraceEntry[] = step.reflections.map((id) => {
+    const reflection = run.reflections?.find((item) => item.id === id);
+    if (!reflection) return { type: "reflection", label: `Reflection ${id} in context`, text: "(text not in the run log)" };
+    const label = `Reflection ${id} in context · after trial ${reflection.written_after_trial}, ${reflection.failure}`;
+    return { type: "reflection", label, text: reflection.text };
+  });
+  if (entries.length === 0) entries.push({ type: "reflection", label: "Reflections", text: "None in context." });
+  if (isLast) {
+    for (const reflection of run.reflections ?? []) {
+      if (reflection.written_after_trial !== run.trial) continue;
+      const label = `Reflection ${reflection.id} written after this trial · ${reflection.failure}`;
+      entries.push({ type: "reflection_written", label, text: reflection.text });
+    }
+  }
+  return entries;
 }

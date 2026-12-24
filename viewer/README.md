@@ -20,7 +20,8 @@ the picture. Badges and event flags are written out in words.
 
 `src/architectures.ts` names each architecture and labels the parts of its trace
 (a planner call, a Refiner pass, a skill program). The reasoning text itself is
-shown verbatim.
+shown verbatim. Under it the pane shows the source of the Voyager skill program that
+is running and the Reflexion reflections in context, when the bundle carries them.
 
 ## Controls & Keyboard Shortcuts
 
