@@ -205,6 +205,10 @@ CHOOSE_MOVE = frozenset({0x080E7989, 0x0802EA11})
 # at 0 and 5 neither is needed, and the controller's handler (and the string's last character) say nothing.
 PRINTER_ACTIVE = 0x1B
 PRINTER_WAIT_STATES = frozenset({1, 2, 3})
+BATTLE_PRINTER = 0
+# Oak's comments in the first rival battle print in their own window, over the message window (B_WIN_OAK_OLD_MAN in
+# pret/pokefirered include/constants/battle.h). Its printer, at 0x02020394, was read waiting at two of his prompts.
+OAK_PRINTER = 24
 BATTLE_TEXT_MAX = 300
 # A move learned in battle with four already known (BattleScript_AskToLearnMove in pret/pokefirered
 # data/battle_scripts_1.s). The script asks "Delete a move to make room for X?" (yesnoboxlearnmove, at LEARN_MOVE_ASK):

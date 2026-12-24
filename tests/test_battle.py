@@ -689,3 +689,35 @@ def test_the_layout_table_lists_what_sits_at_each_place():
         "GAEM GAME GEAM GEMA GMAE GMEA AGEM AGME AEGM AEMG AMGE AMEG "
         "EGAM EGMA EAGM EAMG EMGA EMAG MGAE MGEA MAGE MAEG MEGA MEAG"
     ).split()
+
+
+def message_env(tmp_path):
+    """A battle with no menu open, so only a message printer can take input."""
+    env, fake = make_battle_env(tmp_path)
+    fake.poke(SYMBOLS.controller_func, struct.pack("<I", 0x080E835D))  # the tutorial's handler while Oak talks
+    return env, fake
+
+
+def set_printer(fake, window, active, state):
+    fake.poke(SYMBOLS.text_printer + window * sym.PRINTER_SIZE + sym.PRINTER_ACTIVE, bytes([active, state]))
+
+
+@pytest.mark.parametrize("window", [sym.BATTLE_PRINTER, sym.OAK_PRINTER])
+@pytest.mark.parametrize("active, state, ready", [(1, 1, True), (1, 2, True), (1, 3, True), (1, 0, False), (1, 4, False), (1, 5, False), (0, 2, False)])
+def test_a_battle_message_is_ready_only_while_its_printer_waits(tmp_path, window, active, state, ready):
+    env, fake = message_env(tmp_path)
+    set_printer(fake, window, active, state)
+    assert env.observe().state["battle"]["input_ready"] is ready
+
+
+def test_oaks_printer_is_at_the_address_read_from_the_game():
+    assert SYMBOLS.text_printer + sym.OAK_PRINTER * sym.PRINTER_SIZE == 0x02020394
+
+
+def test_oaks_text_box_decides_over_the_message_window_it_covers(tmp_path):
+    env, fake = message_env(tmp_path)
+    set_printer(fake, sym.BATTLE_PRINTER, 1, 2)
+    set_printer(fake, sym.OAK_PRINTER, 1, 0)  # Oak's text is still printing
+    assert env.observe().state["battle"]["input_ready"] is False
+    set_printer(fake, sym.OAK_PRINTER, 0, 0)  # and done
+    assert env.observe().state["battle"]["input_ready"] is True

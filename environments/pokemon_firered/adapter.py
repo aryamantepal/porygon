@@ -23,7 +23,7 @@ WAIT = "WAIT"  # no button: let the game run for one tap's worth of frames
 # Which snapshot the adapter produces. Bump it with every change to what `observe()` reports,
 # what `get_progress()` returns, or what a step does, and record it with each run, so results
 # from before and after can be told apart.
-ADAPTER_VERSION = 19  # 19 drops the extra column on the right of every map; 17 was the ticket and Cut flags alone; 14 to 17 on main are the learn-move prompt, switching and the bag counts
+ADAPTER_VERSION = 20  # 20 reads input_ready from Oak's tutorial text box too; 19 drops the extra column on the right of every map; 17 was the ticket and Cut flags alone; 14 to 17 on main are the learn-move prompt, switching and the bag counts
 
 
 @dataclass(frozen=True)
@@ -370,12 +370,18 @@ class FireRedEnv:
         """
         if self._battle_menu() or (self._learn_move() or {}).get("options"):
             return True
-        return self._printer_waits(0)
+        # Oak's text box covers the message window, so while its printer runs, it alone decides
+        return self._printer_waits(sym.OAK_PRINTER if self._printer(sym.OAK_PRINTER)[0] else sym.BATTLE_PRINTER)
+
+    def _printer(self, window: int) -> tuple[bool, int]:
+        """Whether a window's message printer is active, and its state."""
+        active, state = self._emulator.read(self._symbols.text_printer + window * sym.PRINTER_SIZE + sym.PRINTER_ACTIVE, 2)
+        return active == 1, state
 
     def _printer_waits(self, window: int) -> bool:
         """Whether a window's message printer waits for a button."""
-        active, state = self._emulator.read(self._symbols.text_printer + window * sym.PRINTER_SIZE + sym.PRINTER_ACTIVE, 2)
-        return active == 1 and state in sym.PRINTER_WAIT_STATES
+        active, state = self._printer(window)
+        return active and state in sym.PRINTER_WAIT_STATES
 
     def _battle_options(self, moves: list[dict[str, Any]], trainer: bool, foe: dict[str, Any]) -> list[dict[str, Any]]:
         """Each option carries the exact keys that choose it from the menu on screen.

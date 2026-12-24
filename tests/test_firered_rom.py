@@ -355,6 +355,24 @@ def test_a_battle_message_is_ready_only_while_the_game_waits_for_a_press(env, tm
     assert ready_messages and locked_messages and saw_trainer_intro
 
 
+def test_oaks_tutorial_prompt_is_ready_and_only_a_press_moves_it_on(env):
+    """Oak's comments in the first rival battle print in their own window (#123)."""
+    path = _milestone_path("oak_tutorial")
+
+    def printer():  # where the text has got to, and what the printer is doing
+        at = env._symbols.text_printer + sym.OAK_PRINTER * sym.PRINTER_SIZE
+        return env._read_u32(at), env._read_u8(at + sym.PRINTER_ACTIVE + 1)
+
+    env.load(path)
+    prompt = printer()
+    assert env.observe().state["battle"]["input_ready"]
+    for _ in range(8):
+        assert env.step(Press("WAIT")).observation.state["battle"]["input_ready"] and printer() == prompt
+    env.load(path)
+    env.step(Press("A"))
+    assert printer() != prompt
+
+
 def _env_with(**config):
     from environments.pokemon_firered import FireRedConfig, FireRedEnv
 
