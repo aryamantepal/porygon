@@ -8,7 +8,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-import torch
+
+torch = pytest.importorskip("torch")
+for _module in ("PIL", "peft", "tqdm", "transformers"):  # the training stack, which the dev group leaves out
+    pytest.importorskip(_module)
+
 from PIL import Image
 
 from training.sft import LORA_TARGETS, apply_caps, apply_upsampling
