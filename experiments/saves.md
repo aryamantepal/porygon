@@ -93,6 +93,16 @@ Adapter 13 adds `battle.learn_move`, the prompt with a `forget` option for each 
 
 Adapter 14 reports the same prompt when a TM or an evolution brings it up. After a battle it is `battle.learn_move` again; from the party menu it is `learn_move` at the top of the snapshot, with `context: menu`. No recorded run has met either, so there is no save of them: the tests start from `saves/brock.state` with the leader's TM changed in memory to one the starter can learn, and from `saves/learn_move.state` with the starter changed to a Metapod, which evolves when the battle ends.
 
+## Oak's tutorial prompt
+
+`saves/oak_tutorial.state` is the first rival battle with Oak's text "The TRAINER that makes the other TRAINER's POKéMON faint..." waiting for a press. Make it from step 300 of trial 0 of the `gemini4neon-full-game-react` run:
+
+```
+python -m experiments.replay_check runs/gemini4neon-full-game-react/trials/000/steps.jsonl --limit 301 --save-at 300=saves/oak_tutorial.state
+```
+
+Oak's text has its own printer, which `input_ready` follows since adapter 20. The test in `tests/test_firered_rom.py` uses the state and skips without it.
+
 ## The Easy Chat word editor
 
 `saves/easy_chat.state` is map 6.5 (12, 2), in the dialogue "What's your profile?", one `A` from the profile word editor. It comes from step 2990 of trial 1 of `opus-chain3-viridian-fix`, the step before the `A` that opened the editor, where that trial stalled until step 4581:
