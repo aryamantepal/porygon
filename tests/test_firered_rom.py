@@ -1166,3 +1166,20 @@ def test_the_keys_reach_a_member_from_any_row_of_the_party_screen(env, presses):
     assert battle["menu"] == "party member" and env._read_u8(env._symbols.party_menu_slot) == 3
     keys = {o["id"]: o["keys"] for o in battle["options"]}
     assert keys["switch to meowth"] == ["A"] and keys["switch to pidgey"] == keys["stay"] == ["B"]
+
+
+def test_progress_reads_the_hidden_scoreboards_fields():
+    """What the full-game configs score on, over the milestone states: none is a champion, and levels and the Pokédex only grow."""
+    from environments.pokemon_firered import FireRedConfig, FireRedEnv
+
+    env = FireRedEnv(FireRedConfig(Path(ROM), Path(STATE), ObservationMode.STRUCTURED, events=False))
+    assert "events" not in env.reset().state
+    expected = {"starter": ([5], 1), "second_town": ([7], 4), "parcel_delivered": ([7], 4), "third_town": ([11], 8), "gym_leader": ([12], 10)}
+    for name, (levels, seen) in expected.items():
+        env.load(_milestone_path(name))
+        progress = env.get_progress()
+        assert (progress["party_levels"], progress["pokedex_seen"], progress["pokedex_caught"]) == (levels, seen, 1), name
+        delivered = name not in ("starter", "second_town")
+        assert progress["events"] == {
+            "got_starter": True, "parcel_delivered": delivered, "got_ss_ticket": False, "got_hm_cut": False, "parcel_fetched": delivered, "elite_four_beaten": False, "champion": False,
+        }, name

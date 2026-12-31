@@ -298,6 +298,7 @@ def block(config, model=None):
 
 def test_direct_buttons_on_firered():
     assert block("firered_7b_direct") == {
+        "goal": "single",
         "state": {"mode": "structured", "privileged_memory": True},
         "tools": [],
         "memory": [],
@@ -310,6 +311,7 @@ def test_direct_buttons_on_firered():
 
 def test_react_tools_on_firered():
     assert block("firered_7b_react_tools") == {
+        "goal": "single",
         "state": {"mode": "structured", "privileged_memory": True},
         "tools": ["navigator", "specialists"],
         "memory": [],
@@ -322,6 +324,7 @@ def test_react_tools_on_firered():
 
 def test_crystal_harness_chain2_with_the_manual_backbone():
     assert block("firered_7b_chain2_crystal_harness_doorkinds_manual") == {
+        "goal": "chained",
         "state": {"mode": "structured", "privileged_memory": True},
         "tools": ["navigator", "specialists"],
         "memory": ["journal", "knowledge_graph"],
@@ -394,7 +397,7 @@ def test_every_config_has_a_scaffolding_block_and_ablations_differ_only_where_th
         if spec["agent"].get("backbone") and not Path(spec["agent"]["backbone"]).is_file():
             continue  # a generated backbone that has not been generated
         got = scaffolding(spec, make_player(spec["agent"], model))
-        assert set(got) == {"state", "tools", "memory", "feedback", "fine_tuning", "knowledge", "action_source"}, path.name
+        assert set(got) == {"goal", "state", "tools", "memory", "feedback", "fine_tuning", "knowledge", "action_source"}, path.name
         assert got["fine_tuning"] == "none" and got["feedback"]["human"] is False
         assert got["action_source"] == ("code" if got["tools"] else "model")
         json.dumps(got)
@@ -433,9 +436,9 @@ def test_results_scaffolding_column_is_optional_and_old_runs_show_a_dash(tmp_pat
     assert "scaffolding" not in plain
     shown = results_module.table(rows, scaffolding=True).splitlines()
     assert shown[0].endswith("| scaffolding |")
-    assert "structured+memory; tools navigator,specialists; memory -; feedback -; knowledge none; presses code" in shown[2]
+    assert "goal single; structured+memory; tools navigator,specialists; memory -; feedback -; knowledge none; presses code" in shown[2]
     assert shown[3].endswith("| - |")
-    assert results_module.scaffolding_summary({**rows[0]["scaffolding"], "feedback": {"human": False, "automated": ["goal_status"]}, "memory": ["reflections", "insights"]}).count("; ") == 5
+    assert results_module.scaffolding_summary({**rows[0]["scaffolding"], "feedback": {"human": False, "automated": ["goal_status"]}, "memory": ["reflections", "insights"]}).count("; ") == 6
     assert "feedback goal_status" in results_module.scaffolding_summary({**rows[0]["scaffolding"], "feedback": {"human": False, "automated": ["goal_status"]}})
 
 

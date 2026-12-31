@@ -9,6 +9,8 @@ uv run python -m evaluation.ladder runs/a6-* --ladder experiments/ladders/firere
 
 The table has one row per run: milestones reached in each trial, the median press of each milestone's first reach, the score, and `auc`. `--json` prints every trial's first reaches, in presses, model calls and tokens, and its score instead. `--svg` draws the curves, and `--x` sets their x axis: presses (the default), model calls, or tokens. The table, the score, and `auc` always use presses.
 
+An open-ended run scores a ladder while it plays. Its config lists `milestones` beside the one goal the player is given, in the form a ladder file's list takes, and each trial's `outcome.json` gets the report: milestones reached, the highest, and the step, model calls and tokens at each first reach (`evaluation/scoreboard.py`). The rules are the ones below, and `tests/test_full_game.py` checks that the live report and this module agree on the same log. `evaluation.results` tabulates it.
+
 ## What is scored
 
 A ladder file (`experiments/ladders/*.json`) is `{"ladder": name, "milestones": [{"id", "success", "text"?, "note"?}, ...]}`. Each milestone is a `Goal` (`evaluation/goals.py`), so it holds when every key in its `success` equals the same key in progress, exactly as `Goal.is_met` decides for a goal.
