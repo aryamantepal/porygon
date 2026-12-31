@@ -23,7 +23,7 @@ WAIT = "WAIT"  # no button: let the game run for one tap's worth of frames
 # Which snapshot the adapter produces. Bump it with every change to what `observe()` reports,
 # what `get_progress()` returns, or what a step does, and record it with each run, so results
 # from before and after can be told apart.
-ADAPTER_VERSION = 20  # 20 reads input_ready from Oak's tutorial text box too; 19 drops the extra column on the right of every map; 17 was the ticket and Cut flags alone; 14 to 17 on main are the learn-move prompt, switching and the bag counts
+ADAPTER_VERSION = 21  # 21 reads the word editor's prompt through sEasyChatScreen itself, and accepts revision 1; 20 reads input_ready from Oak's tutorial text box too; 19 drops the extra column on the right of every map; 17 was the ticket and Cut flags alone; 14 to 17 on main are the learn-move prompt, switching and the bag counts
 
 
 @dataclass(frozen=True)
@@ -301,15 +301,15 @@ class FireRedEnv:
 
     def _learn_move_in_battle(self) -> tuple[int, int, str | None, int] | None:
         at = self._read_u32(self._symbols.battle_script)
-        if not sym.LEARN_MOVE_ASK <= at <= sym.LEARN_MOVE_STOP:
+        if not self._symbols.learn_move_ask <= at <= self._symbols.learn_move_stop:
             return None
-        box_open = at in (sym.LEARN_MOVE_ASK, sym.LEARN_MOVE_STOP) and self._read_u8(self._symbols.learn_move_state) == sym.LEARN_MOVE_BOX_OPEN
-        screen = ("ask" if at == sym.LEARN_MOVE_ASK else "stop") if box_open else None
+        box_open = at in (self._symbols.learn_move_ask, self._symbols.learn_move_stop) and self._read_u8(self._symbols.learn_move_state) == sym.LEARN_MOVE_BOX_OPEN
+        screen = ("ask" if at == self._symbols.learn_move_ask else "stop") if box_open else None
         slot = self._read_u8(self._read_u32(self._symbols.battle_struct) + sym.BATTLE_STRUCT_EXP_GETTER)
         return slot, self._read_u16(self._symbols.move_to_learn), screen, self._read_u8(self._symbols.battle_yes_no_cursor)
 
     def _learn_move_at_evolution(self) -> tuple[int, int, str | None, int] | None:
-        data = self._tasks().get(sym.TASK_EVOLUTION)
+        data = self._tasks().get(self._symbols.task_evolution)
         if data is None or data[sym.EVO_STATE] != sym.EVO_REPLACE_MOVE or not sym.EVO_LEARN_PRINT <= data[sym.EVO_LEARN_STATE] <= sym.EVO_LEARN_LIST:
             return None
         screen = ("stop" if data[sym.EVO_YES_STATE] == sym.EVO_YES_STOPS else "ask") if data[sym.EVO_LEARN_STATE] == sym.EVO_LEARN_BOX else None
@@ -319,16 +319,16 @@ class FireRedEnv:
         tasks, callback = self._tasks(), self._read_u32(self._symbols.main_callback2)
         menu, summary = self._read_u32(self._symbols.party_menu_internal), self._read_u32(self._symbols.summary_screen)
         screen, cursor = None, 0
-        if sym.PARTY_LEARN_ASK in tasks or sym.PARTY_LEARN_STOP in tasks:
-            screen, cursor = "ask" if sym.PARTY_LEARN_ASK in tasks else "stop", self._read_u8(self._symbols.yes_no_cursor)
-        elif sym.PARTY_LEARN_TEXTS & tasks.keys():
+        if self._symbols.party_learn_ask in tasks or self._symbols.party_learn_stop in tasks:
+            screen, cursor = "ask" if self._symbols.party_learn_ask in tasks else "stop", self._read_u8(self._symbols.yes_no_cursor)
+        elif self._symbols.party_learn_texts & tasks.keys():
             screen = "text" if self._printer_waits(sym.PARTY_MENU_PRINTER) else None
         elif not (
-            sym.PARTY_LEARN_RETURN in tasks
-            or callback in (sym.CB2_PARTY_LEARN_TO_LIST, sym.CB2_PARTY_LEARN_FROM_LIST)
-            or (sym.TASK_PARTY_MENU_CLOSE in tasks and self._read_u32(menu + sym.PARTY_MENU_EXIT) == sym.CB2_PARTY_LEARN_TO_LIST)
-            or (callback == sym.CB2_PARTY_MENU_OPEN and self._read_u32(menu + sym.PARTY_MENU_TASK) == sym.PARTY_LEARN_RETURN)
-            or (summary and self._read_u32(summary + sym.SUMMARY_RETURN) == sym.CB2_PARTY_LEARN_FROM_LIST)
+            self._symbols.party_learn_return in tasks
+            or callback in (self._symbols.cb2_party_learn_to_list, self._symbols.cb2_party_learn_from_list)
+            or (self._symbols.task_party_menu_close in tasks and self._read_u32(menu + sym.PARTY_MENU_EXIT) == self._symbols.cb2_party_learn_to_list)
+            or (callback == self._symbols.cb2_party_menu_open and self._read_u32(menu + sym.PARTY_MENU_TASK) == self._symbols.party_learn_return)
+            or (summary and self._read_u32(summary + sym.SUMMARY_RETURN) == self._symbols.cb2_party_learn_from_list)
         ):
             return None
         return self._read_u8(self._symbols.party_menu_slot), self._read_u16(self._symbols.party_menu_move), screen, cursor
@@ -336,29 +336,29 @@ class FireRedEnv:
     def _move_list_ready(self) -> bool:
         """The list of moves to forget takes input: it is the screen, its task runs, and it has faded in."""
         fading = self._read_u8(self._symbols.palette_fade + sym.PALETTE_FADE_FLAGS) & sym.PALETTE_FADE_ACTIVE
-        return self._read_u32(self._symbols.main_callback2) == sym.CB2_MOVE_LIST and self._task_running(sym.TASK_MOVE_LIST) and not fading
+        return self._read_u32(self._symbols.main_callback2) == self._symbols.cb2_move_list and self._task_running(self._symbols.task_move_list) and not fading
 
     def _battle_menu(self) -> tuple[str, int] | None:
         """The battle menu taking input now and its cursor: "action" (fight, bag, party, run), "move", or a screen of a switch."""
         handler = self._read_u32(self._symbols.controller_func)
-        if handler in sym.CHOOSE_ACTION:
+        if handler in self._symbols.choose_action:
             return "action", self._read_u8(self._symbols.action_cursor)
-        if handler in sym.CHOOSE_MOVE:
+        if handler in self._symbols.choose_move:
             return "move", self._read_u8(self._symbols.move_cursor)
         return self._switch_screen()
 
     def _switch_screen(self) -> tuple[str, int] | None:
         """The screen of a switch that takes input now and its cursor: "switch prompt" (yes/no), "party", or "party member"."""
-        if self._read_u32(self._symbols.main_callback2) == sym.CB2_PARTY_SCREEN:
+        if self._read_u32(self._symbols.main_callback2) == self._symbols.cb2_party_screen:
             fading = self._read_u8(self._symbols.palette_fade + sym.PALETTE_FADE_FLAGS) & sym.PALETTE_FADE_ACTIVE
             if fading or self._read_u8(self._symbols.party_menu_action) == sym.PARTY_USE_ITEM:
                 return None
-            if self._task_running(sym.TASK_CHOOSE_MEMBER):
+            if self._task_running(self._symbols.task_choose_member):
                 # CANCEL is the row under the last member
                 return "party", min(self._read_u8(self._symbols.party_menu_slot), self._read_u8(self._symbols.player_party_count))
-            return ("party member", self._read_u8(self._symbols.yes_no_cursor)) if self._task_running(sym.TASK_MEMBER_MENU) else None
+            return ("party member", self._read_u8(self._symbols.yes_no_cursor)) if self._task_running(self._symbols.task_member_menu) else None
         box = self._symbols.battle_yes_no_cursor
-        if self._read_u32(self._symbols.battle_script) in (sym.USE_NEXT_ASK, sym.WILL_CHANGE_ASK) and self._read_u8(box - 1) == sym.YES_NO_BOX_OPEN:
+        if self._read_u32(self._symbols.battle_script) in (self._symbols.use_next_ask, self._symbols.will_change_ask) and self._read_u8(box - 1) == sym.YES_NO_BOX_OPEN:
             return "switch prompt", self._read_u8(box)
         return None
 
@@ -390,7 +390,7 @@ class FireRedEnv:
         the only thing to do.
         """
         handler = self._read_u32(self._symbols.controller_func)
-        if handler in sym.CHOOSE_ACTION:
+        if handler in self._symbols.choose_action:
             cursor = self._read_u8(self._symbols.action_cursor)
             to_fight = _grid_keys(cursor, sym.ACTION_FIGHT) + ["A"]
             # the move menu reopens where its cursor was left, so plan from that slot
@@ -404,7 +404,7 @@ class FireRedEnv:
             if not trainer:
                 options.append({"id": "run", "kind": "flee", "keys": _grid_keys(cursor, sym.ACTION_RUN) + ["A"]})
             return options
-        if handler in sym.CHOOSE_MOVE:
+        if handler in self._symbols.choose_move:
             cursor = self._read_u8(self._symbols.move_cursor)
             return [{**move, "keys": _grid_keys(cursor, slot) + ["A"]} for slot, move in enumerate(moves)]
         return self._switch_options(foe)
@@ -422,7 +422,7 @@ class FireRedEnv:
         if screen == "switch prompt":  # YES opens the party screen
             yes, no = _column_keys(cursor, 0) + ["A"], _column_keys(cursor, 1) + ["A"]
             switches = [{**member, "keys": yes} for _, member in members]
-            if self._read_u32(self._symbols.battle_script) == sym.USE_NEXT_ASK:
+            if self._read_u32(self._symbols.battle_script) == self._symbols.use_next_ask:
                 return [*switches, {"id": "run", "kind": "flee", "keys": no}]
             return [{"id": "stay", "kind": "stay", "keys": no}, *switches]
         action = self._read_u8(self._symbols.party_menu_action)
@@ -444,7 +444,7 @@ class FireRedEnv:
         """
         if self._read_u32(self._symbols.battle_type_flags) & sym.BATTLE_TYPE_DOUBLE:
             return []
-        on_screen = self._read_u32(self._symbols.main_callback2) == sym.CB2_PARTY_SCREEN
+        on_screen = self._read_u32(self._symbols.main_callback2) == self._symbols.cb2_party_screen
         fighting = 0 if on_screen else self._read_u16(self._symbols.battler_party_indexes)
         party, identity = ram_state.read_party(self._emulator, self._symbols), ram_state.party_identity(self._emulator, self._symbols)
         decoder = BattleDecoder(self._emulator.read, self._symbols)
@@ -481,13 +481,13 @@ class FireRedEnv:
     def _context(self) -> str:
         if self._read_u8(self._symbols.main_flags) & sym.IN_BATTLE_BIT:
             # the battle has begun but its Pokémon are not loaded: the last battle's would show
-            return "busy" if self._read_u32(self._symbols.battle_main_func) in sym.BATTLE_DATA_LOADING else "battle"
+            return "busy" if self._read_u32(self._symbols.battle_main_func) in self._symbols.battle_data_loading else "battle"
         if self._easy_chat_open():
             return "menu"
-        if self._read_u32(self._symbols.main_callback1) != sym.CB1_OVERWORLD:
+        if self._read_u32(self._symbols.main_callback1) != self._symbols.cb1_overworld:
             return "busy"  # a warp is loading the new map: its id is read, its player and objects are not
         if self._text_box_drawn():
-            return "menu" if self._task_running(sym.TASK_YES_NO) or self._shop_menu_open() else "dialogue"
+            return "menu" if self._task_running(self._symbols.task_yes_no) or self._shop_menu_open() else "dialogue"
         if self._read_u8(self._symbols.input_locked) == sym.INPUT_LOCKED:
             return "busy"
         return "overworld"
@@ -506,14 +506,14 @@ class FireRedEnv:
 
     def _shop_menu_open(self) -> bool:
         """The mart clerk's menu takes input: its task runs and sMenu holds its three slots."""
-        return self._task_running(sym.TASK_SHOP_MENU) and self._read_u8(self._symbols.yes_no_cursor + sym.MENU_LAST_SLOT) == len(sym.SHOP_OPTIONS) - 1
+        return self._task_running(self._symbols.task_shop_menu) and self._read_u8(self._symbols.yes_no_cursor + sym.MENU_LAST_SLOT) == len(sym.SHOP_OPTIONS) - 1
 
     def _easy_chat_open(self) -> bool:
         """The word editor takes input: its screen callback is set and its run task (not the init task) is live."""
-        return self._read_u32(self._symbols.main_callback2) == sym.CB2_EASY_CHAT and self._task_running(sym.TASK_EASY_CHAT)
+        return self._read_u32(self._symbols.main_callback2) == self._symbols.cb2_easy_chat and self._task_running(self._symbols.task_easy_chat)
 
     def _easy_chat_prompt_state(self) -> int:
-        """The editor's own state byte; read through its screen struct, so it cannot outlive the editor."""
+        """The editor's own state byte, from its screen struct. Only meaningful while `_easy_chat_open()`: the pointer is not cleared after."""
         screen = self._read_u32(self._symbols.easy_chat_screen)
         if not 0x02000000 <= screen < 0x02040000 - sym.EASY_CHAT_PROMPT_STATE:
             return 0
@@ -537,15 +537,15 @@ class FireRedEnv:
         if self._easy_chat_open():
             return self._easy_chat_menu()
         cursor = self._read_u8(self._symbols.yes_no_cursor)
-        if self._task_running(sym.TASK_YES_NO):
+        if self._task_running(self._symbols.task_yes_no):
             return {"name": "yes_no", "prompt": self._dialogue()["text"], "options": ["YES", "NO"], "cursor": cursor, "exit": 1}
         return {"name": "shop", "prompt": self._dialogue()["text"], "options": list(sym.SHOP_OPTIONS), "cursor": cursor, "exit": len(sym.SHOP_OPTIONS) - 1}
 
     def _screen(self) -> str | None:
         """Which menu is open while the game is busy with one: the Start menu or a full-screen menu."""
-        if self._task_running(sym.TASK_START_MENU):
+        if self._task_running(self._symbols.task_start_menu):
             return "start menu"
-        return sym.CB2_SCREENS.get(self._read_u32(self._symbols.main_callback2))
+        return self._symbols.cb2_screens.get(self._read_u32(self._symbols.main_callback2))
 
     def _header_objects(self) -> list[dict[str, Any]]:
         """Every object the map header places that the game has not removed (a flag marks a picked-up item or a beaten trainer)."""

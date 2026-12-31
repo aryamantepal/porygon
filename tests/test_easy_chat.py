@@ -91,9 +91,9 @@ SCREEN = 0x02006DAC  # where the fake lays out the editor's screen struct
 def editor_memory(prompt_state: int = 0, yes_no: tuple[int, int, int] = (0, 0, 0)) -> FakeGBA:
     """Memory with the word editor open: its callback, its run task, its screen struct, and the yes/no cursor bytes."""
     fake = FakeGBA(Path("unused.gba"))
-    fake.poke(SYMBOLS.main_callback2, struct.pack("<I", sym.CB2_EASY_CHAT))
+    fake.poke(SYMBOLS.main_callback2, struct.pack("<I", SYMBOLS.cb2_easy_chat))
     task = bytearray(sym.TASK_SIZE)
-    struct.pack_into("<I", task, 0, sym.TASK_EASY_CHAT)
+    struct.pack_into("<I", task, 0, SYMBOLS.task_easy_chat)
     task[sym.TASK_ACTIVE] = 1
     fake.poke(SYMBOLS.tasks, bytes(task))
     fake.poke(SYMBOLS.easy_chat_screen, struct.pack("<I", SCREEN))
