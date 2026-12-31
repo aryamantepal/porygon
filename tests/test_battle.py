@@ -222,8 +222,8 @@ def make_battle_env(tmp_path: Path, *, trainer: bool = False) -> tuple:
     # the battle is live and waiting on the action menu
     flags = fake.read(SYMBOLS.main_flags, 1)[0]
     fake.poke(SYMBOLS.main_flags, bytes([flags | sym.IN_BATTLE_BIT]))
-    fake.poke(SYMBOLS.battle_main_func, struct.pack("<I", 0x0801333D))  # past BATTLE_DATA_LOADING
-    fake.poke(SYMBOLS.controller_func, struct.pack("<I", next(iter(sym.CHOOSE_ACTION))))
+    fake.poke(SYMBOLS.battle_main_func, struct.pack("<I", 0x0801333D))  # past battle_data_loading
+    fake.poke(SYMBOLS.controller_func, struct.pack("<I", next(iter(SYMBOLS.choose_action))))
     fake.poke(SYMBOLS.battle_type_flags, struct.pack("<I", sym.BATTLE_TYPE_TRAINER if trainer else 0))
     fake.poke(SYMBOLS.action_cursor, bytes([0]))
     fake.poke(SYMBOLS.move_cursor, bytes([0]))
@@ -311,7 +311,7 @@ def keys_by_option(battle):
 def test_the_learn_move_prompt_names_the_learners_moves_and_the_way_to_each_answer(tmp_path):
     env, fake = make_battle_env(tmp_path)
     assert "learn_move" not in env.observe().state["battle"]
-    ask_to_learn(fake, at=sym.LEARN_MOVE_ASK, box_open=True)
+    ask_to_learn(fake, at=SYMBOLS.learn_move_ask, box_open=True)
     battle = env.observe().state["battle"]
     assert battle["learn_move"]["new"] == {"id": "ember", "power": 40, "type_name": "FIRE", "uses": 25}
     assert battle["learn_move"]["options"][0] == {"id": "tackle", "kind": "forget", "power": 35, "type_name": "NORMAL", "uses_left": 12, "keys": ["A"]}
@@ -321,17 +321,17 @@ def test_the_learn_move_prompt_names_the_learners_moves_and_the_way_to_each_answ
 
 def test_stop_learning_is_the_same_question_with_yes_and_no_swapped(tmp_path):
     env, fake = make_battle_env(tmp_path)
-    ask_to_learn(fake, at=sym.LEARN_MOVE_STOP, box_open=True, cursor=1)
+    ask_to_learn(fake, at=SYMBOLS.learn_move_stop, box_open=True, cursor=1)
     assert keys_by_option(env.observe().state["battle"]) == {"tackle": ["A"], "watergun": ["A"], "skip": ["UP", "A"]}
 
 
 def test_the_move_list_is_walked_from_its_own_cursor_once_it_has_faded_in(tmp_path):
     env, fake = make_battle_env(tmp_path)
-    ask_to_learn(fake, at=sym.LEARN_MOVE_ASK, box_open=False)
+    ask_to_learn(fake, at=SYMBOLS.learn_move_ask, box_open=False)
     waiting = env.observe().state["battle"]
     assert waiting["learn_move"]["options"] == [] and waiting["input_ready"] is False
-    fake.poke(SYMBOLS.main_callback2, struct.pack("<I", sym.CB2_MOVE_LIST))
-    fake.poke(SYMBOLS.tasks, struct.pack("<IB", sym.TASK_MOVE_LIST, 1))
+    fake.poke(SYMBOLS.main_callback2, struct.pack("<I", SYMBOLS.cb2_move_list))
+    fake.poke(SYMBOLS.tasks, struct.pack("<IB", SYMBOLS.task_move_list, 1))
     fake.poke(SYMBOLS.move_list_cursor, bytes([1]))
     fake.poke(SYMBOLS.palette_fade + sym.PALETTE_FADE_FLAGS, bytes([sym.PALETTE_FADE_ACTIVE]))
     assert env.observe().state["battle"]["learn_move"]["options"] == []
@@ -339,7 +339,7 @@ def test_the_move_list_is_walked_from_its_own_cursor_once_it_has_faded_in(tmp_pa
     assert keys_by_option(env.observe().state["battle"]) == {"tackle": ["UP", "A"], "watergun": ["DOWN", "A"], "skip": ["DOWN", "DOWN", "DOWN", "A"]}
 
 
-@pytest.mark.parametrize("at", [sym.LEARN_MOVE_ASK - 7, sym.LEARN_MOVE_STOP + 5])
+@pytest.mark.parametrize("at", [SYMBOLS.learn_move_ask - 7, SYMBOLS.learn_move_stop + 5])
 def test_the_script_around_the_prompt_is_not_the_prompt(tmp_path, at):
     env, fake = make_battle_env(tmp_path)
     ask_to_learn(fake, at=at, box_open=True)
@@ -359,16 +359,16 @@ def evolving(learn_state, yes_state):
 def test_the_prompt_after_an_evolution_is_read_from_the_evolution_scene(tmp_path):
     env, fake = make_battle_env(tmp_path)
     ask_to_learn(fake, at=0, box_open=False, cursor=1)  # the battle's script is done
-    run_task(fake, sym.TASK_EVOLUTION, evolving(sym.EVO_LEARN_BOX, sym.EVO_LEARN_OPEN_LIST))
+    run_task(fake, SYMBOLS.task_evolution, evolving(sym.EVO_LEARN_BOX, sym.EVO_LEARN_OPEN_LIST))
     battle = env.observe().state["battle"]
     assert battle["learn_move"]["new"]["id"] == "ember" and battle["input_ready"] is True
     assert keys_by_option(battle) == {"tackle": ["UP", "A"], "watergun": ["UP", "A"], "skip": ["A"]}
-    run_task(fake, sym.TASK_EVOLUTION, evolving(sym.EVO_LEARN_BOX, sym.EVO_YES_STOPS))
+    run_task(fake, SYMBOLS.task_evolution, evolving(sym.EVO_LEARN_BOX, sym.EVO_YES_STOPS))
     assert keys_by_option(env.observe().state["battle"]) == {"tackle": ["A"], "watergun": ["A"], "skip": ["UP", "A"]}
-    run_task(fake, sym.TASK_EVOLUTION, evolving(sym.EVO_LEARN_PRINT, sym.EVO_LEARN_OPEN_LIST))
+    run_task(fake, SYMBOLS.task_evolution, evolving(sym.EVO_LEARN_PRINT, sym.EVO_LEARN_OPEN_LIST))
     waiting = env.observe().state["battle"]
     assert waiting["learn_move"]["options"] == [] and waiting["input_ready"] is False
-    run_task(fake, sym.TASK_EVOLUTION, evolving(sym.EVO_LEARN_PRINT - 1, 0))  # "X is trying to learn Ember."
+    run_task(fake, SYMBOLS.task_evolution, evolving(sym.EVO_LEARN_PRINT - 1, 0))  # "X is trying to learn Ember."
     assert "learn_move" not in env.observe().state["battle"]
 
 
@@ -392,19 +392,19 @@ def test_a_move_taught_from_the_party_menu_asks_the_same(tmp_path):
     env, fake = teach_from_the_menu(tmp_path)
     assert env.observe().state["context"] == "busy"
     printer = SYMBOLS.text_printer + sym.PARTY_MENU_PRINTER * sym.PRINTER_SIZE + sym.PRINTER_ACTIVE
-    for text in sym.PARTY_LEARN_TEXTS:
+    for text in SYMBOLS.party_learn_texts:
         run_task(fake, text)
         fake.poke(printer, bytes([1, 0]))  # printing
         assert env.observe().state["learn_move"]["options"] == []
         fake.poke(printer, bytes([1, 2]))  # waiting for a press
         assert keys_by_option(env.observe().state) == {"tackle": ["A"], "watergun": ["A"], "skip": ["A"]}
     fake.poke(SYMBOLS.yes_no_cursor, bytes([1]))
-    run_task(fake, sym.PARTY_LEARN_ASK)
+    run_task(fake, SYMBOLS.party_learn_ask)
     state = env.observe().state
     assert state["context"] == "menu" and "menu" not in state and "battle" not in state
     assert state["learn_move"]["new"] == {"id": "ember", "power": 40, "type_name": "FIRE", "uses": 25}
     assert keys_by_option(state) == {"tackle": ["UP", "A"], "watergun": ["UP", "A"], "skip": ["A"]}
-    run_task(fake, sym.PARTY_LEARN_STOP)
+    run_task(fake, SYMBOLS.party_learn_stop)
     assert keys_by_option(env.observe().state) == {"tackle": ["A"], "watergun": ["A"], "skip": ["UP", "A"]}
 
 
@@ -416,26 +416,26 @@ def test_the_prompt_stays_up_between_the_party_menu_and_the_move_list(tmp_path):
         state = env.observe().state
         return state["context"] == "menu" and state["learn_move"]["options"] == []
 
-    run_task(fake, sym.TASK_PARTY_MENU_CLOSE)
+    run_task(fake, SYMBOLS.task_party_menu_close)
     assert env.observe().state["context"] == "busy", "the party menu closing on anything else"
-    fake.poke(PARTY_MENU + sym.PARTY_MENU_EXIT, word(sym.CB2_PARTY_LEARN_TO_LIST))
+    fake.poke(PARTY_MENU + sym.PARTY_MENU_EXIT, word(SYMBOLS.cb2_party_learn_to_list))
     assert waiting()
     run_task(fake, 0)
     fake.poke(SYMBOLS.summary_screen, word(SUMMARY))
     assert env.observe().state["context"] == "busy", "an ordinary summary screen"
-    fake.poke(SUMMARY + sym.SUMMARY_RETURN, word(sym.CB2_PARTY_LEARN_FROM_LIST))
+    fake.poke(SUMMARY + sym.SUMMARY_RETURN, word(SYMBOLS.cb2_party_learn_from_list))
     assert waiting()
-    run_task(fake, sym.TASK_MOVE_LIST)
-    fake.poke(SYMBOLS.main_callback2, word(sym.CB2_MOVE_LIST))
+    run_task(fake, SYMBOLS.task_move_list)
+    fake.poke(SYMBOLS.main_callback2, word(SYMBOLS.cb2_move_list))
     fake.poke(SYMBOLS.move_list_cursor, bytes([2]))
     assert keys_by_option(env.observe().state) == {"tackle": ["UP", "UP", "A"], "watergun": ["A"], "skip": ["DOWN", "DOWN", "A"]}
     run_task(fake, 0)
     fake.poke(SYMBOLS.summary_screen, word(0))
-    fake.poke(SYMBOLS.main_callback2, word(sym.CB2_PARTY_LEARN_FROM_LIST))
+    fake.poke(SYMBOLS.main_callback2, word(SYMBOLS.cb2_party_learn_from_list))
     assert waiting()
-    fake.poke(SYMBOLS.main_callback2, word(sym.CB2_PARTY_MENU_OPEN))
+    fake.poke(SYMBOLS.main_callback2, word(SYMBOLS.cb2_party_menu_open))
     assert env.observe().state["context"] == "busy", "the party menu opening for anything else"
-    fake.poke(PARTY_MENU + sym.PARTY_MENU_TASK, word(sym.PARTY_LEARN_RETURN))
+    fake.poke(PARTY_MENU + sym.PARTY_MENU_TASK, word(SYMBOLS.party_learn_return))
     assert waiting()
 
 
@@ -597,7 +597,7 @@ def switches(env):
 
 def party_screen(fake, task, *, opened_for=sym.PARTY_CHOOSE, cursor=0, menu_cursor=0):
     fake.poke(SYMBOLS.controller_func, struct.pack("<I", 0))
-    fake.poke(SYMBOLS.main_callback2, struct.pack("<I", sym.CB2_PARTY_SCREEN))
+    fake.poke(SYMBOLS.main_callback2, struct.pack("<I", SYMBOLS.cb2_party_screen))
     fake.poke(SYMBOLS.tasks, struct.pack("<IB", task, 1))
     fake.poke(SYMBOLS.party_menu_action, bytes([opened_for]))
     fake.poke(SYMBOLS.party_menu_slot, bytes([cursor]))
@@ -629,13 +629,13 @@ def test_a_party_of_one_an_egg_and_a_double_battle_offer_no_switch(fight, tmp_pa
 
 def test_the_party_screen_leads_to_a_member_by_its_row(fight):
     env, fake = fight
-    party_screen(fake, sym.TASK_CHOOSE_MEMBER)
+    party_screen(fake, SYMBOLS.task_choose_member)
     assert switches(env) == {"stay": ["B"], "switch to pidgey 2": ["DOWN", "A"], "switch to pidgey": ["DOWN", "DOWN", "DOWN", "A"]}
     battle = env.observe().state["battle"]
     assert (battle["menu"], battle["cursor"], battle["input_ready"], battle["message"]) == ("party", 0, True, "")
-    party_screen(fake, sym.TASK_CHOOSE_MEMBER, cursor=7)  # on CANCEL, one row under the last member
+    party_screen(fake, SYMBOLS.task_choose_member, cursor=7)  # on CANCEL, one row under the last member
     assert switches(env)["switch to pidgey"] == ["UP", "A"]
-    party_screen(fake, sym.TASK_MEMBER_MENU, cursor=3, menu_cursor=1)
+    party_screen(fake, SYMBOLS.task_member_menu, cursor=3, menu_cursor=1)
     assert switches(env) == {"stay": ["B"], "switch to pidgey 2": ["B"], "switch to pidgey": ["UP", "A"]}
 
 
@@ -646,20 +646,20 @@ def test_a_member_keeps_its_id_when_the_screen_shows_another_order(fight):
     assert list(switches(env)) == ["switch to squirtle", "switch to pidgey"]
     fake.give_mon(0, PIDGEY, (TACKLE,), hp=21, personality=900)
     fake.give_mon(1, SQUIRTLE, (TACKLE,), personality=40)
-    party_screen(fake, sym.TASK_CHOOSE_MEMBER)
+    party_screen(fake, SYMBOLS.task_choose_member)
     assert list(switches(env)) == ["stay", "switch to squirtle", "switch to pidgey"]
 
 
 def test_what_the_party_screen_was_opened_for_decides_what_it_offers(fight):
     env, fake = fight
-    party_screen(fake, sym.TASK_CHOOSE_MEMBER, opened_for=sym.PARTY_MUST_CHOOSE)
+    party_screen(fake, SYMBOLS.task_choose_member, opened_for=sym.PARTY_MUST_CHOOSE)
     assert list(switches(env)) == ["switch to pidgey 2", "switch to pidgey"]  # after a faint: no way back
     for opened_for in (sym.PARTY_CANT_SWITCH, sym.PARTY_ABILITY_HOLDS):
-        party_screen(fake, sym.TASK_CHOOSE_MEMBER, opened_for=opened_for)
+        party_screen(fake, SYMBOLS.task_choose_member, opened_for=opened_for)
         assert list(switches(env)) == ["stay"]
-    party_screen(fake, sym.TASK_CHOOSE_MEMBER, opened_for=sym.PARTY_USE_ITEM)
+    party_screen(fake, SYMBOLS.task_choose_member, opened_for=sym.PARTY_USE_ITEM)
     assert switches(env) == {}  # an item is being used, not a switch made
-    party_screen(fake, sym.TASK_CHOOSE_MEMBER)
+    party_screen(fake, SYMBOLS.task_choose_member)
     fake.poke(SYMBOLS.palette_fade + sym.PALETTE_FADE_FLAGS, bytes([sym.PALETTE_FADE_ACTIVE]))
     assert switches(env) == {} and env.observe().state["battle"]["input_ready"] is False
 
@@ -667,8 +667,8 @@ def test_what_the_party_screen_was_opened_for_decides_what_it_offers(fight):
 @pytest.mark.parametrize(
     ("script", "expected"),
     [
-        (sym.WILL_CHANGE_ASK, {"stay": ["DOWN", "A"], "switch to pidgey 2": ["A"], "switch to pidgey": ["A"]}),
-        (sym.USE_NEXT_ASK, {"switch to pidgey 2": ["A"], "switch to pidgey": ["A"], "run": ["DOWN", "A"]}),
+        (SYMBOLS.will_change_ask, {"stay": ["DOWN", "A"], "switch to pidgey 2": ["A"], "switch to pidgey": ["A"]}),
+        (SYMBOLS.use_next_ask, {"switch to pidgey 2": ["A"], "switch to pidgey": ["A"], "run": ["DOWN", "A"]}),
     ],
 )
 def test_the_two_questions_are_answered_by_the_same_options(fight, script, expected):

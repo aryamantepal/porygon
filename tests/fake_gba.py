@@ -33,12 +33,13 @@ class FakeGBA:
         self._frames = 0
         self._keys = 0
         self._held_last_frame = 0
+        symbols = sym.TABLES.get((game_code, revision), SYMBOLS)  # RAM is laid out the same in every revision; code is not
         self._write(SYMBOLS.save_block1_ptr, struct.pack("<I", SAVE_BLOCK1))
         self._write(SYMBOLS.save_block2_ptr, struct.pack("<I", SAVE_BLOCK2))
         self._write(SAVE_BLOCK2 + sym.SB2_ENCRYPTION_KEY, struct.pack("<I", BAG_KEY))
         self._write(SAVE_BLOCK1 + sym.SB1_MAP_GROUP, bytes([3, 0]))
         self._write(SAVE_BLOCK1 + sym.SB1_POS_X, struct.pack("<hh", 5, 7))
-        self._write(SYMBOLS.main_callback1, struct.pack("<I", sym.CB1_OVERWORLD))  # the map is stable
+        self._write(symbols.main_callback1, struct.pack("<I", symbols.cb1_overworld))  # the map is stable
         self._write(SYMBOLS.player_party_count, bytes([1]))
         party = SYMBOLS.player_party
         self._write(party + sym.MON_LEVEL, bytes([5]))

@@ -1,16 +1,28 @@
 """Name -> address tables, one per ROM revision. A table, not logic.
 
-Names follow pret/pokefirered. Struct offsets come from its headers and do
-not change between revisions; the addresses do.
+Names follow pret/pokefirered. Struct offsets, flag ids and the other module
+constants are the same in revisions 0 and 1. Everything that is an address in
+the game (RAM, ROM data, functions, battle scripts) is a field of `Symbols`,
+so a ROM can only be read through its own revision's table.
 
-The BPRE revision 0 addresses below are the commonly cited values and are
-UNVERIFIED until tests/test_firered_rom.py passes against a real ROM. Flip
-`verified` only after that test passes.
+Two separate checks, not to be confused:
+
+- MATCHES PRET. Every address was compared with the symbol maps pret builds,
+  `pokefirered.sym` (revision 0) and `pokefirered_rev1.sym` (revision 1), at
+  commit 3b401eaf14f193946899eb7c056d5ac02a470126 of its `symbols` branch.
+  Struct offsets, flag ids and script offsets were compared with the source at
+  ce6406d8c2eaf46d543c8a2606de0c3cb1951982 (master), for both revisions.
+  tests/test_firered_symbols.py holds the expected values.
+- VERIFIED ON A ROM. `verified` stays False until tests/test_firered_rom.py
+  passes against a real ROM of that revision. Matching pret does not flip it.
+  Comments below that say "found" or "checked" on the ROM are about revision 0;
+  revision 1 has never been run.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -44,16 +56,19 @@ class Symbols:
     battle_text: int  # gDisplayedStringBattle, EWRAM: the last text the battle printed (found by searching for "Wild X appeared!")
     tasks: int  # gTasks, IWRAM: 16 tasks of 0x28 bytes; the game's own menus and prompts each run one
     main_callback2: int  # gMain.callback2: the screen's per-frame callback (the overworld's, or a full-screen menu's)
-    easy_chat_screen: int  # sEasyChatScreen, EWRAM: pointer to the word editor's state struct (null outside the editor)
+    easy_chat_screen: int  # sEasyChatScreen, EWRAM: pointer to the word editor's state struct (stale once the editor closes)
     yes_no_cursor: int  # the menu cursor (sMenu's) while a yes/no prompt is up: 0 YES, 1 NO
     main_callback1: int  # gMain.callback1 (the game's main struct sits at 0x030030F0; main_flags is inside it)
     battle_main_func: int  # gBattleMainFunc: the battle's current phase; found by watching it change from the first frame of a battle
     # Found by diffing memory against the screen over the first 2,900 steps of the first-badge play:
+    # Not a symbol but a place in the heap: InitOverworldBgs (src/overworld.c) resets the heap, takes three 0x800-byte
+    # tilemaps (each behind a 0x10-byte MemBlock header) and then BG0's, whose data so starts at gHeap + 0x1840. The
+    # standard text box is at tile (2, 15) (src/new_menu_helpers.c), so its frame's corner is cell (1, 14): + 0x382.
     text_box_tiles: int  # the text box's tile map (u16 cells; the first is the frame's top-left corner)
     text_printer: int  # sTextPrinters[0] (window 0, the field's text box): currentChar pointer, then its fields
-    # An unnamed byte picked by diffing memory between overworld, dialogue, and Start-menu states:
-    input_locked: int  # 1 while the player cannot move: text, menus, warps, cutscenes
-    # The battle's "Delete a move to make room for X?" prompt; checked by walking it on the ROM (see LEARN_MOVE_ASK below)
+    # Picked by diffing memory between overworld, dialogue, and Start-menu states; pret's name matches:
+    input_locked: int  # sLockFieldControls: 1 while the player cannot move: text, menus, warps, cutscenes
+    # The battle's "Delete a move to make room for X?" prompt; checked by walking it on the ROM (see learn_move_ask below)
     battle_script: int  # gBattlescriptCurrInstr: the battle-script command running now
     battle_yes_no_cursor: int  # gBattleCommunication[CURSOR_POSITION]: 0 YES, 1 NO
     learn_move_state: int  # gBattleScripting.learnMoveState: how far the prompt's command has got
@@ -61,14 +76,80 @@ class Symbols:
     move_to_learn: int  # gMoveToLearn, u16
     move_list_cursor: int  # sMoveSelectionCursorPos: the known moves 0-3, then the new one
     palette_fade: int  # gPaletteFade
-    # The same prompt in the party menu (a TM); see PARTY_LEARN_ASK below
+    # The same prompt in the party menu (a TM); see party_learn_ask below
     party_menu_internal: int  # sPartyMenuInternal, pointer: the task it opens with, then the callback it closes to
     party_menu_slot: int  # gPartyMenu.slotId: the party screen's cursor
     party_menu_move: int  # gPartyMenu.data1, u16: the move being taught
     summary_screen: int  # sMonSummaryScreen, pointer; 0 while no summary screen (the move list is one) is open
-    # Switching in a battle; checked by walking every screen of it on the ROM (see USE_NEXT_ASK below)
+    # Switching in a battle; checked by walking every screen of it on the ROM (see use_next_ask below)
     battler_party_indexes: int  # gBattlerPartyIndexes, u16[4]: the party slot our battler came from
     party_menu_action: int  # gPartyMenu.action: what the screen was opened for
+    # Code and battle-script addresses: what the pointers above hold in each state. A function's is its symbol + 1 (Thumb).
+    # Values of controller_func: HandleInputChooseAction and (OakOldMan)HandleInputChooseMove. The first battle (the
+    # rival's, in the lab) runs the tutorial controller, battle_controller_oak_old_man.c; every later battle runs the
+    # ordinary battle_controller_player.c. Each pair was found by pressing a direction in a state and seeing the action
+    # (or move) cursor move only under that handler.
+    choose_action: frozenset[int]
+    choose_move: frozenset[int]
+    # A move learned in battle with four already known (BattleScript_AskToLearnMove in pret/pokefirered
+    # data/battle_scripts_1.s). The script asks "Delete a move to make room for X?" (yesnoboxlearnmove, + 0x11):
+    # YES opens the move list, and NO, or the new move picked from the list, goes on to "Stop learning X?"
+    # (yesnoboxstoplearningmove, + 0x20). Both addresses were read from battle_script with each prompt up.
+    # Between them the script only prints the second question.
+    learn_move_ask: int
+    learn_move_stop: int
+    cb2_move_list: int  # CB2_RunPokemonSummaryScreen: main_callback2 while the move list is open
+    task_move_list: int  # Task_InputHandler_SelectOrForgetMove: its one task
+    task_evolution: int  # Task_EvolutionScene; see TASK_DATA below
+    # The party menu's version, after a TM is used on a Pokemon with four moves: one task per step, found by walking the prompt
+    # on the ROM frame by frame. The question and the line before the list are text that waits for a press. Between the party
+    # menu and the list neither has a task, so the callbacks they hand over with tell this list from an ordinary summary screen.
+    party_learn_ask: int  # Task_HandleReplaceMoveYesNoInput: a yes/no box
+    party_learn_stop: int  # Task_HandleStopLearningMoveYesNoInput: the other one
+    # Task_ReplaceMoveYesNo, Task_ShowSummaryScreenToForgetMove, Task_StopLearningMoveYesNo: the text up to
+    # "Should a move be deleted?", "Which move?", "Stop trying?"
+    party_learn_texts: frozenset[int]
+    party_learn_return: int  # Task_ReturnToPartyMenuWhileLearningMove: the party menu fading back in after the list
+    cb2_party_learn_to_list: int  # CB2_ShowSummaryScreenToForgetMove
+    cb2_party_learn_from_list: int  # CB2_ReturnToPartyMenuWhileLearningMove
+    task_party_menu_close: int  # Task_ClosePartyMenuAndSetCB2
+    cb2_party_menu_open: int  # CB2_InitPartyMenu
+    # A switch in battle (pret/pokefirered data/battle_scripts_1.s and src/party_menu.c). Two yes/no boxes lead to the party
+    # screen: "Use next POKéMON?" after a faint in a wild battle (BattleScript_HandleFaintedMon + 0x35), and "Will X change
+    # POKéMON?" when a trainer sends out the next one (BattleScript_FaintedMonTryChoose + 0x69). Both addresses were read
+    # from battle_script with each box up; the byte before battle_yes_no_cursor is 1 then (YES_NO_BOX_OPEN).
+    # After a faint in a trainer battle the party screen opens by itself, and cancel does nothing on it.
+    use_next_ask: int
+    will_change_ask: int
+    cb2_party_screen: int  # CB2_UpdatePartyMenu
+    task_choose_member: int  # Task_HandleChooseMonInput: the party screen waits for a member, or its CANCEL (cursor 7)
+    task_member_menu: int  # Task_HandleSelectionMenuInput: SHIFT or SEND OUT / SUMMARY / CANCEL, for the member chosen; its cursor is yes_no_cursor
+    # Values of battle_main_func during a battle's start, before gBattleMons holds this battle's Pokémon (its opponent
+    # block still shows the last battle's): BeginBattleIntroDummy, BeginBattleIntro, BattleIntroGetMonsData,
+    # BattleIntroPrepareBackgroundSlide, BattleIntroDrawTrainersOrMonsSprites. Seen unchanged at the start of a wild
+    # battle, a trainer battle, the gym leader's and the rival's; the next phase (BattleIntroDrawPartySummaryScreens)
+    # is the first with the data loaded.
+    battle_data_loading: frozenset[int]
+    # CB1_Overworld: main_callback1 while the map is stable. It is 0 while a warp tears the old map down and loads the
+    # new one (about ten frames, during which the map id is new but the player object and the object list are still the
+    # old map's).
+    cb1_overworld: int
+    task_yes_no: int  # Task_YesNoMenu_HandleInput: a yes/no prompt waiting on a choice
+    # Task_ShopMenu: the mart clerk's BUY / SELL / SEE YA! menu, under both "May I help you?" and "Is there anything else
+    # I can do?" (the Viridian mart, replayed from the first-badge Opus run). Its cursor is sMenu's, the yes/no cursor's
+    # byte; the byte two after it is the last slot (2). SEE YA! and cancel both leave.
+    task_shop_menu: int
+    task_start_menu: int  # Task_StartMenuHandleInput
+    # The Easy Chat word editor (pret/pokefirered src/easy_chat_2.c, the profile screen the first-badge run stalled in).
+    # DoEasyChatScreen sets gMain.callback2 to CB2_EasyChatScreen and runs Task_InitEasyChat, which hands over to
+    # Task_RunEasyChat once the screen is drawn. Both addresses were read from the running game on a state inside the
+    # editor, then matched to the source.
+    cb2_easy_chat: int
+    task_easy_chat: int
+    # main_callback2 while a full-screen menu is open (the overworld's is CB2_Overworld): CB2_BuyMenu, CB2_NamingScreen,
+    # CB2_UpdatePartyMenu, CB2_BagMenuRun, CB2_TrainerCard, CB2_InitTrainerCard, CB2_InitOptionMenu. The trainer card's
+    # two are its steady state and its opening.
+    cb2_screens: Mapping[int, str]
 
 
 # Offsets inside SaveBlock1 (include/global.h).
@@ -192,15 +273,9 @@ STATUS1_FREEZE = 0x20
 STATUS1_PARALYSIS = 0x40
 STATUS1_TOXIC = 0x80
 MESSAGE_MAX = 1000
-# Values of controller_func on BPRE rev 0 (Thumb addresses of the input handlers). The first
-# battle (the rival's, in the lab) runs the tutorial controller, whose handlers sit at 0x080E7...;
-# every later battle runs the ordinary player controller. Each pair was found by pressing a
-# direction in a state and seeing the action (or move) cursor move only under that handler.
-CHOOSE_ACTION = frozenset({0x080E763D, 0x0802E439})
-CHOOSE_MOVE = frozenset({0x080E7989, 0x0802EA11})
 # In a battle the message window is window 0, so its text printer is sTextPrinters[0] (`text_printer`).
 # Its `active` byte (offset 0x1B) is 1 while a message is on the window, and `state` (0x1C) is where
-# RenderText is: 0 printing, 1/2/3 waiting for A or B at a prompt (the down arrow blinks), 5 a timed pause.
+# RenderText is: 0 printing, 1/2/3 waiting for A or B at a prompt (the down arrow blinks), 5 a wait for a sound (pret: RENDER_STATE_WAIT_SE).
 # Found by branch-testing replayed battles: at 1/2/3 A moves the printer on and WAIT never does,
 # at 0 and 5 neither is needed, and the controller's handler (and the string's last character) say nothing.
 PRINTER_ACTIVE = 0x1B
@@ -210,65 +285,31 @@ BATTLE_PRINTER = 0
 # pret/pokefirered include/constants/battle.h). Its printer, at 0x02020394, was read waiting at two of his prompts.
 OAK_PRINTER = 24
 BATTLE_TEXT_MAX = 300
-# A move learned in battle with four already known (BattleScript_AskToLearnMove in pret/pokefirered
-# data/battle_scripts_1.s). The script asks "Delete a move to make room for X?" (yesnoboxlearnmove, at LEARN_MOVE_ASK):
-# YES opens the move list, and NO, or the new move picked from the list, goes on to "Stop learning X?"
-# (yesnoboxstoplearningmove, at LEARN_MOVE_STOP). Both addresses were read from battle_script with each prompt up.
-# Between them the script only prints the second question.
-LEARN_MOVE_ASK, LEARN_MOVE_STOP = 0x081D8A2C, 0x081D8A3B
 LEARN_MOVE_BOX_OPEN = 1  # learn_move_state while the yes/no box takes input
-CB2_MOVE_LIST = 0x08137EE9  # gMain.callback2 and the one task of the move list
-TASK_MOVE_LIST = 0x081393D5
 MOVE_LIST_NEW = 4  # the new move's row, under the four known ones
 BATTLE_STRUCT_EXP_GETTER = 0x10  # u8, a party slot; the offset yesnoboxlearnmove itself loads before it opens the list
-# The evolution scene asks the same, with the battle's cursor byte and move list, but from its own task. The task's data
-# (u16s) holds its state, how far the prompt has got, which question is up (the step YES leads to) and the party slot.
+# The evolution scene (task_evolution) asks the same, with the battle's cursor byte and move list, but from its own
+# task. The task's data (u16s) holds its state, how far the prompt has got, which question is up (the step YES leads to) and the party slot.
 TASK_DATA = 0x8  # in a struct Task
-TASK_EVOLUTION = 0x080CE8DD
 EVO_STATE, EVO_LEARN_STATE, EVO_YES_STATE, EVO_PARTY_SLOT = 0, 6, 7, 10
 EVO_REPLACE_MOVE = 22  # EVO_STATE once four moves are known and there is a fifth to learn
 EVO_LEARN_PRINT, EVO_LEARN_BOX, EVO_LEARN_OPEN_LIST, EVO_LEARN_LIST = 3, 4, 5, 6
 EVO_YES_STOPS = 11  # EVO_YES_STATE under "Stop learning X?"; EVO_LEARN_OPEN_LIST under "Delete a move?"
-# The party menu's version, after a TM is used on a Pokemon with four moves: one task per step, found by walking the prompt
-# on the ROM frame by frame. The question and the line before the list are text that waits for a press. Between the party
-# menu and the list neither has a task, so the callbacks they hand over with tell this list from an ordinary summary screen.
-PARTY_LEARN_ASK, PARTY_LEARN_STOP = 0x08125DBD, 0x08126171  # the yes/no boxes
-PARTY_LEARN_TEXTS = frozenset({0x08125D89, 0x08125E1D, 0x0812613D})  # up to "Should a move be deleted?", "Which move?", "Stop trying?"
-PARTY_LEARN_RETURN = 0x08125F15  # the party menu fading back in after the list
-CB2_PARTY_LEARN_TO_LIST, CB2_PARTY_LEARN_FROM_LIST = 0x08125E4D, 0x08125E85
-TASK_PARTY_MENU_CLOSE, CB2_PARTY_MENU_OPEN = 0x0811FAB5, 0x0811EBD1
 PARTY_MENU_TASK, PARTY_MENU_EXIT = 0x0, 0x4  # in struct PartyMenuInternal
 SUMMARY_RETURN = 0x32F8  # the summary screen's savedCallback
 PARTY_MENU_PRINTER = 6  # the text printer of the party menu's message window
 PRINTER_SIZE = 0x24
-# A switch in battle (pret/pokefirered data/battle_scripts_1.s and src/party_menu.c). Two yes/no boxes lead to the party
-# screen: "Use next POKéMON?" after a faint in a wild battle, and "Will X change POKéMON?" when a trainer sends out the
-# next one. Both addresses were read from battle_script with each box up; the byte before battle_yes_no_cursor is 1 then.
-# After a faint in a trainer battle the party screen opens by itself, and cancel does nothing on it.
-USE_NEXT_ASK, WILL_CHANGE_ASK = 0x081D86D2, 0x081D874F
-YES_NO_BOX_OPEN = 1
-CB2_PARTY_SCREEN = 0x0811EBA1
-TASK_CHOOSE_MEMBER = 0x0811FB29  # the party screen waits for a member, or its CANCEL (cursor 7)
-TASK_MEMBER_MENU = 0x08122C5D  # SHIFT or SEND OUT / SUMMARY / CANCEL, for the member chosen; its cursor is yes_no_cursor
+YES_NO_BOX_OPEN = 1  # the byte before battle_yes_no_cursor while a switch's yes/no box is up
 # Values of party_menu_action. While the screen is open the game keeps the party in the order it shows, the battler first.
 PARTY_CHOOSE, PARTY_MUST_CHOOSE, PARTY_CANT_SWITCH, PARTY_USE_ITEM, PARTY_ABILITY_HOLDS = range(5)
 PALETTE_FADE_FLAGS, PALETTE_FADE_ACTIVE = 0x7, 0x80  # the game ignores the list's keys until the screen has faded in
 # Cut, Fly, Surf, Strength, Flash, Rock Smash, Waterfall, Dive: the list refuses to forget these
 HM_MOVES = frozenset({15, 19, 57, 70, 148, 249, 127, 291})
-# Values of battle_main_func during a battle's start, before gBattleMons holds this battle's
-# Pokémon (its opponent block still shows the last battle's). Seen unchanged at the start of a
-# wild battle, a trainer battle, the gym leader's and the rival's; the next phase (0x0801333D)
-# is the first with the data loaded.
-BATTLE_DATA_LOADING = frozenset({0x080123BD, 0x080123C1, 0x08012FAD, 0x08013021, 0x08013071})
 ACTION_FIGHT, ACTION_BAG, ACTION_PARTY, ACTION_RUN = 0, 1, 2, 3
 # The cell at text_box_tiles holds the box frame's top-left tile (0xF201) while a box is drawn, and 0 or
 # the blank tile (0xE000) after it is cleared. A full-screen menu (the naming screen) can leave the same
 # frame tile in that buffer while it shows other layers, so the field's layer must also be the one on screen:
 # its BG0 control register has screen base block 31 (the naming screen uses 30).
-# gMain.callback1 is the overworld's per-frame callback while the map is stable, and 0 while a warp
-# tears the old map down and loads the new one (about ten frames, during which the map id is new but
-# the player object and the object list are still the old map's).
-CB1_OVERWORLD = 0x08056535
 TEXT_BOX_TOP_LEFT = 0xF201
 BG0_CONTROL = 0x04000008
 BG_SCREEN_BASE_MASK, FIELD_BG_SCREEN_BASE = 0x1F00, 0x1F00
@@ -304,32 +345,19 @@ SB1_VARS = 0x1000  # u16[], indexed by variable id - FIRST_VAR; checked on the s
 OBSTACLE_GRAPHICS = frozenset({94, 95})
 # The game's menus and prompts each run a task in gTasks. Found by diffing the task list with and without them:
 TASK_SIZE, TASK_COUNT, TASK_ACTIVE = 0x28, 16, 0x4
-TASK_YES_NO = 0x0809CE55  # a yes/no prompt waiting on a choice
-# The mart clerk's BUY / SELL / SEE YA! menu, under both "May I help you?" and "Is there anything else I can do?"
-# (the Viridian mart, replayed from the first-badge Opus run). Its cursor is sMenu's, the yes/no cursor's byte;
-# the byte two after it is the last slot (2). SEE YA! and cancel both leave.
-TASK_SHOP_MENU = 0x0809AC11
 SHOP_OPTIONS = ("BUY", "SELL", "SEE YA!")
 MENU_LAST_SLOT = 2  # bytes after yes_no_cursor: sMenu.maxCursorPos
-TASK_START_MENU = 0x0806F1F1
-# The Easy Chat word editor (pret/pokefirered src/easy_chat_2.c, the profile screen the first-badge run stalled in).
-# DoEasyChatScreen sets gMain.callback2 to CB2_EasyChatScreen and runs Task_InitEasyChat, which hands over to
-# Task_RunEasyChat once the screen is drawn. Both addresses were read from the running game on a state inside the
-# editor (callback2 0x080FEC0D, the one live task 0x080FEC91), then matched to the source: the two functions sit
-# in that order with CB2_EasyChatScreen first.
-CB2_EASY_CHAT = 0x080FEC0D
-TASK_EASY_CHAT = 0x080FEC91
-# The prompts are told apart by the editor's own state, not by the yes/no cursor: sMenu keeps its last values after
-# a prompt closes, so its bytes read as a prompt long after. The editor's screen struct (the pointer at
-# easy_chat_screen) has a byte at EASY_CHAT_PROMPT_STATE that is 0 while editing, 0/2/3 in the word pickers, and,
-# measured on the ROM by diffing the editor against each prompt: 4 with "Quit editing?" up (B) and 6 with "Your
-# profile is as shown. Okay?" up (START); it returns to 0 when the prompt closes. Both are yes/no with YES at slot 0.
-EASY_CHAT_PROMPT_STATE = 0x14
+# The word editor's prompts are told apart by its own state, not by the yes/no cursor: sMenu keeps its last values after
+# a prompt closes, so its bytes read as a prompt long after. The editor's screen struct (struct EasyChatScreen, the
+# pointer at easy_chat_screen) has its `state` at EASY_CHAT_PROMPT_STATE: 0 while editing, 1/2/3 in the footer and the
+# word pickers, and, measured on the ROM by diffing the editor against each prompt: 4 with "Quit editing?" up (B) and 6
+# with "Your profile is as shown. Okay?" up (START). Both are yes/no with YES at slot 0.
+# Before adapter 21 this was read as 0x14 past the pointer at 0x02003204. That word is no symbol: it is the `next` field
+# (+ 0xC) of the heap block before the struct's, so it holds the struct's MemBlock header, 0x10 bytes before the struct.
+# Same byte, but only while the heap has the layout it was found in.
+EASY_CHAT_PROMPT_STATE = 0x04
 EASY_CHAT_QUIT_STATE = 4
 EASY_CHAT_CONFIRM_STATE = 6
-# gMain.callback2 while a full-screen menu is open (the overworld's is 0x080565B5); the trainer card's two are its
-# opening and its steady state
-CB2_SCREENS = {0x0809ADE5: "shop buy list", 0x0809FB71: "naming screen", 0x0811EBA1: "party screen", 0x08107EE1: "bag", 0x08089071: "trainer card", 0x080895B9: "trainer card", 0x0808835D: "options"}
 # struct MapLayout: width s32, height s32, border ptr, map ptr, primaryTileset ptr at 0x10, secondaryTileset ptr
 # at 0x14. struct Tileset: metatileAttributes ptr at 0x14, one u32 per metatile; bits 0-8 are the metatile's
 # behaviour. The primary tileset holds metatile ids 0 to 0x27F, the secondary the rest.
@@ -364,53 +392,122 @@ COLLISION_SHIFT = 10
 COLLISION_MASK = 0x3
 
 
-TABLES: dict[tuple[str, int], Symbols] = {
-    ("BPRE", 0): Symbols(
-        game_code="BPRE",
-        revision=0,
-        verified=False,
-        save_block1_ptr=0x03005008,
-        save_block2_ptr=0x0300500C,
-        player_party_count=0x02024029,
-        player_party=0x02024284,
-        object_events=0x02036E38,
-        map_header=0x02036DFC,
-        map_groups=0x083526A8,
-        backup_map_layout=0x03005040,
-        main_flags=0x03003529,
-        battle_mons=0x02023BE4,
-        battle_type_flags=0x02022B4C,
-        battle_moves=0x08250C04,
-        move_names=0x08247094,
-        string_var4=0x02021D18,
-        action_cursor=0x02023FF8,
-        move_cursor=0x02023FFC,
-        controller_func=0x03004FE0,
-        battle_text=0x0202298C,
-        tasks=0x03005090,
-        main_callback2=0x030030F4,
-        easy_chat_screen=0x02003204,
-        yes_no_cursor=0x0203ADE6,
-        main_callback1=0x030030F0,
-        battle_main_func=0x03004F84,
-        text_box_tiles=0x02001BC2,
-        text_printer=0x02020034,
-        input_locked=0x03000F9C,
-        battle_script=0x02023D74,
-        battle_yes_no_cursor=0x02023E83,
-        learn_move_state=0x02023FE3,
-        battle_struct=0x02023FE8,
-        move_to_learn=0x02024022,
-        move_list_cursor=0x0203B16D,
-        palette_fade=0x02037AB8,
-        party_menu_internal=0x0203B09C,
-        party_menu_slot=0x0203B0A9,
-        party_menu_move=0x0203B0AE,
-        summary_screen=0x0203B140,
-        battler_party_indexes=0x02023BCE,
-        party_menu_action=0x0203B0AB,
-    ),
-}
+# pokefirered.sym, at the commit cited at the top.
+BPRE_REV0 = Symbols(
+    game_code="BPRE",
+    revision=0,
+    verified=False,
+    save_block1_ptr=0x03005008,
+    save_block2_ptr=0x0300500C,
+    player_party_count=0x02024029,
+    player_party=0x02024284,
+    object_events=0x02036E38,
+    map_header=0x02036DFC,
+    map_groups=0x083526A8,
+    backup_map_layout=0x03005040,
+    main_flags=0x03003529,
+    battle_mons=0x02023BE4,
+    battle_type_flags=0x02022B4C,
+    battle_moves=0x08250C04,
+    move_names=0x08247094,
+    string_var4=0x02021D18,
+    action_cursor=0x02023FF8,
+    move_cursor=0x02023FFC,
+    controller_func=0x03004FE0,
+    battle_text=0x0202298C,
+    tasks=0x03005090,
+    main_callback2=0x030030F4,
+    easy_chat_screen=0x0203ACE8,
+    yes_no_cursor=0x0203ADE6,
+    main_callback1=0x030030F0,
+    battle_main_func=0x03004F84,
+    text_box_tiles=0x02001BC2,
+    text_printer=0x02020034,
+    input_locked=0x03000F9C,
+    battle_script=0x02023D74,
+    battle_yes_no_cursor=0x02023E83,
+    learn_move_state=0x02023FE3,
+    battle_struct=0x02023FE8,
+    move_to_learn=0x02024022,
+    move_list_cursor=0x0203B16D,
+    palette_fade=0x02037AB8,
+    party_menu_internal=0x0203B09C,
+    party_menu_slot=0x0203B0A9,
+    party_menu_move=0x0203B0AE,
+    summary_screen=0x0203B140,
+    battler_party_indexes=0x02023BCE,
+    party_menu_action=0x0203B0AB,
+    choose_action=frozenset({0x080E763D, 0x0802E439}),
+    choose_move=frozenset({0x080E7989, 0x0802EA11}),
+    learn_move_ask=0x081D8A2C,
+    learn_move_stop=0x081D8A3B,
+    cb2_move_list=0x08137EE9,
+    task_move_list=0x081393D5,
+    task_evolution=0x080CE8DD,
+    party_learn_ask=0x08125DBD,
+    party_learn_stop=0x08126171,
+    party_learn_texts=frozenset({0x08125D89, 0x08125E1D, 0x0812613D}),
+    party_learn_return=0x08125F15,
+    cb2_party_learn_to_list=0x08125E4D,
+    cb2_party_learn_from_list=0x08125E85,
+    task_party_menu_close=0x0811FAB5,
+    cb2_party_menu_open=0x0811EBD1,
+    use_next_ask=0x081D86D2,
+    will_change_ask=0x081D874F,
+    cb2_party_screen=0x0811EBA1,
+    task_choose_member=0x0811FB29,
+    task_member_menu=0x08122C5D,
+    battle_data_loading=frozenset({0x080123BD, 0x080123C1, 0x08012FAD, 0x08013021, 0x08013071}),
+    cb1_overworld=0x08056535,
+    task_yes_no=0x0809CE55,
+    task_shop_menu=0x0809AC11,
+    task_start_menu=0x0806F1F1,
+    cb2_easy_chat=0x080FEC0D,
+    task_easy_chat=0x080FEC91,
+    cb2_screens={0x0809ADE5: "shop buy list", 0x0809FB71: "naming screen", 0x0811EBA1: "party screen", 0x08107EE1: "bag", 0x08089071: "trainer card", 0x080895B9: "trainer card", 0x0808835D: "options"},
+)
+
+# pokefirered_rev1.sym, at the same commit. Every RAM address in the table is the same as in revision 0, and every ROM
+# address differs, so only the ROM ones are listed. text_box_tiles is not a symbol; it is the same because none of the
+# source its place in the heap depends on (see the field) is conditional on the revision.
+BPRE_REV1 = replace(
+    BPRE_REV0,
+    revision=1,
+    verified=False,
+    battle_moves=0x08250C74,
+    move_names=0x08247104,
+    map_groups=0x08352718,
+    choose_action=frozenset({0x080E7651, 0x0802E44D}),
+    choose_move=frozenset({0x080E799D, 0x0802EA25}),
+    learn_move_ask=0x081D8A9C,
+    learn_move_stop=0x081D8AAB,
+    cb2_move_list=0x08137F61,
+    task_move_list=0x0813944D,
+    task_evolution=0x080CE8F1,
+    party_learn_ask=0x08125E35,
+    party_learn_stop=0x081261E9,
+    party_learn_texts=frozenset({0x08125E01, 0x08125E95, 0x081261B5}),
+    party_learn_return=0x08125F8D,
+    cb2_party_learn_to_list=0x08125EC5,
+    cb2_party_learn_from_list=0x08125EFD,
+    task_party_menu_close=0x0811FB2D,
+    cb2_party_menu_open=0x0811EC49,
+    use_next_ask=0x081D8742,
+    will_change_ask=0x081D87BF,
+    cb2_party_screen=0x0811EC19,
+    task_choose_member=0x0811FBA1,
+    task_member_menu=0x08122CD5,
+    battle_data_loading=frozenset({0x080123D1, 0x080123D5, 0x08012FC1, 0x08013035, 0x08013085}),
+    cb1_overworld=0x08056549,
+    task_yes_no=0x0809CE69,
+    task_shop_menu=0x0809AC25,
+    task_start_menu=0x0806F205,
+    cb2_easy_chat=0x080FEC85,
+    task_easy_chat=0x080FED09,
+    cb2_screens={0x0809ADF9: "shop buy list", 0x0809FB85: "naming screen", 0x0811EC19: "party screen", 0x08107F59: "bag", 0x08089085: "trainer card", 0x080895CD: "trainer card", 0x08088371: "options"},
+)
+
+TABLES: dict[tuple[str, int], Symbols] = {(table.game_code, table.revision): table for table in (BPRE_REV0, BPRE_REV1)}
 
 
 def lookup(game_code: str, revision: int) -> Symbols:
