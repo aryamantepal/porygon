@@ -112,6 +112,14 @@ def make_player(spec: dict[str, Any], model: ChatModel):
         from agents.direct import DirectPolicy
 
         return DirectPolicy(model, examples=examples, **knowledge(spec))
+    if name == "direct_frame":
+        from agents.direct import FramePolicy
+
+        return FramePolicy(model, frame_scale=spec.get("frame_scale", 4))
+    if name == "random_buttons":
+        from agents.direct import RandomButtons
+
+        return RandomButtons(seed=spec.get("seed", 0))
     if name == "react":
         from agents.react import ReAct
 

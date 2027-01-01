@@ -19,6 +19,11 @@ const ARCHITECTURES: Record<string, Architecture> = {
     trace: "One pass from the current snapshot to one action.",
     empty: "No trace: this player is asked for the action alone.",
   },
+  direct_frame: {
+    label: "Direct policy (screen only)",
+    trace: "One pass from the current screen to one action. The player never sees the game's state.",
+    empty: "No trace: this player is asked for the action alone.",
+  },
   react: {
     label: "ReAct",
     trace: "The thought written before each action.",

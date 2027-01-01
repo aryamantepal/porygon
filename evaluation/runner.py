@@ -30,7 +30,7 @@ from typing import Any
 
 from agents.models import ModelCall
 from agents.protocol import Decision, Player, TrialOutcome
-from environments.protocol import Action, Environment, Observation, Press, RamStateSource
+from environments.protocol import Action, Environment, InputStateSource, Observation, Press, RamStateSource
 from environments.roles import input_locked
 from evaluation import checkpoint as checkpoints
 from evaluation.goals import Chain, Goal, Level
@@ -314,7 +314,7 @@ def _run_trial(
             if reason:
                 close(False, reason)
                 break
-            wait = _wait_action(observation, env.legal_actions()) if auto_wait else None
+            wait = _wait_action(env, observation, env.legal_actions()) if auto_wait else None
             if wait is None:
                 waits_in_row = 0
             elif waits_in_row < auto_wait:
@@ -423,9 +423,13 @@ def _carry(player: Player, goal: str) -> str:
     return "start_trial"
 
 
-def _wait_action(observation: Observation, legal_actions: Sequence[Action]) -> Action | None:
-    """The adapter's wait action, when the snapshot says input is locked and the adapter has one."""
+def _wait_action(env: Environment, observation: Observation, legal_actions: Sequence[Action]) -> Action | None:
+    """The adapter's wait action, when input is locked and the adapter has one.
+
+    Read from the snapshot, or from the adapter when the mode leaves the state out (visual)."""
     state = observation.state
+    if state is None and isinstance(env, InputStateSource):
+        state = env.input_state()
     if not input_locked(state):
         return None
     key = (state.get("controls") or {}).get("wait")

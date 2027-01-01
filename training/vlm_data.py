@@ -29,22 +29,21 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from agents.direct.frame import build_frame_prompt, parse_answer  # noqa: F401  (parse_answer is re-exported for the trainer)
+from agents.direct.prompts import FRAME_ANSWER, FRAME_SYSTEM
 from environments.roles import input_locked
 from evaluation.goals import Chain, Goal
 from training.data import chain_of, current_goal, level_steps
 
-SYSTEM = ("You play a Game Boy Advance game by looking at its screen. Each turn you get the current "
-          "screen, the goal and the legal actions, and you choose one action.")
-ANSWER_ONLY = "Reply with <answer>ACTION</answer>, where ACTION is one of the legal actions."
+SYSTEM = FRAME_SYSTEM
+ANSWER_ONLY = FRAME_ANSWER
 TAGGED = ("Reply with <perception>what the screen shows</perception><reasoning>what to do next and why"
           "</reasoning><answer>ACTION</answer>, where ACTION is one of the legal actions.")
-_ANSWER = re.compile(r"<answer>\s*([^<]*?)\s*</answer>", re.IGNORECASE)
 
 
 def reply_text(action: str, teacher: Mapping[str, str] | None = None) -> str:
@@ -55,21 +54,12 @@ def reply_text(action: str, teacher: Mapping[str, str] | None = None) -> str:
             f"<reasoning>{teacher['reasoning']}</reasoning><answer>{action}</answer>")
 
 
-def parse_answer(reply: str, legal: Sequence[str]) -> str | None:
-    """The action in the last `<answer>` of `reply`, or None when it is missing or not legal."""
-    found = _ANSWER.findall(reply)
-    if not found:
-        return None
-    action = found[-1].upper()
-    return action if action in legal else None
-
-
 def vlm_record(pair: Mapping[str, Any], goal: Goal, teacher: Mapping[str, str] | None = None) -> dict[str, Any]:
     """One chat record in the Qwen-VL layout: system, user (image, then text), assistant."""
     action = pair["presses"][0]["key"]
     legal = pair["legal_actions"]
     instruction = TAGGED if teacher is not None else ANSWER_ONLY
-    text = f"Goal: {goal.text}\nLegal actions: {', '.join(legal)}\n{instruction}"
+    text = build_frame_prompt(goal.text, legal, instruction)
     return {
         "messages": [
             {"role": "system", "content": SYSTEM},

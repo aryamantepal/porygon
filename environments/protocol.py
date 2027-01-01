@@ -114,6 +114,17 @@ class Environment(Protocol):
 
 
 @runtime_checkable
+class InputStateSource(Protocol):
+    """Optional capability: an adapter that can say whether input is locked even when its snapshots carry no state.
+
+    For the runner's `auto_wait` only. It is never put in an observation, so a visual-mode player does not see it."""
+
+    def input_state(self) -> Mapping[str, Any]:
+        """The snapshot fields `environments.roles.input_locked` reads, plus `controls`."""
+        ...
+
+
+@runtime_checkable
 class RamStateSource(Protocol):
     """Optional capability: an adapter that can describe its game's memory as a plain snapshot."""
 
