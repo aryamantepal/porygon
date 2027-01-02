@@ -141,6 +141,38 @@
       "levels_reached": 4,
       "levels_total": 4,
       "goal": "Leave your bedroom by going down the stairs. -> Leave the house and step outside. -> Get your first Pokémon. -> Follow the road north out of town to the first route."
+    },
+    {
+      "name": "qwen3vl-sft-route-1",
+      "title": "Qwen3-VL-8B fine-tuned, route 1",
+      "summary": "One of five trials from the bedroom to Route 1, all of which arrived. The player is Qwen3-VL-8B with our fine-tuned LoRA adapter, and it sees only the screen. This route and starting point are in its training data, so the run shows a familiar path, not a new area.",
+      "game": "firered",
+      "agent": "direct_frame",
+      "model": "mlx-community/Qwen3-VL-8B-Instruct-8bit",
+      "success": true,
+      "steps": 663,
+      "model_calls": 321,
+      "prompt_tokens": 225481,
+      "completion_tokens": 2336,
+      "levels_reached": 4,
+      "levels_total": 4,
+      "goal": "Leave your bedroom by going down the stairs. -> Leave the house and step outside. -> Get your first Pokémon. -> Follow the road north out of town to the first route."
+    },
+    {
+      "name": "qwen3vl-base-route-1",
+      "title": "Qwen3-VL-8B base, route 1",
+      "summary": "The same model without the fine-tuning, on the same task and starting point. It sees only the screen, and used all 60 steps allowed for the first level without finding the stairs. None of its five trials left the bedroom.",
+      "game": "firered",
+      "agent": "direct_frame",
+      "model": "mlx-community/Qwen3-VL-8B-Instruct-8bit",
+      "success": false,
+      "steps": 60,
+      "model_calls": 60,
+      "prompt_tokens": 42180,
+      "completion_tokens": 480,
+      "levels_reached": 0,
+      "levels_total": 1,
+      "goal": "Leave your bedroom by going down the stairs. -> Leave the house and step outside. -> Get your first Pokémon. -> Follow the road north out of town to the first route."
     }
   ]
 }
