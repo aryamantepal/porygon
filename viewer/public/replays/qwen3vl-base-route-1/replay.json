@@ -1,0 +1,1984 @@
+{
+  "format": "porygon-replay",
+  "version": 1,
+  "run": {
+    "game": "firered",
+    "agent": "direct_frame",
+    "model": "mlx-community/Qwen3-VL-8B-Instruct-8bit",
+    "config_hash": "a9f9c68b1ead38979a52da9d81f804051ceb8d7aabaaa7fbfd75d7e2e9d7d7a1",
+    "trial": 0,
+    "outcome": {
+      "success": false,
+      "reason": "level_max_steps",
+      "steps": 60,
+      "decisions": 60,
+      "invalid_decisions": 0,
+      "model_calls": 60,
+      "prompt_tokens": 42180,
+      "completion_tokens": 480,
+      "wall_seconds": 117.13347720890306,
+      "frames": 1440,
+      "final_progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      },
+      "levels_reached": 0,
+      "levels": [
+        {
+          "task_id": "firered-downstairs",
+          "met": false,
+          "steps": 60,
+          "decisions": 60,
+          "model_calls": 60,
+          "reason": "level_max_steps"
+        }
+      ]
+    },
+    "task_id": "firered-starter-chain",
+    "goal": "Leave your bedroom by going down the stairs. -> Leave the house and step outside. -> Get your first Pok\u00e9mon. -> Follow the road north out of town to the first route."
+  },
+  "steps": [
+    {
+      "i": 0,
+      "frame": "frames/000000.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 6,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 1,
+      "frame": "frames/000001.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 7,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 2,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 3,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 4,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 5,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 6,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 7,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 8,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 9,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 10,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 11,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 12,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 13,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 14,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 15,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 16,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 17,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 18,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 19,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 20,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 21,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 22,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 23,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 24,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 25,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 26,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 27,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 28,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 29,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 30,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 31,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 32,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 33,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 34,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 35,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 36,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 37,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 38,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 39,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 40,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 41,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 42,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 43,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 44,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 45,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 46,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 47,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 48,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 49,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 50,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 51,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 52,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 53,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 54,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 55,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 56,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 57,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 58,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    },
+    {
+      "i": 59,
+      "frame": "frames/000002.webp",
+      "action": "DOWN",
+      "reasoning": "",
+      "progress": {
+        "map": [
+          4,
+          1
+        ],
+        "x": 6,
+        "y": 8,
+        "badges": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "badge_count": 0,
+        "party_count": 0,
+        "events": {
+          "got_starter": false,
+          "parcel_delivered": false,
+          "got_ss_ticket": false,
+          "got_hm_cut": false
+        }
+      }
+    }
+  ]
+}
