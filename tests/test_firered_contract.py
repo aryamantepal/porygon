@@ -70,6 +70,16 @@ def test_visual_observation_has_no_memory_fields(tmp_path):
     assert observation.frame is not None
 
 
+def test_input_state_is_there_in_visual_mode_and_matches_the_snapshot(tmp_path):
+    visual, _ = make_env(tmp_path / "visual", ObservationMode.VISUAL)
+    both, _ = make_env(tmp_path / "both", ObservationMode.BOTH)
+    visual.reset()
+    state = both.reset().state
+    lock = visual.input_state()
+    assert lock["controls"]["wait"] == "WAIT"
+    assert lock == {key: state[key] for key in ("context", "battle", "controls") if key in state}
+
+
 def test_structured_observation_has_no_frame(tmp_path):
     env, _ = make_env(tmp_path, ObservationMode.STRUCTURED)
     observation = env.reset()

@@ -108,6 +108,11 @@ class FireRedEnv:
     def legal_actions(self) -> Sequence[Action]:
         return [Press(button.name) for button in Button] + [Press(WAIT)]
 
+    def input_state(self) -> dict[str, Any]:
+        """What says whether input is locked now, whatever the observation mode (the runner's `auto_wait`)."""
+        roles = self._roles()
+        return {key: roles[key] for key in ("context", "battle", "controls") if key in roles}
+
     def ram_state(self) -> dict[str, Any]:
         """The deterministic RAM snapshot (ram_state.py): map, position, badges, party, key items, events."""
         return ram_state.extract(self._emulator, self._symbols).to_dict()

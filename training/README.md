@@ -15,6 +15,10 @@ imported by `agents/` or `environments/`. Success is only ever `get_progress()`.
 | `training/vlm_sft.py` + `training/qualia/vlm_sft.sh` | Language-model-only LoRA SFT for `Qwen/Qwen3-VL-8B-Instruct` with frozen vision encoder, 4× frame scaling, reply-only loss, and held-out greedy eval (#97, #99) | yes |
 | `training/box_setup.sh` | mGBA + bindings, the project, the training stack, then both gates | no |
 
+The VLM trained by `training/vlm_sft.py` plays as the `direct_frame` agent (`agents/direct/frame.py`), in `visual`
+mode with the same `frame_scale` it was trained with. `training/vlm_data.py` builds its records from that player's
+prompt. Set `runner.auto_wait`: the records leave out steps with input locked, so the model was never asked there.
+
 Training records are built with `agents.direct.player.build_prompt` and the same snapshot
 rendering as `agents.common.render_observation`, so the model is trained on exactly the
 request it is served (`tests/test_training_data.py` checks this).
